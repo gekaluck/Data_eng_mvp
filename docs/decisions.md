@@ -1874,3 +1874,64 @@ running beside it.
 
 **Revisit if**: the stack moves somewhere always-on with a reachable endpoint (then the
 capture can signal completion directly), or the hourly skips start costing real time or money.
+
+---
+
+## D048 — Every Spark and dbt Subprocess Streams Its Output Through One Runner
+**Date**: 2026-12-13
+**Status**: accepted
+
+**Decision**: The seven places a DAG launches Spark or dbt (Silver, Spark Gold, dbt Gold, dbt
+docs, dbt tests, and both history backfills) call `utils.subprocess_runner.run_streaming`
+instead of `subprocess.run(capture_output=True)`. The runner:
+
+- logs every stdout and stderr line as it arrives, prefixed with a label such as
+  `silver_transform 2026-12-10`, and sets `PYTHONUNBUFFERED=1` so Python children don't hold
+  their lines back
+- on a timeout, kills the child's whole process group (Spark forks a JVM) and keeps the
+  output written so far. The timeout is one deadline for the child *and* its output pipes,
+  so a child that exits while a descendant still holds them open cannot hang the task.
+- logs lines that look like errors at ERROR and everything else at INFO, so nothing is dropped
+- returns a one-line `failure_reason`: the first exception that carries a message, skipping
+  Py4J's generic wrapper. Per-date DAGs end with one line per failed date and its cause.
+
+`test_no_dag_runs_a_subprocess_without_the_streaming_runner` fails if a DAG calls
+`subprocess.run(` directly.
+
+**Why**:
+
+- **The cause was in the log, and nobody could find it.** On 2026-12-13 (I31) the Iceberg
+  conflict that failed Silver was at line 1236 of ~1600, inside one WARNING block. The task's
+  error said only which dates failed. The final error is the first thing anyone reads, so the
+  cause belongs there.
+- **A timeout erased the evidence.** `subprocess.run` raised `TimeoutExpired`, and the old
+  code logged "timed out" without the partial output. A hang is the case that most needs
+  the last lines.
+- **Nothing showed while a job ran.** Output only appeared after each process exited, so a
+  long catch-up looked frozen until each date finished.
+- **One helper, not seven copies.** The seven call sites were copy-pasted and had drifted:
+  some caught timeouts, the backfills didn't.
+
+**Consequences**:
+- Task logs are about as long as before, but each line has its own timestamp and level, so
+  `grep ERROR` or the UI's level filter finds the cause.
+- Two reader threads per child process. The Airflow task handler is process-wide, so
+  lines logged from them reach the task log.
+- The error heuristic is a regex. An unusual failure may yield a less precise
+  `failure_reason`, and with no error line at all it falls back to the exit code. It never
+  makes a failure look like a success.
+
+**Alternatives considered**:
+- **Keep `subprocess.run` and parse the captured output afterwards** for a better final
+  message. That fixes the summary but keeps the silence while running and loses the output
+  on a timeout.
+- **Merge stderr into stdout and read one pipe.** No threads, but the Bronze backfill
+  parses its plan from the streams, and losing the stream labels makes logs harder to read.
+- **`SparkSubmitOperator` / `BashOperator`.** These stream natively, but the per-date loop
+  and its failure summary would have to be rebuilt around them, and the Spark provider is
+  a new dependency.
+- **Filter Spark's INFO chatter out of the log.** Shorter logs, but less context when a
+  failure is odd. Chosen against on 2026-12-13: keep everything, flag the errors.
+
+**Revisit if**: per-line logging becomes measurably slow for a high-volume job, or the
+transforms move to an operator or a cluster that owns process execution.
