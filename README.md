@@ -126,6 +126,11 @@ PowerShell; a `Makefile` mirrors the same commands elsewhere.
    .\scripts\stack.ps1 up            # or: .\scripts\stack.ps1 up -Rebuild
    ```
 
+   Once Airflow is ready, `up` starts one orchestrator run. That run syncs every captured
+   day and retries any date a layer is missing (D051), so after time away starting the stack
+   is the whole catch-up. Add `-Wait` to follow the run and print per-layer coverage at
+   the end, or check later with `.\scripts\stack.ps1 coverage`.
+
 3. **Open the services:**
 
    | Service         | URL                     |
@@ -166,7 +171,8 @@ The normal entrypoint is a single root DAG that fans out to the leaf DAGs:
 
 - **`coincap_regular_orchestrator`** runs hourly. It does not call CoinCap: a GitHub
   Actions workflow captures each day's snapshot to S3 (D026, D027). In order, it:
-  1. syncs any captured days Bronze is missing (`sync_captured_snapshots`)
+  1. syncs any captured days Bronze is missing (`sync_captured_snapshots`), then adds any
+     captured date Silver or Gold still lacks, so failures are retried (`plan_target_dates`, D051)
   2. triggers `silver_coincap_assets` for exactly those dates
   3. triggers `gold_coincap_assets` **and** `gold_dbt_coincap_assets` (in parallel; the dbt
      DAG publishes fresh metadata to `dbt/artifacts/` after its models succeed)

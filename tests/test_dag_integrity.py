@@ -190,6 +190,7 @@ class TestDagIntegrity:
         task_ids = {t.task_id for t in dag.tasks}
         assert task_ids == {
             "sync_captured_snapshots",
+            "plan_target_dates",
             "check_downstream_dags_ready",
             "trigger_silver_assets",
             "trigger_gold_assets",
@@ -230,10 +231,12 @@ class TestDagIntegrity:
         assert "trigger_bronze_assets" not in {t.task_id for t in dag.tasks}
 
     def test_orchestrator_dag_task_order(self, dagbag):
-        """Sync, then the paused check, then Silver, then Gold, with dbt tests last."""
+        """Sync, plan, the paused check, then Silver, then Gold, with dbt tests last."""
         dag = dagbag.dags["coincap_regular_orchestrator"]
         sync_task = dag.get_task("sync_captured_snapshots")
-        assert "check_downstream_dags_ready" in {t.task_id for t in sync_task.downstream_list}
+        assert {t.task_id for t in sync_task.downstream_list} == {"plan_target_dates"}
+        plan_task = dag.get_task("plan_target_dates")
+        assert "check_downstream_dags_ready" in {t.task_id for t in plan_task.downstream_list}
         silver_task = dag.get_task("trigger_silver_assets")
         downstream_ids = {t.task_id for t in silver_task.downstream_list}
         assert "trigger_gold_assets" in downstream_ids
@@ -317,10 +320,10 @@ class TestDagIntegrity:
             assert "end_date" in params, f"{dag_id} is missing the end_date param"
             assert "dates" in params, f"{dag_id} is missing the dates param"
 
-    def test_orchestrator_hands_downstream_the_exact_synced_dates(self, dagbag):
-        """A gapped sync must reach Silver with its gap intact (I29).
+    def test_orchestrator_hands_downstream_the_exact_planned_dates(self, dagbag):
+        """A gapped date list must reach Silver with its gap intact (I29).
 
-        Renders the real trigger conf against a sync result with a hole in it, then
+        Renders the real trigger conf against a plan with a hole in it, then
         resolves it the way the downstream DAGs do. The old start/end conf expanded
         this to four dates, and Silver's sensor waited an hour for the missing one.
         """
@@ -330,12 +333,11 @@ class TestDagIntegrity:
 
         class FakeTI:
             def xcom_pull(self, task_ids):
-                assert task_ids == "sync_captured_snapshots"
+                assert task_ids == "plan_target_dates"
                 return {
-                    "synced_dates": ["2026-10-09", "2026-10-10", "2026-10-12"],
-                    "count": 3,
-                    "start_date": "2026-10-09",
-                    "end_date": "2026-10-12",
+                    "dates": ["2026-10-09", "2026-10-10", "2026-10-12"],
+                    "synced_dates": ["2026-10-12"],
+                    "healed_dates": ["2026-10-09", "2026-10-10"],
                 }
 
         class FakeDagRun:
@@ -353,3 +355,96 @@ class TestDagIntegrity:
     def test_orchestrator_runs_one_at_a_time(self, dagbag):
         """Two catch-up runs at once sync the same dates and run Silver over them twice (I29)."""
         assert dagbag.dags["coincap_regular_orchestrator"].max_active_runs == 1
+
+    def test_every_writing_dag_runs_one_at_a_time(self, dagbag):
+        """Two runs of a DAG that commits to Iceberg fail on each other (I31).
+
+        The orchestrator's own limit did not stop it: at boot the scheduler acted on
+        the stale stored DAG before parsing the new file. These DAG files rarely change,
+        so their limit is in force at boot, and a second triggered run queues.
+        """
+        for dag_id in (
+            "silver_coincap_assets",
+            "gold_coincap_assets",
+            "gold_dbt_coincap_assets",
+            "gold_dbt_coincap_tests",
+        ):
+            assert dagbag.dags[dag_id].max_active_runs == 1, f"{dag_id} can run twice at once"
+
+
+class TestPlanTargetDates:
+    """The planning task retries captured dates a layer is missing (D051)."""
+
+    @staticmethod
+    def _plan(dagbag, monkeypatch, *, synced, captured, layers, conf=None):
+        import utils.layer_coverage
+
+        monkeypatch.setattr(utils.layer_coverage, "query_layer_dates", lambda: layers)
+
+        class FakeDagRun:
+            def __init__(self, conf):
+                self.conf = conf
+
+        task = dagbag.dags["coincap_regular_orchestrator"].get_task("plan_target_dates")
+        return task.python_callable(
+            {"synced_dates": synced, "captured_dates": captured},
+            dag_run=FakeDagRun(conf or {}),
+        )
+
+    def test_retries_dates_a_failed_run_left_behind(self, dagbag, monkeypatch):
+        """12-10 synced on an earlier run but never reached Spark Gold. Nothing new synced."""
+        from datetime import date
+
+        captured = ["2026-12-10", "2026-12-11", "2026-12-12"]
+        done = {date.fromisoformat(d) for d in captured}
+        plan = self._plan(
+            dagbag,
+            monkeypatch,
+            synced=[],
+            captured=captured,
+            layers={"silver": done, "spark_gold": done - {date(2026, 12, 10)}, "dbt_gold": done},
+        )
+        assert plan == {
+            "dates": ["2026-12-10"],
+            "synced_dates": [],
+            "healed_dates": ["2026-12-10"],
+        }
+
+    def test_combines_new_and_unfinished_dates(self, dagbag, monkeypatch):
+        from datetime import date
+
+        plan = self._plan(
+            dagbag,
+            monkeypatch,
+            synced=["2026-12-13"],
+            captured=["2026-12-11", "2026-12-12", "2026-12-13"],
+            layers={name: {date(2026, 12, 12)} for name in ("silver", "spark_gold", "dbt_gold")},
+        )
+        assert plan["dates"] == ["2026-12-11", "2026-12-13"]
+        assert plan["synced_dates"] == ["2026-12-13"]
+        assert plan["healed_dates"] == ["2026-12-11"]
+
+    def test_skips_when_everything_is_current(self, dagbag, monkeypatch):
+        from datetime import date
+
+        from airflow.exceptions import AirflowSkipException
+
+        with pytest.raises(AirflowSkipException):
+            self._plan(
+                dagbag,
+                monkeypatch,
+                synced=[],
+                captured=["2026-12-13"],
+                layers={name: {date(2026, 12, 13)} for name in ("silver", "spark_gold", "dbt_gold")},
+            )
+
+    def test_a_manual_window_bounds_the_retry(self, dagbag, monkeypatch):
+        plan = self._plan(
+            dagbag,
+            monkeypatch,
+            synced=[],
+            captured=["2026-11-01", "2026-11-15", "2026-11-30"],
+            layers={name: set() for name in ("silver", "spark_gold", "dbt_gold")},
+            conf={"start_date": "2026-11-10", "end_date": "2026-11-20"},
+        )
+        assert plan["dates"] == ["2026-11-15"]

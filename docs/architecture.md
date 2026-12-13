@@ -66,15 +66,30 @@ lands (D027).
               (loopback FastAPI; bounded one-shot loop)
 ```
 
-Everything from Bronze down runs over **exactly the dates the sync landed**, not a fixed
-"today", so a laptop that was off for a week catches up in one ordinary run. The orchestrator
-passes the list itself, not its first and last dates, so a day the capture never produced
-stays a gap and doesn't become a partition Silver waits for (D046, I29).
+Everything from Bronze down runs over **an explicit list of dates**, not a fixed "today", so a
+laptop that was off for a week catches up in one ordinary run. The orchestrator passes the
+list itself, not its first and last dates, so a day the capture never produced stays a gap
+and doesn't become a partition Silver waits for (D046, I29).
+
+The list is chosen by `plan_target_dates`, between the sync and the paused-DAG guard. It
+takes the dates the sync just landed, then asks Trino which captured dates are missing from
+`silver.crypto.price_snapshots`, `gold.crypto.daily_snapshot` or
+`gold.crypto_dbt.daily_snapshot` and adds them (D051, `dags/utils/layer_coverage.py`). A
+date a failed run left behind is therefore retried by the next run instead of being
+stranded. Only capture-bucket dates are candidates: the pre-capture Bronze files that were
+never promoted (D028, D032) are not. If there is nothing new and nothing missing, the run
+skips. Silver and both Gold DAGs also run one at a time (`max_active_runs=1`), so a second
+triggered run queues instead of colliding on Iceberg commits (I31).
+
+`.\scripts\stack.ps1 up` starts one orchestrator run as soon as the scheduler has parsed the
+current DAG file. Starting the stack is the whole catch-up procedure;
+`.\scripts\stack.ps1 coverage` shows how far each layer has got.
 
 The orchestrator runs **hourly** (`15 * * * *`), not once a day at an offset from the capture
 cron. GitHub's scheduled runs drift later without bound, and three fixed offsets were outrun
-in turn (I14, I20, I30). The sync skips cheaply when Bronze is current, so the hour after the
-file lands is the one that processes it. Most runs are a bucket listing and a skip, and
+in turn (I14, I20, I30). A run skips cheaply when there is nothing to do, so the hour after the
+file lands is the one that processes it. Most runs are a bucket listing, three `SELECT DISTINCT`
+queries and a skip, and
 `max_active_runs=1` queues the next poll behind a long catch-up (D047).
 
 Before triggering anything, the orchestrator checks that every downstream DAG is

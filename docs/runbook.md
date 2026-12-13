@@ -18,15 +18,43 @@ That is the whole inventory. Five DAGs were retired on 2026-12-13 (D050): `hello
 the laptop CoinCap fetch `bronze_coincap_assets`, the standalone `bronze_capture_sync`,
 and both history backfills. Their code is in git history before that date.
 
+## Starting Up After Time Away
+
+```powershell
+.\scripts\stack.ps1 up -Wait
+```
+
+That is the whole procedure (D051). Once the scheduler has parsed the current DAG files, it
+starts one orchestrator run. The run syncs every capture Bronze lacks and retries every
+captured date Silver or either Gold table is missing. `-Wait` follows the run to the end and
+then prints per-layer coverage. Without `-Wait` the run continues in the background; check
+it with:
+
+```powershell
+.\scripts\stack.ps1 coverage
+```
+
+`never captured` in that report lists days GitHub dropped the capture (2026-10-11,
+2026-12-03). No run can fill them. A layer missing dates while a run is going is normal.
+If a layer is still missing dates after a run **finished**, see "The same date is retried
+every hour" below.
+
+Optional: with Docker Desktop's *Start Docker Desktop when you sign in* setting on, a
+stack that was not `down`'d comes back by itself after a reboot (every service has
+`restart: unless-stopped`), and the hourly poll does the rest. `-NoCatchUp` starts the stack
+without triggering a run.
+
 ## Normal Daily Run
 
 Use `coincap_regular_orchestrator`.
 
 For scheduled runs:
 
-- The orchestrator syncs whatever the cloud capture has landed since last time, then
-  runs Silver, Spark Gold, dbt Gold, and dbt tests over exactly those dates
-- A run that finds nothing new **skips** rather than reprocessing identical partitions
+- The orchestrator syncs whatever the cloud capture has landed since last time
+- `plan_target_dates` adds every captured date a layer is missing (D051), then Silver, Spark
+  Gold, dbt Gold and the dbt tests run over that list. Its log line
+  `Processing N date(s): X newly synced, Y retried` says which were which
+- A run with nothing new and nothing missing **skips** rather than reprocessing identical partitions
 - After the laptop has been off, the first run is the catch-up — no special procedure
 
 For a manual one-day rerun of the whole chain:
@@ -161,8 +189,11 @@ capture, not in the local stack.
 
 ### Bronze is current but Silver and Gold are weeks behind
 
-A catch-up synced into Bronze and then failed downstream. Once Bronze holds the dates, no
-later sync will offer them again, so this does not fix itself (I29). Check, in order:
+Since D051 this fixes itself: the next orchestrator run retries every captured date a
+layer is missing. `.\scripts\stack.ps1 coverage` shows what is missing where. If it
+persists across finished runs, see "The same date is retried every hour". The checks
+below are from before D051, when a date synced into Bronze but failed downstream was never
+offered again (I29), and they still help with diagnosis. Check, in order:
 
 - Find the newest date in each layer. A run's success flag doesn't show it:
 
@@ -319,12 +350,30 @@ one run before the new file is parsed (I31). Check right after `docker compose u
 docker compose exec airflow-scheduler airflow dags list-runs -d coincap_regular_orchestrator -o plain
 ```
 
-Two `running` runs over the same dates will make Silver's `MERGE INTO coins` conflict
-(`ValidationException: Found conflicting files`). The data is not harmed, because the
-writes are idempotent. But if every copy fails, Gold never gets those dates, and the next
-poll will not offer them again (I29). If one copy succeeds, it carries Gold through.
-Otherwise re-run the window once with `overwrite=true` (see "Bronze is current but Silver
-and Gold are weeks behind").
+Since D051 this is harmless. Silver and both Gold DAGs take one run at a time, so the
+second orchestrator's Silver run queues instead of colliding on `MERGE INTO coins`. If a
+date fails anyway, the next hourly run retries it. You need do nothing, but `stack.ps1 up`
+avoids the race in the first place: it waits for the fresh parse before it triggers.
+
+Before D051, two `running` runs over the same dates made Silver's `MERGE INTO coins`
+conflict (`ValidationException: Found conflicting files`). If every copy failed, those
+dates were stranded until a hand-built catch-up (I29, I31).
+
+### The same date is retried every hour
+
+`plan_target_dates` logs `Retried: <dates>` on every run, and the run fails each time on
+the same date. Something about that date cannot be processed. D051 retries it every hour
+on purpose, so the failure stays loud instead of becoming a hole nobody notices. Find
+the cause the usual way ("A task failed and you need to know why"). If the date truly
+cannot be fixed, delete its Bronze object **and** its capture-bucket object only after
+recording an incident, because that turns it into a permanent gap.
+
+### plan_target_dates fails
+
+It queries Trino for each layer's dates, so it fails when Trino is down or slow to start.
+It has 3 retries a minute apart, which covers a normal boot. Check
+`docker compose ps trino` and that `http://localhost:8081` answers. It deliberately does not
+carry on without Trino: assuming nothing is missing would quietly turn off the retry.
 
 ### The sync task fails with AccessDenied
 
@@ -709,8 +758,11 @@ Reports land in `ai_agent/eval/reports/<name>.md` and `.json`. When a number loo
 ### Infrastructure
 
 ```powershell
-.\scripts\stack.ps1 up
+.\scripts\stack.ps1 up              # also starts a catch-up run (D051)
+.\scripts\stack.ps1 up -Wait        # ...and follows it, then prints coverage
+.\scripts\stack.ps1 up -NoCatchUp
 .\scripts\stack.ps1 up -Rebuild
+.\scripts\stack.ps1 coverage        # per-layer dates vs. the capture
 .\scripts\stack.ps1 down
 .\scripts\stack.ps1 down -Volumes
 .\scripts\stack.ps1 status
