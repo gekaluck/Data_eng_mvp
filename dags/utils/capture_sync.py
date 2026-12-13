@@ -153,9 +153,9 @@ def _resolve_bool_param(context: dict[str, Any], param_name: str, default: bool 
 def sync_captured_to_bronze(context: dict[str, Any]) -> dict[str, Any]:
     """Copy missing captured snapshots into Bronze; return what was synced.
 
-    The return value is the handoff to the rest of the pipeline: the orchestrator
-    reads `start_date`/`end_date` off it via XCom and hands that range to Silver and
-    Gold, so a catch-up processes exactly the days it just pulled down.
+    The return value is the handoff to the orchestrator's planning task, which adds the
+    captured dates Silver or Gold are still missing to `synced_dates` and hands that
+    exact list downstream (D046, D051).
     """
     # Imported here so the planning helpers above stay usable without Airflow.
     from airflow.providers.amazon.aws.hooks.s3 import S3Hook
@@ -204,9 +204,19 @@ def sync_captured_to_bronze(context: dict[str, Any]) -> dict[str, Any]:
         overwrite=overwrite,
     )
 
+    # Every captured date, not just the ones copied now: the orchestrator's planning
+    # task checks these against Silver and Gold to find unfinished dates (D051).
+    captured_iso = [d.isoformat() for d in sorted(captured_dates)]
+
     if not dates_to_sync:
         logger.info("Bronze is already current with the capture bucket — nothing to sync.")
-        return {"synced_dates": [], "count": 0, "start_date": None, "end_date": None}
+        return {
+            "synced_dates": [],
+            "count": 0,
+            "start_date": None,
+            "end_date": None,
+            "captured_dates": captured_iso,
+        }
 
     logger.info(
         "Syncing %d date(s): %s",
@@ -229,4 +239,5 @@ def sync_captured_to_bronze(context: dict[str, Any]) -> dict[str, Any]:
         "count": len(dates_to_sync),
         "start_date": dates_to_sync[0].isoformat(),
         "end_date": dates_to_sync[-1].isoformat(),
+        "captured_dates": captured_iso,
     }

@@ -38,6 +38,9 @@ def validate_envvars(envvars: dict[str, str]) -> None:
     schedule=None,
     start_date=datetime(2025, 1, 1),
     catchup=False,
+    # One run at a time (D051, I31). Two runs writing the same Iceberg tables at once
+    # fail on each other's commits; a second triggered run now queues instead.
+    max_active_runs=1,
     params={
         "target_date": Param(
             default=None,

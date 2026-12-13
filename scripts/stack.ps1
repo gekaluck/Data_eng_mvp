@@ -1,10 +1,14 @@
 param(
-    [ValidateSet("up", "down", "restart", "status", "logs", "superset")]
+    [ValidateSet("up", "down", "restart", "status", "logs", "superset", "coverage")]
     [string]$Command = "up",
 
     [switch]$Rebuild,
     [switch]$FollowLogs,
-    [switch]$Volumes
+    [switch]$Volumes,
+    # up: skip the catch-up run that normally starts once Airflow is ready (D051).
+    [switch]$NoCatchUp,
+    # up: follow the catch-up run to the end, then print per-layer coverage.
+    [switch]$Wait
 )
 
 $ErrorActionPreference = "Stop"
@@ -141,6 +145,7 @@ function Show-ServiceUrls {
     Write-Host "  Superset:    http://localhost:8088 (when the serving profile is running)"
     Write-Host ""
     Write-Host "Useful commands:"
+    Write-Host "  .\scripts\stack.ps1 coverage   (how far each layer has caught up)"
     Write-Host "  .\scripts\stack.ps1 status"
     Write-Host "  .\scripts\stack.ps1 logs"
     Write-Host "  .\scripts\stack.ps1 down"
@@ -152,8 +157,57 @@ function Initialize-StackCommand {
     Invoke-Docker info | Out-Null
 }
 
+function Wait-SchedulerHealthy {
+    param([int]$TimeoutSeconds = 300)
+
+    $containerId = (& docker compose ps -q airflow-scheduler)
+    if (-not $containerId) {
+        throw "airflow-scheduler is not running."
+    }
+
+    Write-Host "Waiting for the Airflow scheduler to report healthy..."
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        $health = & docker inspect --format "{{.State.Health.Status}}" $containerId
+        if ($health -eq "healthy") {
+            return
+        }
+        Start-Sleep -Seconds 5
+    }
+    throw "airflow-scheduler was not healthy after $TimeoutSeconds seconds. Check: docker compose logs airflow-scheduler"
+}
+
+function Start-CatchUp {
+    param([datetime]$SinceUtc)
+
+    # The orchestrator syncs new captures and retries every captured date a layer is
+    # missing (D051), so starting one run is the whole catch-up; there is no window to pick.
+    Wait-SchedulerHealthy
+    $catchUpArgs = @(
+        "compose", "exec", "-T", "airflow-scheduler",
+        "python", "/opt/airflow/scripts/catch_up.py",
+        "--since", $SinceUtc.ToString("yyyy-MM-ddTHH:mm:ssZ")
+    )
+    if ($Wait) {
+        $catchUpArgs += "--wait"
+    }
+
+    & docker @catchUpArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "The catch-up did not finish cleanly (exit code $LASTEXITCODE). See the output above and the run in the Airflow UI."
+    }
+    if (-not $Wait) {
+        Write-Host "It runs in the background. Check progress with: .\scripts\stack.ps1 coverage"
+    }
+}
+
+function Show-Coverage {
+    Invoke-Docker compose exec -T airflow-scheduler python /opt/airflow/scripts/coverage_report.py
+}
+
 function Start-Stack {
     Assert-EnvFileReady -EnvPath ".env"
+    $startedUtc = (Get-Date).ToUniversalTime()
 
     if ($Rebuild -or -not (Test-AirflowImageExists)) {
         Write-Host "Building project images..."
@@ -169,6 +223,10 @@ function Start-Stack {
     Write-Host "Current service status:"
     Invoke-Docker compose ps
     Show-ServiceUrls
+
+    if (-not $NoCatchUp) {
+        Start-CatchUp -SinceUtc $startedUtc
+    }
 
     if ($FollowLogs) {
         Invoke-Docker compose logs -f
@@ -230,6 +288,7 @@ try {
         "status" { Show-Status }
         "logs" { Show-Logs }
         "superset" { Start-Superset }
+        "coverage" { Show-Coverage }
     }
 }
 finally {

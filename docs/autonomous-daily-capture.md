@@ -106,8 +106,9 @@ local sync.
 
 The orchestrator does this automatically on its hourly poll, and a manual trigger does the
 same. `coincap_regular_orchestrator` copies every captured date Bronze is missing, then
-runs Silver and Gold over exactly the dates it pulled. It skips itself when there's
-nothing new rather than rewriting identical partitions.
+runs Silver and Gold over the dates it pulled, plus any captured date a layer is still
+missing (D051). It skips itself when there's nothing to do rather than rewriting identical
+partitions. `.\scripts\stack.ps1 up` starts one such run as soon as Airflow is ready.
 
 To replay one day end to end: trigger the orchestrator with
 `start_date=end_date=YYYY-MM-DD` and `overwrite=true`.

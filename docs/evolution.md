@@ -452,3 +452,12 @@ leaves, and the other five were furniture: never run, still tested, still in the
 as if they were how things worked. Two were worse than idle. A "manual one-off" fetch of a
 live endpoint can only mislabel a past date, and a sync that stops at Bronze is I29 on
 demand. Retiring them took less time than explaining them to a new reader would have.
+
+Then I stopped being the retry mechanism (D051). Every catch-up I had run by hand was the
+same move: work out which dates had fallen through, then hand-feed the orchestrator a window
+covering them. The warehouse already knew the answer, if anything asked it. Now each run
+asks Trino which captured dates Silver or either Gold is missing and processes those too,
+and `stack.ps1 up` starts that run as soon as Airflow has read the current files. Coming
+back after a month is meant to be one command and a coffee. The first real return will show whether it is. The one wrinkle was the March dates.
+"Missing from Silver" had to mean missing *among the dates the capture produced*, or the
+heal would have spent forever trying to promote files I decided in July never to promote.

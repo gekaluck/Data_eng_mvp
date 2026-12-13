@@ -1996,3 +1996,85 @@ and the backfilled dates already merged into `price_snapshots` stay where they a
 
 **Revisit if**: CoinCap's history becomes free or cheap enough to reopen D032, or a
 duplicate-observation date turns up in data captured after 2026-07-31.
+
+---
+
+## D051 — Every Run Retries What a Layer Is Missing; Starting the Stack Is the Catch-Up
+**Date**: 2026-12-13
+**Status**: accepted
+
+**Decision**: Three changes so an occasional `.\scripts\stack.ps1 up` brings every layer
+current with nothing to choose by hand.
+
+1. **The orchestrator heals.** A new `plan_target_dates` task sits between the sync and the
+   paused-DAG guard. It processes the dates the sync just landed **plus every capture-bucket
+   date missing from Silver or from any of Gold's per-date tables**, found with seven
+   `SELECT DISTINCT snapshot_date` queries through Trino (`utils/layer_coverage.py`). A Gold
+   layer counts a date done only when all three of its tables (daily snapshot, rank change,
+   rolling average) hold it, because a build that failed halfway leaves the first one written.
+   **It also rebuilds every captured date up to 30 days after any Silver date it writes**
+   (`gold_dependents`). Gold's changes and 14/30-day comparisons read earlier Silver dates
+   once, at build time, so repairing Silver alone would leave those rows stale with every
+   date present (I32). It skips the run when the list is empty.
+2. **Silver and both Gold DAGs (and the dbt tests) run one at a time** (`max_active_runs=1`),
+   the guard I31 named. A second triggered run queues; it doesn't collide on Iceberg commits.
+3. **`stack.ps1 up` starts one orchestrator run** once the scheduler is healthy and has
+   parsed the orchestrator file after the start time (`scripts/catch_up.py`). `-Wait` follows
+   it and prints `scripts/coverage_report.py`; `stack.ps1 coverage` prints it any time.
+
+**Why**:
+
+- **Stranding was the failure mode, every time.** I29 and I31 had the same shape. Dates
+  reached Bronze, something downstream failed, and since Bronze already had them no later
+  sync offered them again. The fix each time was a hand-built run over the right window,
+  done by someone who had noticed. Today's 2026-08-11 → 11-26 catch-up was that. Asking
+  the warehouse what it holds replaces "remember what failed" with "look". The question is
+  cheap, seven small queries an hour.
+- **Presence is checked, correctness is planned.** The heal sees missing rows, not wrong
+  ones. Stale Gold values are prevented by the dependency rule above rather than detected,
+  because the dependency is known (Gold's look-back is fixed in `gold_transform.py` and the
+  dbt models), and detecting every kind of stale value would mean a query per Gold column.
+- **Scoped to the capture bucket, so known gaps stay gaps.** Bronze also holds 2026-03-15 →
+  03-18 from the old local fetch, never promoted on purpose (D028, D032). Comparing against
+  Bronze would retry them forever. Comparing against the capture (from 2026-07-29) excludes
+  them with no exception list.
+- **The I31 guard belongs on the DAGs that write.** The orchestrator's limit could not
+  stop I31, because at boot the scheduler used the *stored* DAG, from before the limit
+  existed. Silver and Gold change rarely, so their limit is already in force at boot.
+- **The start script waits for the parse** for the same reason. A run triggered before the
+  scheduler has read the current file runs the old DAG.
+
+**Consequences**:
+- A date that can never be processed fails the orchestrator **every hour**. That is
+  intended: loud beats a silent hole. The runbook entry "The same date is retried every
+  hour" covers it.
+- A healed date re-runs **all** layers, not just the one that missed it. Simpler, and
+  Silver and dbt are idempotent per date. Spark Gold averaged about 20 seconds a date
+  in the 2026-12-13 catch-up.
+- Repairing an old Silver date costs up to 30 more dates of rebuild, Silver included,
+  because one date list feeds every layer. That holds even for a manual run narrowed with
+  `start_date`/`end_date`: the window bounds what is synced and retried, not the Gold dates
+  that read it. The everyday run writes only the newest date and rebuilds nothing extra.
+- If a Gold model ever looks back further than 30 days, `GOLD_LOOKBACK_DAYS` must grow with it.
+- The orchestrator now needs Trino to plan. Trino was already required by dbt Gold.
+  `plan_target_dates` has 3 retries a minute apart for a slow boot. It fails rather than
+  assume nothing is missing.
+- `stack.ps1 up` triggers a run even when the scheduler has just started one (the boot run,
+  `catchup=False`). The extra run queues and then finds nothing, which costs a few seconds.
+  That beats guessing whether the boot run predates the current file (I31).
+- No hosting change. The laptop still has to be on for Silver and Gold to move. The capture
+  is what never stops (D026), and with Docker Desktop's *start at login* setting the stack
+  resumes after a reboot on its own (`restart: unless-stopped`).
+
+**Alternatives considered**:
+- **Track failures in Airflow state** (a list of dates to retry). It duplicates what the
+  warehouse already knows, and can disagree with it.
+- **Compare against Bronze.** Retries the D032 dates forever (above).
+- **Per-layer retry lists** (re-run only Spark Gold for a date only Spark Gold lacks). More
+  wiring through four DAGs, to save seconds of Spark on a rare path.
+- **Always-on hosting** (a small VM). Removes the laptop dependency, but adds a monthly bill
+  and a server to keep patched for a learning project. Revisit if the local stack stops
+  being enough.
+
+**Revisit if**: the hourly Trino queries show up in Trino's load, a date gets stuck in the
+retry loop and needs a skip list, or the stack moves off the laptop.
