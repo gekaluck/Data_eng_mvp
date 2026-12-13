@@ -24,8 +24,8 @@ these are the rules whose violation is either irreversible or costs real money.
    `.env.example` is committed, with placeholders.
 3. **CoinCap calls cost real money.** The free tier is metered by data volume, roughly
    500 credits/month, and one careless backfill has already consumed a whole month's worth
-   (see incident I2). Do not call the API, and do not trigger
-   `bronze_coincap_history_backfill`, without the human explicitly agreeing to the spend.
+   (see incident I2). Do not call the API, or bring back a history backfill (retired in
+   D050), without the human explicitly agreeing to the spend.
 4. **Ask before assuming.** This is a learning project; the simplest correct solution wins.
    If requirements, scope, or constraints are unclear, ask rather than guess.
 

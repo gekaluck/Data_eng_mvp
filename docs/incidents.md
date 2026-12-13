@@ -907,3 +907,41 @@ columns and never will, so the audit reports them as unauditable rather than cle
 I10/I17 stay historically inferred. The defect it detects is already prevented structurally
 by D027 — the cloud capture takes its date from the wall clock at fetch time — so this is
 the evidence layer behind that guarantee, not the guarantee itself.
+
+---
+
+## I32 — Today's boot runs built Gold for 11-27 → 12-13 before the catch-up filled Silver behind it
+**Date**: 2026-12-13 · **Status**: cause fixed (D051); repair run pending once the catch-up finishes
+
+**Symptom**: No task failed. A Codex review of PR #36 asked what happens to *later* Gold dates
+when an earlier Silver date is repaired. Checking the live tables answered it. Both
+`daily_snapshot` tables had `price_change_pct` null for **all 20 coins on 2026-11-27**. Both
+rank-change tables had the 14-day comparison null for all 20 coins **every day from 11-27 to
+12-10**, and the 30-day one for the whole 11-27 → 12-13 range. Silver held every predecessor
+date by then.
+
+**Root cause**: Gold computes changes against earlier Silver dates when it runs, and nothing
+recomputes them later. That is the I12 signature, at a larger scale. Gold for 11-27 → 12-13
+was built while Silver had nothing from 08-11 to 11-26, because I29 had stranded that window.
+Most of it came from today's two boot runs (I31), which finished by 18:58 UTC. The earliest
+dates may date from the 11-28 session; I did not check which run built which. The catch-up
+that filled Silver started at 18:58 and finished Silver at 19:25. So 11-27's Gold saw no
+11-26, and each later date's 14- and 30-day look-backs landed in the empty window. The
+catch-up then rebuilt only its own window, 08-11 → 11-26.
+
+The first draft of D051 would have repeated this. It retried a date missing from Silver, but
+not the later Gold dates that had read the gap. Those dates already had rows, so the
+next run would have seen every layer "current" and skipped.
+
+**Fix**: D051's `plan_target_dates` now rebuilds every captured date up to 30 days after any
+Silver date it writes (`gold_dependents`, `GOLD_LOOKBACK_DAYS = 30`, Gold's longest look-back).
+It also counts a date done for Gold only when all three per-date tables hold it, so a build
+that failed halfway is retried. The existing damage needs one orchestrator run over
+11-27 → 12-13 with `overwrite=true` once the catch-up finishes.
+
+**Lesson**: "Every date has rows" is not "every date is right" when a row's values depend on
+other dates. A completeness check must know the dependency horizon of what it checks. A
+catch-up should rebuild forward from the oldest date it touches, not only its own window.
+`daily_snapshot_no_stale_null_change` catches the daily-change half, but only when it runs
+on 11-27 *after* Silver has 11-26. Nothing in the pipeline schedules that run, and no test
+checks the 14- and 30-day comparisons at all.

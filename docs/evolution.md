@@ -443,3 +443,21 @@ fix that came out of the day was not about Spark or Iceberg but about the logs: 
 output, keep it when a job times out, and make the last line of a failed task say why (D048).
 It is the same lesson as I23 and I26, one level down. A failure that doesn't say what it is
 gets read as noise, or not read at all.
+
+The same day I retired five DAGs (D050). Each had been the right thing when it was
+written. The laptop fetch was the whole pipeline at the start, the history backfills were the
+plan for buying the gap back until D032 decided against it, and `hello_world` was how I
+knew the stack worked at all. By December the daily path was the orchestrator and four
+leaves, and the other five were furniture: never run, still tested, still in the README
+as if they were how things worked. Two were worse than idle. A "manual one-off" fetch of a
+live endpoint can only mislabel a past date, and a sync that stops at Bronze is I29 on
+demand. Retiring them took less time than explaining them to a new reader would have.
+
+Then I stopped being the retry mechanism (D051). Every catch-up I had run by hand was the
+same move: work out which dates had fallen through, then hand-feed the orchestrator a window
+covering them. The warehouse already knew the answer, if anything asked it. Now each run
+asks Trino which captured dates Silver or either Gold is missing and processes those too,
+and `stack.ps1 up` starts that run as soon as Airflow has read the current files. Coming
+back after a month is meant to be one command and a coffee. The first real return will show whether it is. The one wrinkle was the March dates.
+"Missing from Silver" had to mean missing *among the dates the capture produced*, or the
+heal would have spent forever trying to promote files I decided in July never to promote.

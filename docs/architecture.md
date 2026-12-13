@@ -66,15 +66,32 @@ lands (D027).
               (loopback FastAPI; bounded one-shot loop)
 ```
 
-Everything from Bronze down runs over **exactly the dates the sync landed**, not a fixed
-"today", so a laptop that was off for a week catches up in one ordinary run. The orchestrator
-passes the list itself, not its first and last dates, so a day the capture never produced
-stays a gap and doesn't become a partition Silver waits for (D046, I29).
+Everything from Bronze down runs over **an explicit list of dates**, not a fixed "today", so a
+laptop that was off for a week catches up in one ordinary run. The orchestrator passes the
+list itself, not its first and last dates, so a day the capture never produced stays a gap
+and doesn't become a partition Silver waits for (D046, I29).
+
+The list is chosen by `plan_target_dates`, between the sync and the paused-DAG guard. It
+takes the dates the sync just landed, then asks Trino which captured dates are missing from
+Silver or from any per-date Gold table, and adds them (D051, `dags/utils/layer_coverage.py`).
+A date a failed run left behind is therefore retried by the next run instead of being
+stranded. Gold reads up to 30 days of earlier Silver when it builds a date (the day-over-day
+change, the 7-day average, the 14- and 30-day rank comparisons). So for every Silver date the
+run writes, it also rebuilds the captured dates up to 30 days later; otherwise those keep
+values computed against the gap (I32). Only capture-bucket dates are candidates: the
+pre-capture Bronze files that were never promoted (D028, D032) are not. If there is nothing
+new and nothing missing, the run skips. Silver and both Gold DAGs also run one at a time (`max_active_runs=1`), so a second
+triggered run queues instead of colliding on Iceberg commits (I31).
+
+`.\scripts\stack.ps1 up` starts one orchestrator run as soon as the scheduler has parsed the
+current DAG file. Starting the stack is the whole catch-up procedure;
+`.\scripts\stack.ps1 coverage` shows how far each layer has got.
 
 The orchestrator runs **hourly** (`15 * * * *`), not once a day at an offset from the capture
 cron. GitHub's scheduled runs drift later without bound, and three fixed offsets were outrun
-in turn (I14, I20, I30). The sync skips cheaply when Bronze is current, so the hour after the
-file lands is the one that processes it. Most runs are a bucket listing and a skip, and
+in turn (I14, I20, I30). A run skips cheaply when there is nothing to do, so the hour after the
+file lands is the one that processes it. Most runs are a bucket listing, seven `SELECT DISTINCT`
+queries and a skip, and
 `max_active_runs=1` queues the next poll behind a long catch-up (D047).
 
 Before triggering anything, the orchestrator checks that every downstream DAG is
@@ -83,9 +100,10 @@ a paused DAG otherwise produces a run stuck in `queued` that is waited on foreve
 mechanism behind an 8-day silent Gold outage (I9, D029). The dbt test DAG runs after
 *both* Gold branches, since its tests compare them.
 
-`bronze_coincap_assets` (the original local fetch) still exists for manual one-off
-pulls but is no longer part of the daily chain — see D027 for how the daily call
-migrated from local Airflow to the cloud.
+Those five DAGs are the whole inventory. The original local fetch
+(`bronze_coincap_assets`), the standalone sync, both history backfills and the M1
+`hello_world` check were retired once nothing ran them (D050). D027 tells how the daily
+call moved from local Airflow to the cloud.
 
 ---
 
@@ -208,14 +226,14 @@ migrated from local Airflow to the cloud.
 - Writes with a scoped, write-only IAM key; the local sync reads with a separate one
 - See `docs/autonomous-daily-capture.md`
 
-### Capture Sync - `bronze_capture_sync` / orchestrator task
+### Capture Sync - the orchestrator's `sync_captured_snapshots` task
 - Copies captured days the local Bronze doesn't have yet, byte-for-byte (no
   transformation — the capture already applied the Pydantic contract)
 - Idempotent by construction: it syncs the set difference, so re-running copies nothing
 - Publishes the exact list of caught-up dates (gaps included), which drives Silver and
   both Gold paths
-- Planning logic is pure and unit-tested in `dags/utils/capture_sync.py`; the standalone
-  DAG exists for manual "pull what's new" runs
+- Planning logic is pure and unit-tested in `dags/utils/capture_sync.py`. The standalone
+  sync DAG was retired (D050), so this task is the only path into Bronze.
 - Fails when the newest captured date is older than `CAPTURE_MAX_AGE_DAYS` (default 2), so
   a dead cloud capture is distinguishable from a genuinely quiet day (D029). Set it to `0`
   to re-sync an old date deliberately
