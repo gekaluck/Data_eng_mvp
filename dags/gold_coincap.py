@@ -2,7 +2,6 @@
 
 import logging
 import os
-import subprocess
 import sys
 
 from airflow.decorators import dag, task
@@ -10,6 +9,7 @@ from airflow.models.param import Param
 from pendulum import datetime, duration
 
 from utils.run_dates import resolve_target_dates
+from utils.subprocess_runner import format_failures, run_streaming
 
 logger = logging.getLogger(__name__)
 
@@ -85,47 +85,28 @@ def gold_coincap_assets():
             ", ".join(d.isoformat() for d in target_dates),
         )
 
-        failures: list[str] = []
+        # date -> one-line cause, so the task's final error says *why* (I31).
+        failures: dict[str, str] = {}
         for target_date in target_dates:
             target_date_str = target_date.strftime("%Y-%m-%d")
             logger.info("Starting gold transform for %s", target_date_str)
 
             try:
-                result = subprocess.run(
+                result = run_streaming(
                     [sys.executable, "/opt/airflow/spark/gold_transform.py", target_date_str],
-                    env=os.environ.copy(),
-                    capture_output=True,
-                    text=True,
-                    check=False,
+                    label=f"gold_transform {target_date_str}",
                     timeout=600,
                 )
             except FileNotFoundError as exc:
                 raise RuntimeError("Failed to start gold_transform.py subprocess") from exc
-            except subprocess.TimeoutExpired:
-                logger.error("gold_transform.py timed out for %s", target_date_str)
-                failures.append(target_date_str)
-                continue
 
-            if result.stdout:
-                logger.info("Spark stdout (%s):\n%s", target_date_str, result.stdout)
-            if result.stderr:
-                logger.warning("Spark stderr (%s):\n%s", target_date_str, result.stderr)
-
-            if result.returncode != 0:
-                logger.error(
-                    "Gold transform failed for %s (exit code %d).",
-                    target_date_str,
-                    result.returncode,
-                )
-                failures.append(target_date_str)
-            else:
+            if result.ok:
                 logger.info("Gold transform complete for %s", target_date_str)
+            else:
+                failures[target_date_str] = result.failure_reason
 
         if failures:
-            raise RuntimeError(
-                f"Gold transform failed for {len(failures)} of {len(target_dates)} "
-                f"date(s): {', '.join(failures)}. See Spark output above for details."
-            )
+            raise RuntimeError(format_failures("Gold transform", failures, len(target_dates)))
 
     run_gold_transform()
 

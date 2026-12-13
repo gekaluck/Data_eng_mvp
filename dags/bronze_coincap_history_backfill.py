@@ -6,7 +6,6 @@ import io
 import json
 import logging
 import os
-import subprocess
 import sys
 import time
 from datetime import date
@@ -33,6 +32,7 @@ from utils.run_dates import (
     resolve_int_param,
     resolve_optional_date_param,
 )
+from utils.subprocess_runner import run_streaming
 
 logger = logging.getLogger(__name__)
 
@@ -243,22 +243,9 @@ def bronze_coincap_history_backfill():
             anchor_snapshot_date.isoformat() if anchor_snapshot_date else "auto",
             str(backfill_days),
         ]
-        result = subprocess.run(
-            plan_args,
-            env=os.environ.copy(),
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=600,
-        )
-        if result.stdout:
-            logger.info("Backfill plan stdout:\n%s", result.stdout)
-        if result.stderr:
-            logger.warning("Backfill plan stderr:\n%s", result.stderr)
-        if result.returncode != 0:
-            raise RuntimeError(
-                f"silver_backfill_plan.py failed with exit code {result.returncode}"
-            )
+        result = run_streaming(plan_args, label="silver_backfill_plan", timeout=600)
+        if not result.ok:
+            raise RuntimeError(f"silver_backfill_plan.py failed: {result.failure_reason}")
 
         plan = _extract_backfill_plan(result.stdout, result.stderr)
         logger.info(

@@ -2,13 +2,13 @@
 
 import logging
 import os
-import subprocess
 
 from airflow.decorators import dag, task
 from airflow.models.param import Param
 from pendulum import datetime, duration
 
 from utils.run_dates import resolve_target_dates
+from utils.subprocess_runner import format_failures, run_streaming
 
 logger = logging.getLogger(__name__)
 
@@ -93,7 +93,8 @@ def gold_dbt_coincap_assets():
             ", ".join(d.isoformat() for d in target_dates),
         )
 
-        failures: list[str] = []
+        # date -> one-line cause, so the task's final error says *why* (I31).
+        failures: dict[str, str] = {}
         for target_date in target_dates:
             target_date_str = target_date.strftime("%Y-%m-%d")
             logger.info("Starting dbt Gold build for %s", target_date_str)
@@ -113,41 +114,17 @@ def gold_dbt_coincap_assets():
             ]
 
             try:
-                result = subprocess.run(
-                    cmd,
-                    env=os.environ.copy(),
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                    timeout=900,
-                )
+                result = run_streaming(cmd, label=f"dbt run {target_date_str}", timeout=900)
             except FileNotFoundError as exc:
                 raise RuntimeError("Failed to start dbt subprocess") from exc
-            except subprocess.TimeoutExpired:
-                logger.error("dbt subprocess timed out for %s", target_date_str)
-                failures.append(target_date_str)
-                continue
 
-            if result.stdout:
-                logger.info("dbt stdout (%s):\n%s", target_date_str, result.stdout)
-            if result.stderr:
-                logger.warning("dbt stderr (%s):\n%s", target_date_str, result.stderr)
-
-            if result.returncode != 0:
-                logger.error(
-                    "dbt Gold build failed for %s (exit code %d).",
-                    target_date_str,
-                    result.returncode,
-                )
-                failures.append(target_date_str)
-            else:
+            if result.ok:
                 logger.info("dbt Gold build complete for %s", target_date_str)
+            else:
+                failures[target_date_str] = result.failure_reason
 
         if failures:
-            raise RuntimeError(
-                f"dbt Gold build failed for {len(failures)} of {len(target_dates)} "
-                f"date(s): {', '.join(failures)}. See dbt output above for details."
-            )
+            raise RuntimeError(format_failures("dbt Gold build", failures, len(target_dates)))
 
     @task()
     def publish_dbt_artifacts():
@@ -166,28 +143,12 @@ def gold_dbt_coincap_assets():
         ]
 
         try:
-            result = subprocess.run(
-                cmd,
-                env=os.environ.copy(),
-                capture_output=True,
-                text=True,
-                check=False,
-                timeout=900,
-            )
+            result = run_streaming(cmd, label="dbt docs generate", timeout=900)
         except FileNotFoundError as exc:
             raise RuntimeError("Failed to start dbt subprocess") from exc
-        except subprocess.TimeoutExpired as exc:
-            raise RuntimeError("dbt docs generate timed out") from exc
 
-        if result.stdout:
-            logger.info("dbt docs stdout:\n%s", result.stdout)
-        if result.stderr:
-            logger.warning("dbt docs stderr:\n%s", result.stderr)
-        if result.returncode != 0:
-            raise RuntimeError(
-                f"dbt docs generate failed with exit code {result.returncode}. "
-                "See dbt output above for details."
-            )
+        if not result.ok:
+            raise RuntimeError(f"dbt docs generate failed: {result.failure_reason}")
 
         logger.info("Published dbt artifacts to %s", DBT_ARTIFACTS_DIR)
 

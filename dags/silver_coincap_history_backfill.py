@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import subprocess
 import sys
 from datetime import datetime as stdlib_datetime
 
@@ -21,6 +20,7 @@ from utils.run_dates import (
     resolve_int_param,
     resolve_optional_date_param,
 )
+from utils.subprocess_runner import run_streaming
 
 logger = logging.getLogger(__name__)
 
@@ -214,28 +214,19 @@ def silver_coincap_history_backfill():
     def run_silver_history_backfill(plan: dict):
         """Run the Spark backfill subprocess for the resolved anchor/window."""
         validate_envvars(os.environ)
-        result = subprocess.run(
+        result = run_streaming(
             [
                 sys.executable,
                 "/opt/airflow/spark/silver_history_backfill.py",
                 plan["anchor_snapshot_date"],
                 str(plan["backfill_days"]),
             ],
-            env=os.environ.copy(),
-            capture_output=True,
-            text=True,
-            check=False,
+            label="silver_history_backfill",
             timeout=1200,
         )
 
-        if result.stdout:
-            logger.info("Spark stdout:\n%s", result.stdout)
-        if result.stderr:
-            logger.warning("Spark stderr:\n%s", result.stderr)
-        if result.returncode != 0:
-            raise RuntimeError(
-                f"silver_history_backfill.py failed with exit code {result.returncode}"
-            )
+        if not result.ok:
+            raise RuntimeError(f"silver_history_backfill.py failed: {result.failure_reason}")
 
     wait_for_bronze >> run_silver_history_backfill(plan)
 
