@@ -9,21 +9,14 @@ This runbook documents the normal operating paths for the local CoinCap lakehous
 Regular flow:
 
 - `coincap_regular_orchestrator`
-- `bronze_capture_sync`
 - `silver_coincap_assets`
 - `gold_coincap_assets`
 - `gold_dbt_coincap_assets`
 - `gold_dbt_coincap_tests`
 
-Manual only (not in the daily chain):
-
-- `bronze_coincap_assets` — one-off local CoinCap fetch. The scheduled daily call lives
-  in GitHub Actions now (D027); running this spends a CoinCap credit.
-
-Backfill flow:
-
-- `bronze_coincap_history_backfill`
-- `silver_coincap_history_backfill`
+That is the whole inventory. Five DAGs were retired on 2026-12-13 (D050): `hello_world`,
+the laptop CoinCap fetch `bronze_coincap_assets`, the standalone `bronze_capture_sync`,
+and both history backfills. Their code is in git history before that date.
 
 ## Normal Daily Run
 
@@ -46,21 +39,15 @@ For a manual one-day rerun of the whole chain:
 The orchestrator takes `start_date`/`end_date`, not `target_date` — it processes the
 window the sync discovered rather than a single assumed day.
 
-### Sync only
-
-Trigger `bronze_capture_sync` to pull captured days into Bronze without running any
-transforms. Optional `start_date`/`end_date` narrow the window; `overwrite=true`
-re-copies dates already present locally.
+There is no "sync only" DAG any more (D050). The orchestrator's sync task is the only
+path into Bronze, and it always hands what it copied to Silver and Gold.
 
 ## Manual One-Day Replay
 
 Use this when the regular run already happened but one layer was wrong.
 
-### Bronze only
-
-Trigger `bronze_coincap_assets` with:
-
-- `target_date=YYYY-MM-DD`
+Bronze cannot be replayed. CoinCap's `/assets` returns only the live market, so a past
+date cannot be fetched again. A day the capture never produced stays a gap (D032).
 
 ### Silver only
 
@@ -80,7 +67,7 @@ Trigger `gold_coincap_assets` with:
 - `target_date=YYYY-MM-DD` for a single date, **or**
 - `start_date=YYYY-MM-DD` and `end_date=YYYY-MM-DD` to rebuild an inclusive range
   (each date is built in turn; per-date partition overwrite, so unrelated dates are
-  untouched). Use this after a history backfill to rebuild the whole window in one run.
+  untouched). Use this to rebuild a whole window in one run.
   Ranges over `MAX_GOLD_RANGE_DAYS` (366) are rejected as a safety guard.
 
 ### dbt Gold only
@@ -97,16 +84,15 @@ with the same `target_date`.
 
 ## Backfill Procedure
 
-Backfills are still manual and separate from the regular orchestrator.
+There is none. The history backfill DAGs were retired (D050), following D032's decision
+not to buy history back. Gaps in the record stay gaps.
 
-Recommended sequence:
-
-1. Trigger `bronze_coincap_history_backfill`
-2. Confirm the Bronze window landed in MinIO
-3. Trigger or rerun `silver_coincap_history_backfill` with the same resolved window
-4. Verify Silver tables contain the expected dates
-5. Rebuild affected Gold dates in one run: trigger `gold_coincap_assets` with
-   `start_date` / `end_date` covering the backfilled window (see "Spark Gold only")
+Restoring a backfill means bringing `bronze_coincap_history_backfill`,
+`silver_coincap_history_backfill` and their Spark scripts back from git history (before
+2026-12-13). That spends CoinCap credits, so agree it with a human first (AGENTS.md). The
+history tables they wrote (`silver.crypto.asset_market_cap_history`,
+`total_market_cap_history`) and the dates already merged into `price_snapshots` are still
+there.
 
 ## Key Validation Queries
 
@@ -276,12 +262,12 @@ select snapshot_date, count(*) filter (where price_usd = prev_price_usd) as unch
 from gold.crypto.daily_snapshot group by 1 having count(*) = count(*) filter (where price_usd = prev_price_usd);
 ```
 
-Trigger `bronze_coincap_history_backfill` with `anchor_snapshot_date` set to the day
-*after* the bad date and `backfill_days=1`; the window is the N days before the anchor, so
-this fetches exactly the one date. It merges over the duplicated row in place. Note the
-repaired day is lower fidelity: the history endpoints return no `change_percent_24hr` or
-`vwap_24hr` (D024). Then rebuild Gold for the repaired date **and the day after it**, whose
-change was computed against the bad value.
+The repair path this entry used to describe, a one-day history backfill, was retired
+(D050). With the cloud capture as the only Bronze writer, this defect is unlikely. Each
+capture labels its file with its own fetch date, so a late capture shows up as a missing day,
+not a duplicate. If it does happen, record it as an incident and decide between leaving
+the bad date out of Gold and restoring the backfill from git history (see "Backfill
+Procedure"). The second option spends credits and needs a human's agreement.
 
 For dates written after 2026-07-31, check the cause directly rather than inferring it — the
 Bronze provenance audit names the mislabelled date and how late its fetch was:
@@ -717,15 +703,6 @@ Reports land in `ai_agent/eval/reports/<name>.md` and `.json`. When a number loo
 - **A fast-profile retry case fails with `BUDGET_EXCEEDED`.** Expected while I25 is open:
   three engine calls cannot hold sample + EXPLAIN + EXECUTE + a retry. A pass on that case
   is also weaker than it looks, because planted faults do not charge the budget.
-
-### History backfill succeeded but expected dates are missing
-
-Check:
-
-- resolved `anchor_snapshot_date`
-- resolved `window_start_date` / `window_end_date`
-- whether Bronze history files exist for that exact window
-- Silver history backfill logs for cleaned row counts and post-merge counts
 
 ## Useful Operational Commands
 

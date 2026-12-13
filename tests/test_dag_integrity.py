@@ -67,63 +67,22 @@ class TestDagIntegrity:
             f"DAG import errors: {dagbag.import_errors}"
         )
 
-    def test_bronze_dag_exists(self, dagbag):
-        """The bronze_coincap_assets DAG should be present."""
-        assert "bronze_coincap_assets" in dagbag.dags
+    def test_only_the_daily_pipeline_dags_exist(self, dagbag):
+        """The DAG inventory is exactly the daily pipeline (D050).
 
-    def test_bronze_dag_tasks(self, dagbag):
-        """Bronze DAG should only fetch data when run directly."""
-        dag = dagbag.dags["bronze_coincap_assets"]
-        task_ids = {t.task_id for t in dag.tasks}
-        assert task_ids == {"fetch_validate_upload"}
-
-    def test_bronze_dag_task_order(self, dagbag):
-        """Bronze DAG should have no downstream chaining when run directly."""
-        dag = dagbag.dags["bronze_coincap_assets"]
-        fetch_task = dag.get_task("fetch_validate_upload")
-        assert fetch_task.downstream_list == []
-
-    def test_bronze_dag_has_target_date_param(self, dagbag):
-        """Bronze DAG should expose a manual target_date override."""
-        dag = dagbag.dags["bronze_coincap_assets"]
-        assert "target_date" in dag.params
-
-    def test_bronze_dag_tags(self, dagbag):
-        """DAG should be tagged for filtering in the UI."""
-        dag = dagbag.dags["bronze_coincap_assets"]
-        assert "bronze" in dag.tags
-        assert "coincap" in dag.tags
-
-    def test_bronze_history_backfill_dag_exists(self, dagbag):
-        """The Bronze history backfill DAG should be present."""
-        assert "bronze_coincap_history_backfill" in dagbag.dags
-
-    def test_bronze_history_backfill_dag_tasks(self, dagbag):
-        """Bronze history backfill DAG should plan, fetch/upload, then trigger Silver."""
-        dag = dagbag.dags["bronze_coincap_history_backfill"]
-        task_ids = {t.task_id for t in dag.tasks}
-        assert task_ids == {
-            "discover_backfill_plan",
-            "fetch_validate_upload_history",
-            "trigger_silver_history_backfill",
+        Five DAGs were retired on 2026-12-13 once nothing ran them: the M1 hello_world
+        check, the laptop CoinCap fetch the cloud capture replaced (D027), the standalone
+        sync the orchestrator already does, and both history backfills (D032). A new DAG
+        is welcome, but it should be added here on purpose, not drift in, and a retired
+        one should not come back by accident.
+        """
+        assert set(dagbag.dags) == {
+            "coincap_regular_orchestrator",
+            "silver_coincap_assets",
+            "gold_coincap_assets",
+            "gold_dbt_coincap_assets",
+            "gold_dbt_coincap_tests",
         }
-
-    def test_bronze_history_backfill_dag_params(self, dagbag):
-        """Bronze history backfill DAG should expose anchor and day-count params."""
-        dag = dagbag.dags["bronze_coincap_history_backfill"]
-        assert "anchor_snapshot_date" in dag.params
-        assert "backfill_days" in dag.params
-
-    def test_bronze_history_backfill_dag_tags(self, dagbag):
-        """Bronze history backfill DAG should be tagged for UI filtering."""
-        dag = dagbag.dags["bronze_coincap_history_backfill"]
-        assert "bronze" in dag.tags
-        assert "coincap" in dag.tags
-        assert "backfill" in dag.tags
-
-    def test_hello_world_dag_exists(self, dagbag):
-        """The M1 hello_world DAG should still load fine."""
-        assert "hello_world" in dagbag.dags
 
     def test_silver_dag_exists(self, dagbag):
         """The silver_coincap_assets DAG should be present."""
@@ -151,42 +110,6 @@ class TestDagIntegrity:
         dag = dagbag.dags["silver_coincap_assets"]
         assert "silver" in dag.tags
         assert "coincap" in dag.tags
-
-    def test_silver_history_backfill_dag_exists(self, dagbag):
-        """The Silver history backfill DAG should be present."""
-        assert "silver_coincap_history_backfill" in dagbag.dags
-
-    def test_silver_history_backfill_dag_tasks(self, dagbag):
-        """Silver history backfill DAG must load a triggered plan, then wait, then run Spark."""
-        dag = dagbag.dags["silver_coincap_history_backfill"]
-        task_ids = {t.task_id for t in dag.tasks}
-        assert task_ids == {
-            "load_triggered_backfill_plan",
-            "wait_for_bronze_history_backfill",
-            "run_silver_history_backfill",
-        }
-
-    def test_silver_history_backfill_dag_task_order(self, dagbag):
-        """Bronze history sensor must be upstream of the Spark backfill task."""
-        dag = dagbag.dags["silver_coincap_history_backfill"]
-        wait_task = dag.get_task("wait_for_bronze_history_backfill")
-        assert "run_silver_history_backfill" in {
-            t.task_id for t in wait_task.downstream_list
-        }
-
-    def test_silver_history_backfill_dag_has_manual_rerun_params(self, dagbag):
-        """Silver history backfill DAG should support manual reruns from the UI."""
-        dag = dagbag.dags["silver_coincap_history_backfill"]
-        assert "anchor_snapshot_date" in dag.params
-        assert "backfill_days" in dag.params
-        assert "coin_ids" in dag.params
-
-    def test_silver_history_backfill_dag_tags(self, dagbag):
-        """Silver history backfill DAG should be tagged for filtering in the UI."""
-        dag = dagbag.dags["silver_coincap_history_backfill"]
-        assert "silver" in dag.tags
-        assert "coincap" in dag.tags
-        assert "backfill" in dag.tags
 
     def test_gold_dag_exists(self, dagbag):
         """The gold_coincap_assets DAG should be present."""
@@ -319,10 +242,6 @@ class TestDagIntegrity:
         assert "trigger_gold_dbt_tests" in {
             t.task_id for t in dbt_gold_task.downstream_list
         }
-
-    def test_capture_sync_dag_exists(self, dagbag):
-        """The standalone sync DAG should be present for manual catch-up runs."""
-        assert "bronze_capture_sync" in dagbag.dags
 
     def test_orchestrator_mirrors_the_real_capture_cron(self):
         """The DAG's copy of the capture cron must match the workflow that owns it.

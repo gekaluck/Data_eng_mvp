@@ -5,9 +5,9 @@ fetches: it syncs whatever the cloud capture has accumulated into Bronze, then
 processes exactly the dates it pulled down (D027). A laptop that was off for a week
 catches up in a single run instead of leaving a permanent hole.
 
-`bronze_coincap_assets` stays in the repo for manual one-off fetches but is
-deliberately not chained here — two daily writers to the same Bronze key would race
-and spend two CoinCap credits for one day of data.
+There is deliberately no local CoinCap fetch anywhere in Airflow: the laptop fetch
+DAG was retired (D050). Two writers to the same Bronze key would race and spend two
+CoinCap credits for one day of data.
 """
 
 from airflow.decorators import dag, task

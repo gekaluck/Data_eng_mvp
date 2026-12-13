@@ -83,9 +83,10 @@ a paused DAG otherwise produces a run stuck in `queued` that is waited on foreve
 mechanism behind an 8-day silent Gold outage (I9, D029). The dbt test DAG runs after
 *both* Gold branches, since its tests compare them.
 
-`bronze_coincap_assets` (the original local fetch) still exists for manual one-off
-pulls but is no longer part of the daily chain — see D027 for how the daily call
-migrated from local Airflow to the cloud.
+Those five DAGs are the whole inventory. The original local fetch
+(`bronze_coincap_assets`), the standalone sync, both history backfills and the M1
+`hello_world` check were retired once nothing ran them (D050). D027 tells how the daily
+call moved from local Airflow to the cloud.
 
 ---
 
@@ -208,14 +209,14 @@ migrated from local Airflow to the cloud.
 - Writes with a scoped, write-only IAM key; the local sync reads with a separate one
 - See `docs/autonomous-daily-capture.md`
 
-### Capture Sync - `bronze_capture_sync` / orchestrator task
+### Capture Sync - the orchestrator's `sync_captured_snapshots` task
 - Copies captured days the local Bronze doesn't have yet, byte-for-byte (no
   transformation — the capture already applied the Pydantic contract)
 - Idempotent by construction: it syncs the set difference, so re-running copies nothing
 - Publishes the exact list of caught-up dates (gaps included), which drives Silver and
   both Gold paths
-- Planning logic is pure and unit-tested in `dags/utils/capture_sync.py`; the standalone
-  DAG exists for manual "pull what's new" runs
+- Planning logic is pure and unit-tested in `dags/utils/capture_sync.py`. The standalone
+  sync DAG was retired (D050), so this task is the only path into Bronze.
 - Fails when the newest captured date is older than `CAPTURE_MAX_AGE_DAYS` (default 2), so
   a dead cloud capture is distinguishable from a genuinely quiet day (D029). Set it to `0`
   to re-sync an old date deliberately

@@ -164,17 +164,16 @@ provides equivalents (`make up`, `make down`, `make ps`, `make logs-scheduler`, 
 
 The normal entrypoint is a single root DAG that fans out to the leaf DAGs:
 
-- **`coincap_regular_orchestrator`** triggers, in order:
-  1. `bronze_coincap_assets`
-  2. `silver_coincap_assets`
-  3. `gold_coincap_assets` **and** `gold_dbt_coincap_assets` (in parallel; the dbt DAG
-     publishes fresh metadata to `dbt/artifacts/` after its models succeed)
-  4. `gold_dbt_coincap_tests` (after the dbt Gold build succeeds)
+- **`coincap_regular_orchestrator`** runs hourly. It does not call CoinCap: a GitHub
+  Actions workflow captures each day's snapshot to S3 (D026, D027). In order, it:
+  1. syncs any captured days Bronze is missing (`sync_captured_snapshots`)
+  2. triggers `silver_coincap_assets` for exactly those dates
+  3. triggers `gold_coincap_assets` **and** `gold_dbt_coincap_assets` (in parallel; the dbt
+     DAG publishes fresh metadata to `dbt/artifacts/` after its models succeed)
+  4. triggers `gold_dbt_coincap_tests` (after the dbt Gold build succeeds)
 
-Use it for scheduled daily processing and for manual single-date reruns (set
-`target_date` to `YYYY-MM-DD`). The leaf DAGs stay useful for isolated debugging and
-targeted replays. **Backfills** are deliberately separate and manual
-(`bronze_coincap_history_backfill`, `silver_coincap_history_backfill`).
+Those five DAGs are the whole inventory (D050). The leaf DAGs stay useful for isolated
+debugging and targeted replays. There is no backfill DAG: gaps in the record stay gaps (D032).
 
 Full operating procedures, single-layer replay steps, and validation queries are in the
 [runbook](docs/runbook.md).

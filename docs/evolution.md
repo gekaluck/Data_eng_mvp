@@ -443,3 +443,12 @@ fix that came out of the day was not about Spark or Iceberg but about the logs: 
 output, keep it when a job times out, and make the last line of a failed task say why (D048).
 It is the same lesson as I23 and I26, one level down. A failure that doesn't say what it is
 gets read as noise, or not read at all.
+
+The same day I retired five DAGs (D050). Each had been the right thing when it was
+written. The laptop fetch was the whole pipeline at the start, the history backfills were the
+plan for buying the gap back until D032 decided against it, and `hello_world` was how I
+knew the stack worked at all. By December the daily path was the orchestrator and four
+leaves, and the other five were furniture: never run, still tested, still in the README
+as if they were how things worked. Two were worse than idle. A "manual one-off" fetch of a
+live endpoint can only mislabel a past date, and a sync that stops at Bronze is I29 on
+demand. Retiring them took less time than explaining them to a new reader would have.

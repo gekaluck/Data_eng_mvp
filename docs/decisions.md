@@ -1935,3 +1935,64 @@ instead of `subprocess.run(capture_output=True)`. The runner:
 
 **Revisit if**: per-line logging becomes measurably slow for a high-volume job, or the
 transforms move to an operator or a cluster that owns process execution.
+
+---
+
+## D050 — Retire the Five DAGs the Daily Pipeline Outgrew
+**Date**: 2026-12-13
+**Status**: accepted
+
+**Decision**: Delete five DAGs, plus the code and tests that only they used. The Airflow
+inventory becomes exactly the daily pipeline: `coincap_regular_orchestrator`,
+`silver_coincap_assets`, `gold_coincap_assets`, `gold_dbt_coincap_assets`,
+`gold_dbt_coincap_tests`. `test_only_the_daily_pipeline_dags_exist` pins that set.
+
+| Retired | Last ran | Replaced by / why it goes |
+|---|---|---|
+| `hello_world` | never (0 runs) | M1 check that the scheduler and MinIO worked. The real DAGs prove that every hour |
+| `bronze_coincap_assets` | 2026-07-29 | The GitHub Actions capture (D026, D027). Kept since as a "manual one-off", but `/assets` is live-only, so a one-off can only fetch *today*. Given a past `target_date` it would file today's prices under that date: the I10/I17 failure, available on demand |
+| `bronze_capture_sync` | 2026-07-30 | The orchestrator's `sync_captured_snapshots` task runs the same `utils.capture_sync` logic, then hands the dates downstream. A sync that stops at Bronze is the I29 stranding, triggered by hand |
+| `bronze_coincap_history_backfill`, `silver_coincap_history_backfill` | 2026-07-30 | D032: the gaps stay, and history is not bought back. Idle since |
+
+Removed with them: `spark/silver_backfill_plan.py`, `spark/silver_history_backfill.py`,
+`dags/schemas/coincap_history.py`, five run-date helpers only the backfills called, and
+their tests (149 → 119). Kept: `utils/bronze_snapshot.py` and `utils/coincap_api.py`
+(the capture script imports both), `utils/capture_sync.py` (the orchestrator), and all data.
+The history tables (`silver.crypto.asset_market_cap_history`, `total_market_cap_history`)
+and the backfilled dates already merged into `price_snapshots` stay where they are.
+
+**Why**:
+
+- **A DAG that exists is a DAG someone can trigger.** Two of the five could do harm when
+  run: the laptop fetch could mislabel a partition, and the standalone sync could strand
+  dates in Bronze. Neither had a job left that the daily path doesn't do better.
+- **Dead code still costs.** Each retired DAG had integrity tests, runbook sections and
+  README lines describing it as current. The README still said the orchestrator triggered
+  `bronze_coincap_assets` four months after D027 stopped that. Every reader had to work out
+  which half of the docs was true.
+- **Git history is the archive.** The code is recoverable from any commit before
+  2026-12-13. Keeping it live "just in case" kept it looking like something we run.
+
+**Consequences**:
+- **One repair path is gone.** A date whose observation was written under two labels (every
+  coin at 0.00% change) used to be fixed with a one-day history backfill. With the cloud
+  capture as the only Bronze writer, that duplicate is unlikely: a late capture produces a
+  missing day, not a duplicate. If it happens anyway, restoring the backfill from git spends
+  credits and needs a human's agreement (AGENTS.md).
+- **No sync-only and no Bronze-only replay.** Every path into Bronze now goes through the
+  orchestrator and on to Silver and Gold.
+- The retired DAGs stay in Airflow's metadata DB as inactive, with their run history, until
+  `airflow dags delete <dag_id>` is run. That deletion can't be undone and is a separate,
+  manual step.
+
+**Alternatives considered**:
+- **Pause them instead of deleting.** Paused DAGs still load, still show in the UI, and keep
+  their docs and tests alive, and one click unpauses them. It hides the problem rather than
+  removing it.
+- **Keep the history backfills behind a flag.** D032 settled the question, and code nobody
+  runs drifts from the schema it writes to.
+- **Keep `bronze_capture_sync` as a debugging tool.** The orchestrator with `overwrite=true`
+  over one date does the same sync, and also finishes the job.
+
+**Revisit if**: CoinCap's history becomes free or cheap enough to reopen D032, or a
+duplicate-observation date turns up in data captured after 2026-07-31.
