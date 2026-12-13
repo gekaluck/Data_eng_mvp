@@ -1,13 +1,14 @@
 """Orchestrate the regular CoinCap Sync -> Silver -> Gold pipeline.
 
 The daily CoinCap call now happens in the cloud (D026), so this flow no longer
-fetches: it syncs whatever the cloud capture has accumulated into Bronze, then
-processes exactly the dates it pulled down (D027). A laptop that was off for a week
-catches up in a single run instead of leaving a permanent hole.
+fetches: it syncs whatever the cloud capture has accumulated into Bronze (D027), then
+processes exactly those dates, plus every captured date Silver or either Gold table is
+still missing (D051). A laptop that was off for a week catches up in a single run, and a
+date a failed run left behind is retried by the next one instead of staying a hole.
 
-`bronze_coincap_assets` stays in the repo for manual one-off fetches but is
-deliberately not chained here — two daily writers to the same Bronze key would race
-and spend two CoinCap credits for one day of data.
+There is deliberately no local CoinCap fetch anywhere in Airflow: the laptop fetch
+DAG was retired (D050). Two writers to the same Bronze key would race and spend two
+CoinCap credits for one day of data.
 """
 
 from airflow.decorators import dag, task
@@ -16,10 +17,11 @@ from airflow.models.param import Param
 from airflow.operators.trigger_dagrun import TriggerDagRunOperator
 from pendulum import datetime, duration
 
-from utils.capture_sync import sync_captured_to_bronze
+from utils.capture_sync import MAX_SYNC_DATES, sync_captured_to_bronze
 from utils.downstream_guard import assert_downstream_dags_ready
 
 SYNC_TASK_ID = "sync_captured_snapshots"
+PLAN_TASK_ID = "plan_target_dates"
 GUARD_TASK_ID = "check_downstream_dags_ready"
 
 # This schedule is only meaningful *relative to the capture's*, so both are stated here.
@@ -59,15 +61,15 @@ DOWNSTREAM_DAG_IDS = [
 # `wait_for_completion=True` polls forever.
 TRIGGER_EXECUTION_TIMEOUT = duration(hours=2)
 
-# Downstream DAGs process exactly the dates the sync just landed, pulled from the sync
-# task's XCom so they are discovered, never assumed. This is the date *list*, not the
+# Downstream DAGs process exactly the dates the planning task chose, pulled from its
+# XCom so they are discovered, never assumed. This is the date *list*, not the
 # start/end of it: the capture can miss a day (GitHub dropped the 2026-10-11 run), and
 # a start..end range would ask Silver to wait for a partition that will never exist.
 # That stalled a 107-day catch-up for good, because Bronze was then already current
 # and no later sync offered those dates again (I29).
-_SYNCED = f"ti.xcom_pull(task_ids='{SYNC_TASK_ID}')"
+_PLANNED = f"ti.xcom_pull(task_ids='{PLAN_TASK_ID}')"
 TRIGGER_CONF = {
-    "dates": f"{{{{ {_SYNCED}['synced_dates'] | join(',') }}}}",
+    "dates": f"{{{{ {_PLANNED}['dates'] | join(',') }}}}",
     "source_dag_id": "{{ dag.dag_id }}",
     "source_run_id": "{{ run_id }}",
 }
@@ -75,7 +77,7 @@ TRIGGER_CONF = {
 
 @dag(
     dag_id="coincap_regular_orchestrator",
-    description="Sync cloud-captured snapshots, then run Silver and Gold over the caught-up range",
+    description="Sync cloud-captured snapshots, then run Silver and Gold over every unfinished date",
     schedule=ORCHESTRATOR_CRON_UTC,
     start_date=datetime(2025, 1, 1),
     catchup=False,
@@ -113,25 +115,81 @@ def coincap_regular_orchestrator():
 
     @task(task_id=SYNC_TASK_ID)
     def sync_captured_snapshots(**context) -> dict:
-        """Pull down captured days Bronze doesn't have yet; skip the run if none.
+        """Pull down captured days Bronze doesn't have yet."""
+        return sync_captured_to_bronze(context)
 
-        Skipping on an empty sync is deliberate: with nothing new to process,
-        re-running Silver and Gold would burn minutes of Spark to rewrite identical
-        partitions. A skipped run is also an honest signal in the grid that the
-        cloud capture produced nothing.
+    # Trino can come up a minute or two after the scheduler on boot, so this task gets
+    # more patience than the DAG default before the run fails.
+    @task(task_id=PLAN_TASK_ID, retries=3, retry_delay=duration(minutes=1))
+    def plan_target_dates(synced: dict, **context) -> dict:
+        """Choose the dates to process: the ones just synced, plus any left unfinished.
+
+        Also any later date whose Gold reads a Silver date this run writes, up to 30 days on,
+        so its changes and comparisons are recomputed (I32).
+
+        "Unfinished" means captured, but missing from Silver or any Gold table. Those
+        are dates an earlier run failed on. Bronze already has them, so the sync will
+        never offer them again (I29). Retrying them here is what lets an occasional
+        `docker compose up` bring every layer current with no hand-built catch-up (D051).
+
+        Skips the run when there is nothing to do. Re-running Silver and Gold then would
+        burn minutes of Spark to rewrite identical partitions, and a skipped run is an
+        honest signal in the grid that the capture produced nothing new.
         """
-        result = sync_captured_to_bronze(context)
-        if result["count"] == 0:
-            raise AirflowSkipException(
-                "Bronze is already current with the capture bucket — nothing to process."
+        from datetime import date
+
+        from utils.layer_coverage import gold_dependents, query_layer_dates, unfinished_dates
+        from utils.run_dates import resolve_optional_date_param
+
+        synced_dates = {date.fromisoformat(d) for d in synced["synced_dates"]}
+        captured_dates = {date.fromisoformat(d) for d in synced["captured_dates"]}
+        layer_dates = query_layer_dates()
+        unfinished = set(
+            unfinished_dates(
+                captured_dates,
+                layer_dates,
+                start_date=resolve_optional_date_param(context, "start_date"),
+                end_date=resolve_optional_date_param(context, "end_date"),
             )
-        return result
+        )
+        healed = unfinished - synced_dates
+        # Every date whose Silver this run writes or rewrites. Gold dates that read one of
+        # them are stale and are rebuilt too (I32). That holds even outside a manual
+        # start/end window: the window bounds what is synced and retried, not correctness.
+        silver_rewrites = synced_dates | (unfinished - layer_dates["silver"])
+        dependents = gold_dependents(silver_rewrites, captured_dates) - synced_dates - healed
+        dates = sorted(synced_dates | healed | dependents)
+
+        if not dates:
+            raise AirflowSkipException(
+                "Bronze is current with the capture bucket and every captured date is in "
+                "Silver and both Gold tables. Nothing to process."
+            )
+        if len(dates) > MAX_SYNC_DATES:
+            raise ValueError(
+                f"{len(dates)} dates to process exceeds the {MAX_SYNC_DATES}-date cap. "
+                "Narrow the run with start_date/end_date."
+            )
+
+        print(f"Processing {len(dates)} date(s): {len(synced_dates)} newly synced, "
+              f"{len(healed)} retried because a layer was missing them, "
+              f"{len(dependents)} rebuilt because their Gold reads a rewritten Silver date.")
+        if healed:
+            print("Retried: " + ", ".join(d.isoformat() for d in sorted(healed)))
+        if dependents:
+            print("Rebuilt: " + ", ".join(d.isoformat() for d in sorted(dependents)))
+        return {
+            "dates": [d.isoformat() for d in dates],
+            "synced_dates": [d.isoformat() for d in sorted(synced_dates)],
+            "healed_dates": [d.isoformat() for d in sorted(healed)],
+            "dependent_dates": [d.isoformat() for d in sorted(dependents)],
+        }
 
     @task(task_id=GUARD_TASK_ID)
     def check_downstream_dags_ready() -> dict:
         """Fail loudly now if a DAG we are about to trigger is paused (I9).
 
-        Runs after the sync so a day with nothing to process stays a quiet skip —
+        Runs after planning so a day with nothing to process stays a quiet skip —
         a paused Gold DAG only matters when there is data waiting for it.
         """
         return assert_downstream_dags_ready(DOWNSTREAM_DAG_IDS)
@@ -151,7 +209,7 @@ def coincap_regular_orchestrator():
             reset_dag_run=True,
         )
 
-    synced = sync_captured_snapshots()
+    planned = plan_target_dates(sync_captured_snapshots())
     downstream_ready = check_downstream_dags_ready()
 
     trigger_silver = _trigger("trigger_silver_assets", "silver_coincap_assets")
@@ -159,7 +217,7 @@ def coincap_regular_orchestrator():
     trigger_dbt_gold = _trigger("trigger_gold_dbt_assets", "gold_dbt_coincap_assets")
     trigger_dbt_gold_tests = _trigger("trigger_gold_dbt_tests", "gold_dbt_coincap_tests")
 
-    synced >> downstream_ready >> trigger_silver
+    planned >> downstream_ready >> trigger_silver
     trigger_silver >> trigger_spark_gold
     trigger_silver >> trigger_dbt_gold >> trigger_dbt_gold_tests
     # The dbt tests now compare the two Gold implementations against each other (H2),

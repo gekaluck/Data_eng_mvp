@@ -97,20 +97,18 @@ local sync.
   logic inline and feeds the caught-up range to Silver and both Gold paths.
   *Outcome: the local warehouse comes current in one ordinary run.*
 - **Phase 3 — Cleanup (done, folded into Phase 2):** the cloud capture is now the only
-  scheduled CoinCap call. `bronze_coincap_assets` stays for manual one-offs but is no
-  longer chained into the daily flow — keeping both would have meant two writers on the
-  same Bronze key and two API credits per day.
+  scheduled CoinCap call. `bronze_coincap_assets` was kept for manual one-offs but left
+  out of the daily flow, because keeping both would have meant two writers on the same
+  Bronze key and two API credits per day. It and the standalone `bronze_capture_sync`
+  were retired on 2026-12-13 (D050).
 
 ## Running the sync
 
-The orchestrator does this automatically on its hourly poll. To pull manually:
-
-- **`bronze_capture_sync`** — copies every captured date Bronze is missing. Optional
-  `start_date`/`end_date` narrow the window; `overwrite=true` re-copies dates that
-  already exist locally (the repair path for a bad Bronze partition).
-- **`coincap_regular_orchestrator`** — same sync, then Silver and Gold over exactly the
-  dates it pulled. Skips itself when there's nothing new rather than rewriting identical
-  partitions.
+The orchestrator does this automatically on its hourly poll, and a manual trigger does the
+same. `coincap_regular_orchestrator` copies every captured date Bronze is missing, then
+runs Silver and Gold over the dates it pulled, plus any captured date a layer is still
+missing (D051). It skips itself when there's nothing to do rather than rewriting identical
+partitions. `.\scripts\stack.ps1 up` starts one such run as soon as Airflow is ready.
 
 To replay one day end to end: trigger the orchestrator with
 `start_date=end_date=YYYY-MM-DD` and `overwrite=true`.
@@ -163,8 +161,8 @@ parameter. The capture's `--date` flag (and the workflow's date input) only choo
 
 Use it for relabeling around the UTC midnight boundary or re-running a failed job, never
 to fill a historical gap. Real history needs `/assets/{id}/history`, which is what
-`bronze_coincap_history_backfill` uses — a different endpoint, per-coin, thinner payload,
-and expensive in credits (D024).
+the history backfill used: a different endpoint, per-coin, thinner payload, and expensive
+in credits (D024). That backfill was retired in D050, following D032.
 
 Bronze stores no fetch timestamp, so a mislabeled partition is indistinguishable from a
 real one after the fact. If you produce one while testing, delete the object before the

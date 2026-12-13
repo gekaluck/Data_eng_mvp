@@ -2,13 +2,13 @@
 
 import logging
 import os
-import subprocess
 
 from airflow.decorators import dag, task
 from airflow.models.param import Param
 from pendulum import datetime, duration
 
 from utils.run_dates import resolve_target_dates
+from utils.subprocess_runner import format_failures, run_streaming
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,9 @@ def validate_envvars(envvars: dict[str, str]) -> None:
     schedule=None,
     start_date=datetime(2025, 1, 1),
     catchup=False,
+    # One run at a time (D051, I31). Two runs writing the same Iceberg tables at once
+    # fail on each other's commits; a second triggered run now queues instead.
+    max_active_runs=1,
     params={
         "target_date": Param(
             default=None,
@@ -90,7 +93,8 @@ def gold_dbt_coincap_tests():
             ", ".join(d.isoformat() for d in target_dates),
         )
 
-        failures: list[str] = []
+        # date -> one-line cause, so the task's final error says *why* (I31).
+        failures: dict[str, str] = {}
         for target_date in target_dates:
             target_date_str = target_date.strftime("%Y-%m-%d")
             logger.info("Starting dbt Gold tests for %s", target_date_str)
@@ -110,41 +114,17 @@ def gold_dbt_coincap_tests():
             ]
 
             try:
-                result = subprocess.run(
-                    cmd,
-                    env=os.environ.copy(),
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                    timeout=900,
-                )
+                result = run_streaming(cmd, label=f"dbt test {target_date_str}", timeout=900)
             except FileNotFoundError as exc:
                 raise RuntimeError("Failed to start dbt subprocess") from exc
-            except subprocess.TimeoutExpired:
-                logger.error("dbt subprocess timed out for %s", target_date_str)
-                failures.append(target_date_str)
-                continue
 
-            if result.stdout:
-                logger.info("dbt stdout (%s):\n%s", target_date_str, result.stdout)
-            if result.stderr:
-                logger.warning("dbt stderr (%s):\n%s", target_date_str, result.stderr)
-
-            if result.returncode != 0:
-                logger.error(
-                    "dbt Gold tests failed for %s (exit code %d).",
-                    target_date_str,
-                    result.returncode,
-                )
-                failures.append(target_date_str)
-            else:
+            if result.ok:
                 logger.info("dbt Gold tests complete for %s", target_date_str)
+            else:
+                failures[target_date_str] = result.failure_reason
 
         if failures:
-            raise RuntimeError(
-                f"dbt Gold tests failed for {len(failures)} of {len(target_dates)} "
-                f"date(s): {', '.join(failures)}. See dbt output above for details."
-            )
+            raise RuntimeError(format_failures("dbt Gold tests", failures, len(target_dates)))
 
     run_dbt_gold_tests()
 

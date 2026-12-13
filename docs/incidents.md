@@ -827,6 +827,63 @@ irrelevant.
 
 ---
 
+## I31 — Two orchestrator runs started at boot despite `max_active_runs=1`, and the logs hid why Silver failed
+**Date**: 2026-12-13 · **Status**: recorded; log fix landed (D048), double start not fixed
+
+**Symptom**: The first boot after merging PR #32 (D046, D047) started **two** orchestrator
+runs at 18:29:05 UTC, `scheduled__2026-11-28T05:30` and `scheduled__2026-12-12T05:30`. Both were
+on the *old* 05:30 grid, although the merged DAG said `15 * * * *` and `max_active_runs=1`. Both
+synced the same 14 dates (11-29 → 12-13, 12-03 missing) and triggered Silver over them at
+18:29:12. Each Silver run failed all three attempts, with 7, 6 and then 5 of the 14 dates
+failing in one of them. Both orchestrators' `trigger_silver_assets` then failed with
+`silver_coincap_assets failed with failed states failed`.
+
+**Root cause**: The scheduler creates runs from what the metadata DB holds about the DAG,
+not from the file on disk. The stack had been down since 11-28, so at boot the DB still held
+the pre-#32 DAG: the 05:30 cron and no run limit. The scheduler created the overdue
+11-28 run and the latest 12-12 run (`catchup=False`) before the DAG processor re-parsed the
+changed file. `DagModel.last_parsed_time` was 18:30:09, 64 s after both runs started. From
+then on the limit held: the catch-up triggered at 18:30:50 stayed `queued` until 18:58:54,
+when the 12-12 run finished.
+
+The two Silver runs failed on each other, not on the data. `silver_transform.py` runs
+`MERGE INTO silver.crypto.coins` for every date, and Iceberg's conflict check rejects a
+commit when another writer added files that could match the same rows:
+`ValidationException: Found conflicting files that can contain records matching true`. Two
+runs walking the same date list in step collided on about half the dates.
+
+Finding that took most of the investigation. The cause was at line 1236 of a ~1600-line
+attempt log, inside one WARNING block of Spark stderr. The task's own error said only which
+dates failed, and the orchestrator's error named neither a date nor a cause.
+
+**Impact**: None on data. Both Silver writes are idempotent (`MERGE INTO` + per-date
+`overwritePartitions()`), and every date from 11-27 to 12-13 landed with 20 rows in at
+least one run. The risk was stranding: if both orchestrators had failed, neither would have
+triggered Gold for those dates, and the hourly poll would never offer them again (I29). One
+manual intervention, marking the 11-28 run failed at 18:45:33, came 14 s after its retry had
+already triggered a new Silver run. The second round succeeded anyway (18:45 → 18:53), and
+the 12-12 run carried both Golds and the dbt tests through by 18:58. Airflow now shows the
+11-28 run as `success`, because the scheduler re-evaluated it after its remaining tasks were
+skipped. That is wrong, but only on the label.
+
+**Fix**: The logging half is fixed. Every Spark and dbt subprocess now goes through
+`utils.subprocess_runner.run_streaming` (D048). It streams output line by line, keeps output
+written before a timeout, logs error lines at ERROR, and puts each failed date's cause in
+the task's final error. Today's failure would end with
+`2026-12-10: org.apache.iceberg.exceptions.ValidationException: Found conflicting files ...`.
+
+The double start is **not fixed**. The runbook now says how to spot it after a boot. A guard
+would be `max_active_runs=1` on Silver and both Gold DAGs. Those files did not change
+across the downtime, so a second triggered run would have queued instead of colliding.
+
+**Lesson**: A DAG setting is a fact about the metadata DB, not the file, until the file has
+been parsed. A change merged while the stack is down takes effect about a minute *after* the
+first scheduling decisions it was meant to govern. The logs made it worse: they recorded
+everything and surfaced nothing. An error message that says "failed" without a cause sends
+the reader to the noisiest place in the system to find it.
+
+---
+
 ## Hardening items
 
 None open. H1–H6 have all landed.
@@ -850,3 +907,71 @@ columns and never will, so the audit reports them as unauditable rather than cle
 I10/I17 stay historically inferred. The defect it detects is already prevented structurally
 by D027 — the cloud capture takes its date from the wall clock at fetch time — so this is
 the evidence layer behind that guarantee, not the guarantee itself.
+
+---
+
+## I32 — Today's boot runs built Gold for 11-27 → 12-13 before the catch-up filled Silver behind it
+**Date**: 2026-12-13 · **Status**: cause fixed (D051); repair run pending once the catch-up finishes
+
+**Symptom**: No task failed. A Codex review of PR #36 asked what happens to *later* Gold dates
+when an earlier Silver date is repaired. Checking the live tables answered it. Both
+`daily_snapshot` tables had `price_change_pct` null for **all 20 coins on 2026-11-27**. Both
+rank-change tables had the 14-day comparison null for all 20 coins **every day from 11-27 to
+12-10**, and the 30-day one for the whole 11-27 → 12-13 range. Silver held every predecessor
+date by then.
+
+**Root cause**: Gold computes changes against earlier Silver dates when it runs, and nothing
+recomputes them later. That is the I12 signature, at a larger scale. Gold for 11-27 → 12-13
+was built while Silver had nothing from 08-11 to 11-26, because I29 had stranded that window.
+Most of it came from today's two boot runs (I31), which finished by 18:58 UTC. The earliest
+dates may date from the 11-28 session; I did not check which run built which. The catch-up
+that filled Silver started at 18:58 and finished Silver at 19:25. So 11-27's Gold saw no
+11-26, and each later date's 14- and 30-day look-backs landed in the empty window. The
+catch-up then rebuilt only its own window, 08-11 → 11-26.
+
+The first draft of D051 would have repeated this. It retried a date missing from Silver, but
+not the later Gold dates that had read the gap. Those dates already had rows, so the
+next run would have seen every layer "current" and skipped.
+
+**Fix**: D051's `plan_target_dates` now rebuilds every captured date up to 30 days after any
+Silver date it writes (`gold_dependents`, `GOLD_LOOKBACK_DAYS = 30`, Gold's longest look-back).
+It also counts a date done for Gold only when all three per-date tables hold it, so a build
+that failed halfway is retried. The existing damage needs one orchestrator run over
+11-27 → 12-13 with `overwrite=true` once the catch-up finishes.
+
+**Lesson**: "Every date has rows" is not "every date is right" when a row's values depend on
+other dates. A completeness check must know the dependency horizon of what it checks. A
+catch-up should rebuild forward from the oldest date it touches, not only its own window.
+`daily_snapshot_no_stale_null_change` catches the daily-change half, but only when it runs
+on 11-27 *after* Silver has 11-26. Nothing in the pipeline schedules that run, and no test
+checks the 14- and 30-day comparisons at all.
+
+---
+
+## I33 — The agent service accepted requests for any `Host`, so a web page could reach it by DNS rebinding
+**Date**: 2026-12-13 · **Status**: fixed (D049, PR #37)
+
+**Symptom**: Nothing failed and nothing was observed. While building the agent web UI,
+comparing the two HTTP frontends showed the gap. The MCP server rejects any `Host` or
+`Origin` that isn't loopback (D038). The agent's FastAPI app on `127.0.0.1:8010` checked
+neither. It answered `POST /v1/questions` for any `Host` header.
+
+**Root cause**: The agent service's threat model was "only the local user can connect", and
+the loopback bind was taken to enforce it. A loopback bind stops other machines, not other
+web pages. A site you visit can point its own hostname at 127.0.0.1 after the page loads
+(DNS rebinding). The browser then treats the agent as that site's origin, so the page can
+POST questions and read the replies. Each one spends Anthropic budget and returns Gold rows.
+Same-origin rules didn't help, because after rebinding the requests *are* same-origin. The
+guard existed on one frontend and was never carried to the second, because the agent was
+built as an API for a terminal client, not something a browser would ever load.
+
+**Fix**: The app now refuses any request whose `Host` hostname isn't `127.0.0.1`,
+`localhost` or `::1`, with HTTP 400. It parses the header with `urlsplit`, because
+Starlette's `TrustedHostMiddleware` splits on the first `:` and mangles `[::1]:8010`. Tests
+cover a foreign host, `testserver`, `0.0.0.0`, and all three loopback forms, so the app
+tests now use a loopback base URL.
+
+**Lesson**: "Bound to loopback" answers which machines can connect, not which pages can.
+Any local HTTP service a browser can reach needs its own `Host` check, and a guard
+written for one frontend should be checked on every sibling. Adding a browser UI was what
+made the risk obvious, but the exposure was the same before it.

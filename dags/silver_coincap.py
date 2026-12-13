@@ -2,7 +2,6 @@
 
 import logging
 import os
-import subprocess
 import sys
 
 from airflow.decorators import dag, task
@@ -12,6 +11,7 @@ from airflow.sensors.python import PythonSensor
 from pendulum import datetime, duration
 
 from utils.run_dates import bronze_assets_key, resolve_target_dates
+from utils.subprocess_runner import format_failures, run_streaming
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +58,9 @@ def validate_envvars(envvars: dict[str, str]) -> None:
     schedule=None,
     start_date=datetime(2025, 1, 1),
     catchup=False,
+    # One run at a time (D051, I31). Two runs writing the same Iceberg tables at once
+    # fail on each other's commits; a second triggered run now queues instead.
+    max_active_runs=1,
     params={
         "target_date": Param(
             default=None,
@@ -121,47 +124,28 @@ def silver_coincap_assets():
             ", ".join(d.isoformat() for d in target_dates),
         )
 
-        failures: list[str] = []
+        # date -> one-line cause, so the task's final error says *why* (I31).
+        failures: dict[str, str] = {}
         for target_date in target_dates:
             target_date_str = target_date.strftime("%Y-%m-%d")
             logger.info("Starting silver transform for %s", target_date_str)
 
             try:
-                result = subprocess.run(
+                result = run_streaming(
                     [sys.executable, "/opt/airflow/spark/silver_transform.py", target_date_str],
-                    env=os.environ.copy(),
-                    capture_output=True,
-                    text=True,
-                    check=False,
+                    label=f"silver_transform {target_date_str}",
                     timeout=600,
                 )
             except FileNotFoundError as exc:
                 raise RuntimeError("Failed to start silver_transform.py subprocess") from exc
-            except subprocess.TimeoutExpired:
-                logger.error("silver_transform.py timed out for %s", target_date_str)
-                failures.append(target_date_str)
-                continue
 
-            if result.stdout:
-                logger.info("Spark stdout (%s):\n%s", target_date_str, result.stdout)
-            if result.stderr:
-                logger.warning("Spark stderr (%s):\n%s", target_date_str, result.stderr)
-
-            if result.returncode != 0:
-                logger.error(
-                    "Silver transform failed for %s (exit code %d).",
-                    target_date_str,
-                    result.returncode,
-                )
-                failures.append(target_date_str)
-            else:
+            if result.ok:
                 logger.info("Silver transform complete for %s", target_date_str)
+            else:
+                failures[target_date_str] = result.failure_reason
 
         if failures:
-            raise RuntimeError(
-                f"Silver transform failed for {len(failures)} of {len(target_dates)} "
-                f"date(s): {', '.join(failures)}. See Spark output above for details."
-            )
+            raise RuntimeError(format_failures("Silver transform", failures, len(target_dates)))
 
     silver_task = run_silver_transform()
 

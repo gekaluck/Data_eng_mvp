@@ -9,21 +9,40 @@ This runbook documents the normal operating paths for the local CoinCap lakehous
 Regular flow:
 
 - `coincap_regular_orchestrator`
-- `bronze_capture_sync`
 - `silver_coincap_assets`
 - `gold_coincap_assets`
 - `gold_dbt_coincap_assets`
 - `gold_dbt_coincap_tests`
 
-Manual only (not in the daily chain):
+That is the whole inventory. Five DAGs were retired on 2026-12-13 (D050): `hello_world`,
+the laptop CoinCap fetch `bronze_coincap_assets`, the standalone `bronze_capture_sync`,
+and both history backfills. Their code is in git history before that date.
 
-- `bronze_coincap_assets` — one-off local CoinCap fetch. The scheduled daily call lives
-  in GitHub Actions now (D027); running this spends a CoinCap credit.
+## Starting Up After Time Away
 
-Backfill flow:
+```powershell
+.\scripts\stack.ps1 up -Wait
+```
 
-- `bronze_coincap_history_backfill`
-- `silver_coincap_history_backfill`
+That is the whole procedure (D051). Once the scheduler has parsed the current DAG files, it
+starts one orchestrator run. The run syncs every capture Bronze lacks and retries every
+captured date Silver or either Gold table is missing. `-Wait` follows the run to the end and
+then prints per-layer coverage. Without `-Wait` the run continues in the background; check
+it with:
+
+```powershell
+.\scripts\stack.ps1 coverage
+```
+
+`never captured` in that report lists days GitHub dropped the capture (2026-10-11,
+2026-12-03). No run can fill them. A layer missing dates while a run is going is normal.
+If a layer is still missing dates after a run **finished**, see "The same date is retried
+every hour" below.
+
+Optional: with Docker Desktop's *Start Docker Desktop when you sign in* setting on, a
+stack that was not `down`'d comes back by itself after a reboot (every service has
+`restart: unless-stopped`), and the hourly poll does the rest. `-NoCatchUp` starts the stack
+without triggering a run.
 
 ## Normal Daily Run
 
@@ -31,9 +50,11 @@ Use `coincap_regular_orchestrator`.
 
 For scheduled runs:
 
-- The orchestrator syncs whatever the cloud capture has landed since last time, then
-  runs Silver, Spark Gold, dbt Gold, and dbt tests over exactly those dates
-- A run that finds nothing new **skips** rather than reprocessing identical partitions
+- The orchestrator syncs whatever the cloud capture has landed since last time
+- `plan_target_dates` adds every captured date a layer is missing (D051), then Silver, Spark
+  Gold, dbt Gold and the dbt tests run over that list. Its log line
+  `Processing N date(s): X newly synced, Y retried` says which were which
+- A run with nothing new and nothing missing **skips** rather than reprocessing identical partitions
 - After the laptop has been off, the first run is the catch-up — no special procedure
 
 For a manual one-day rerun of the whole chain:
@@ -43,24 +64,22 @@ For a manual one-day rerun of the whole chain:
    (without `overwrite` the sync finds nothing to do and the run skips)
 3. Monitor each downstream DAG run from the orchestrator graph and logs
 
+Expect more than one date. Rewriting Silver for a date also rebuilds every captured date up
+to 30 days after it, because their Gold changes and 14/30-day comparisons read it (D051,
+I32). `plan_target_dates` logs them as `Rebuilt: ...`.
+
 The orchestrator takes `start_date`/`end_date`, not `target_date` — it processes the
 window the sync discovered rather than a single assumed day.
 
-### Sync only
-
-Trigger `bronze_capture_sync` to pull captured days into Bronze without running any
-transforms. Optional `start_date`/`end_date` narrow the window; `overwrite=true`
-re-copies dates already present locally.
+There is no "sync only" DAG any more (D050). The orchestrator's sync task is the only
+path into Bronze, and it always hands what it copied to Silver and Gold.
 
 ## Manual One-Day Replay
 
 Use this when the regular run already happened but one layer was wrong.
 
-### Bronze only
-
-Trigger `bronze_coincap_assets` with:
-
-- `target_date=YYYY-MM-DD`
+Bronze cannot be replayed. CoinCap's `/assets` returns only the live market, so a past
+date cannot be fetched again. A day the capture never produced stays a gap (D032).
 
 ### Silver only
 
@@ -80,7 +99,7 @@ Trigger `gold_coincap_assets` with:
 - `target_date=YYYY-MM-DD` for a single date, **or**
 - `start_date=YYYY-MM-DD` and `end_date=YYYY-MM-DD` to rebuild an inclusive range
   (each date is built in turn; per-date partition overwrite, so unrelated dates are
-  untouched). Use this after a history backfill to rebuild the whole window in one run.
+  untouched). Use this to rebuild a whole window in one run.
   Ranges over `MAX_GOLD_RANGE_DAYS` (366) are rejected as a safety guard.
 
 ### dbt Gold only
@@ -97,16 +116,15 @@ with the same `target_date`.
 
 ## Backfill Procedure
 
-Backfills are still manual and separate from the regular orchestrator.
+There is none. The history backfill DAGs were retired (D050), following D032's decision
+not to buy history back. Gaps in the record stay gaps.
 
-Recommended sequence:
-
-1. Trigger `bronze_coincap_history_backfill`
-2. Confirm the Bronze window landed in MinIO
-3. Trigger or rerun `silver_coincap_history_backfill` with the same resolved window
-4. Verify Silver tables contain the expected dates
-5. Rebuild affected Gold dates in one run: trigger `gold_coincap_assets` with
-   `start_date` / `end_date` covering the backfilled window (see "Spark Gold only")
+Restoring a backfill means bringing `bronze_coincap_history_backfill`,
+`silver_coincap_history_backfill` and their Spark scripts back from git history (before
+2026-12-13). That spends CoinCap credits, so agree it with a human first (AGENTS.md). The
+history tables they wrote (`silver.crypto.asset_market_cap_history`,
+`total_market_cap_history`) and the dates already merged into `price_snapshots` are still
+there.
 
 ## Key Validation Queries
 
@@ -175,8 +193,11 @@ capture, not in the local stack.
 
 ### Bronze is current but Silver and Gold are weeks behind
 
-A catch-up synced into Bronze and then failed downstream. Once Bronze holds the dates, no
-later sync will offer them again, so this does not fix itself (I29). Check, in order:
+Since D051 this fixes itself: the next orchestrator run retries every captured date a
+layer is missing. `.\scripts\stack.ps1 coverage` shows what is missing where. If it
+persists across finished runs, see "The same date is retried every hour". The checks
+below are from before D051, when a date synced into Bronze but failed downstream was never
+offered again (I29), and they still help with diagnosis. Check, in order:
 
 - Find the newest date in each layer. A run's success flag doesn't show it:
 
@@ -276,12 +297,12 @@ select snapshot_date, count(*) filter (where price_usd = prev_price_usd) as unch
 from gold.crypto.daily_snapshot group by 1 having count(*) = count(*) filter (where price_usd = prev_price_usd);
 ```
 
-Trigger `bronze_coincap_history_backfill` with `anchor_snapshot_date` set to the day
-*after* the bad date and `backfill_days=1`; the window is the N days before the anchor, so
-this fetches exactly the one date. It merges over the duplicated row in place. Note the
-repaired day is lower fidelity: the history endpoints return no `change_percent_24hr` or
-`vwap_24hr` (D024). Then rebuild Gold for the repaired date **and the day after it**, whose
-change was computed against the bad value.
+The repair path this entry used to describe, a one-day history backfill, was retired
+(D050). With the cloud capture as the only Bronze writer, this defect is unlikely. Each
+capture labels its file with its own fetch date, so a late capture shows up as a missing day,
+not a duplicate. If it does happen, record it as an incident and decide between leaving
+the bad date out of Gold and restoring the backfill from git history (see "Backfill
+Procedure"). The second option spends credits and needs a human's agreement.
 
 For dates written after 2026-07-31, check the cause directly rather than inferring it — the
 Bronze provenance audit names the mislabelled date and how late its fetch was:
@@ -294,6 +315,69 @@ It reports how many dates it could check at all: objects older than that date ca
 provenance columns and are counted as unauditable, not as clean (D033). Exit code is 1 when
 anything is flagged. `--max-lag-hours` loosens or tightens how late a fetch may be for its
 partition date (default 36h: the cloud capture runs ~0.5h in, a scheduled local run ~24h).
+
+### A task failed and you need to know why
+
+Start with the task's **final error**, not the top of its log. Every Spark and dbt task
+ends with one line per failed date and its cause (D048), for example:
+
+```text
+Silver transform failed for 2 of 14 date(s):
+  2026-12-10: org.apache.iceberg.exceptions.ValidationException: Found conflicting files ...
+  2026-12-12: timed out after 600s; RuntimeError: ...
+```
+
+- **The orchestrator failed.** Its `trigger_*` error only says the child DAG failed. The
+  cause is in the child run: open it from the orchestrator's graph, or list it with
+  `airflow dags list-runs -d silver_coincap_assets -o plain`.
+- **You need context around the cause.** Every child-process line is prefixed with its
+  label (`[silver_transform 2026-12-10 stderr]`), and error-looking lines are at ERROR.
+  Filter the log view to ERROR, or grep the attempt log:
+
+  ```powershell
+  docker compose exec airflow-scheduler sh -c 'grep -n "ERROR" "/opt/airflow/logs/dag_id=silver_coincap_assets/run_id=<run>/task_id=run_silver_transform/attempt=1.log"'
+  ```
+
+  Logs live in the `airflow-logs` Docker volume, not the repo's `./logs` folder.
+- **The cause is a scheduling problem** (runs that should not exist, runs that never
+  started). That is not in any task log. Read `make logs-scheduler`.
+- **The logs say it failed, but did the data land?** Check the layer itself (Key Validation
+  Queries). The writes are idempotent, so a failed run may still have written most dates.
+
+### Two orchestrator runs start together right after a boot
+
+The DAG on disk changed while the stack was down (a new schedule or `max_active_runs`). For
+about the first minute the scheduler acts on the *stored* copy, so it can create more than
+one run before the new file is parsed (I31). Check right after `docker compose up -d`:
+
+```powershell
+docker compose exec airflow-scheduler airflow dags list-runs -d coincap_regular_orchestrator -o plain
+```
+
+Since D051 this is harmless. Silver and both Gold DAGs take one run at a time, so the
+second orchestrator's Silver run queues instead of colliding on `MERGE INTO coins`. If a
+date fails anyway, the next hourly run retries it. You need do nothing, but `stack.ps1 up`
+avoids the race in the first place: it waits for the fresh parse before it triggers.
+
+Before D051, two `running` runs over the same dates made Silver's `MERGE INTO coins`
+conflict (`ValidationException: Found conflicting files`). If every copy failed, those
+dates were stranded until a hand-built catch-up (I29, I31).
+
+### The same date is retried every hour
+
+`plan_target_dates` logs `Retried: <dates>` on every run, and the run fails each time on
+the same date. Something about that date cannot be processed. D051 retries it every hour
+on purpose, so the failure stays loud instead of becoming a hole nobody notices. Find
+the cause the usual way ("A task failed and you need to know why"). If the date truly
+cannot be fixed, delete its Bronze object **and** its capture-bucket object only after
+recording an incident, because that turns it into a permanent gap.
+
+### plan_target_dates fails
+
+It queries Trino for each layer's dates, so it fails when Trino is down or slow to start.
+It has 3 retries a minute apart, which covers a normal boot. Check
+`docker compose ps trino` and that `http://localhost:8081` answers. It deliberately does not
+carry on without Trino: assuming nothing is missing would quietly turn off the retry.
 
 ### The sync task fails with AccessDenied
 
@@ -703,22 +787,16 @@ Reports land in `ai_agent/eval/reports/<name>.md` and `.json`. When a number loo
   three engine calls cannot hold sample + EXPLAIN + EXECUTE + a retry. A pass on that case
   is also weaker than it looks, because planted faults do not charge the budget.
 
-### History backfill succeeded but expected dates are missing
-
-Check:
-
-- resolved `anchor_snapshot_date`
-- resolved `window_start_date` / `window_end_date`
-- whether Bronze history files exist for that exact window
-- Silver history backfill logs for cleaned row counts and post-merge counts
-
 ## Useful Operational Commands
 
 ### Infrastructure
 
 ```powershell
-.\scripts\stack.ps1 up
+.\scripts\stack.ps1 up              # also starts a catch-up run (D051)
+.\scripts\stack.ps1 up -Wait        # ...and follows it, then prints coverage
+.\scripts\stack.ps1 up -NoCatchUp
 .\scripts\stack.ps1 up -Rebuild
+.\scripts\stack.ps1 coverage        # per-layer dates vs. the capture
 .\scripts\stack.ps1 down
 .\scripts\stack.ps1 down -Volumes
 .\scripts\stack.ps1 status
@@ -735,6 +813,11 @@ make logs-scheduler
 make logs-trino
 make logs-lab
 ```
+
+Task logs are in the `airflow-logs` volume at
+`/opt/airflow/logs/dag_id=<dag>/run_id=<run>/task_id=<task>/attempt=<n>.log`. Read them in
+the Airflow UI or with `docker compose exec airflow-scheduler`. See "A task failed and you
+need to know why".
 
 ### Tests
 

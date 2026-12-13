@@ -1,8 +1,8 @@
-"""Helpers for aligning DAG runs to target dates and history backfill windows."""
+"""Helpers for aligning DAG runs to the target dates they process."""
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from typing import Any
 
 # Safety cap on how many dates one Gold range run will rebuild, so a fat-fingered
@@ -136,27 +136,6 @@ def resolve_target_dates(context: dict[str, Any]) -> list[date]:
     return [start_date + timedelta(days=offset) for offset in range(span_days)]
 
 
-def resolve_int_param(
-    context: dict[str, Any],
-    param_name: str,
-    default: int,
-) -> int:
-    """Return an integer dag_run.conf override, falling back to a default."""
-    dag_run = context.get("dag_run")
-    conf = getattr(dag_run, "conf", None) or {}
-    raw_value = conf.get(param_name, default)
-
-    try:
-        value = int(raw_value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"Invalid {param_name}. Use an integer value.") from exc
-
-    if value < 1:
-        raise ValueError(f"Invalid {param_name}. Use a value >= 1.")
-
-    return value
-
-
 def bronze_assets_key(target_date: date) -> str:
     """Build the Bronze S3 object key for a given partition date."""
     return (
@@ -165,44 +144,4 @@ def bronze_assets_key(target_date: date) -> str:
         f"month={target_date.month:02d}/"
         f"day={target_date.day:02d}/"
         "assets.parquet"
-    )
-
-
-def resolve_backfill_window(anchor_snapshot_date: date, backfill_days: int) -> tuple[date, date]:
-    """Return the inclusive backfill window ending the day before the anchor date."""
-    if backfill_days < 1:
-        raise ValueError("backfill_days must be >= 1")
-
-    return (
-        anchor_snapshot_date - timedelta(days=backfill_days),
-        anchor_snapshot_date - timedelta(days=1),
-    )
-
-
-def date_to_unix_ms_start(target_date: date) -> int:
-    """Convert a date to a UTC start-of-day unix timestamp in milliseconds."""
-    return int(datetime.combine(target_date, datetime.min.time(), tzinfo=timezone.utc).timestamp() * 1000)
-
-
-def date_to_unix_ms_end(target_date: date) -> int:
-    """Convert a date to a UTC end-of-day unix timestamp in milliseconds."""
-    next_day_start = datetime.combine(
-        target_date + timedelta(days=1),
-        datetime.min.time(),
-        tzinfo=timezone.utc,
-    )
-    return int(next_day_start.timestamp() * 1000) - 1
-
-
-def bronze_history_backfill_key(
-    anchor_snapshot_date: date,
-    backfill_days: int,
-    dataset_name: str,
-) -> str:
-    """Build the Bronze S3 object key for a history backfill dataset."""
-    return (
-        "crypto/history_backfill/"
-        f"anchor_date={anchor_snapshot_date.isoformat()}/"
-        f"window_days={backfill_days}/"
-        f"{dataset_name}.parquet"
     )

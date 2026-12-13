@@ -1877,6 +1877,67 @@ capture can signal completion directly), or the hourly skips start costing real 
 
 ---
 
+## D048 — Every Spark and dbt Subprocess Streams Its Output Through One Runner
+**Date**: 2026-12-13
+**Status**: accepted
+
+**Decision**: The seven places a DAG launches Spark or dbt (Silver, Spark Gold, dbt Gold, dbt
+docs, dbt tests, and both history backfills) call `utils.subprocess_runner.run_streaming`
+instead of `subprocess.run(capture_output=True)`. The runner:
+
+- logs every stdout and stderr line as it arrives, prefixed with a label such as
+  `silver_transform 2026-12-10`, and sets `PYTHONUNBUFFERED=1` so Python children don't hold
+  their lines back
+- on a timeout, kills the child's whole process group (Spark forks a JVM) and keeps the
+  output written so far. The timeout is one deadline for the child *and* its output pipes,
+  so a child that exits while a descendant still holds them open cannot hang the task.
+- logs lines that look like errors at ERROR and everything else at INFO, so nothing is dropped
+- returns a one-line `failure_reason`: the first exception that carries a message, skipping
+  Py4J's generic wrapper. Per-date DAGs end with one line per failed date and its cause.
+
+`test_no_dag_runs_a_subprocess_without_the_streaming_runner` fails if a DAG calls
+`subprocess.run(` directly.
+
+**Why**:
+
+- **The cause was in the log, and nobody could find it.** On 2026-12-13 (I31) the Iceberg
+  conflict that failed Silver was at line 1236 of ~1600, inside one WARNING block. The task's
+  error said only which dates failed. The final error is the first thing anyone reads, so the
+  cause belongs there.
+- **A timeout erased the evidence.** `subprocess.run` raised `TimeoutExpired`, and the old
+  code logged "timed out" without the partial output. A hang is the case that most needs
+  the last lines.
+- **Nothing showed while a job ran.** Output only appeared after each process exited, so a
+  long catch-up looked frozen until each date finished.
+- **One helper, not seven copies.** The seven call sites were copy-pasted and had drifted:
+  some caught timeouts, the backfills didn't.
+
+**Consequences**:
+- Task logs are about as long as before, but each line has its own timestamp and level, so
+  `grep ERROR` or the UI's level filter finds the cause.
+- Two reader threads per child process. The Airflow task handler is process-wide, so
+  lines logged from them reach the task log.
+- The error heuristic is a regex. An unusual failure may yield a less precise
+  `failure_reason`, and with no error line at all it falls back to the exit code. It never
+  makes a failure look like a success.
+
+**Alternatives considered**:
+- **Keep `subprocess.run` and parse the captured output afterwards** for a better final
+  message. That fixes the summary but keeps the silence while running and loses the output
+  on a timeout.
+- **Merge stderr into stdout and read one pipe.** No threads, but the Bronze backfill
+  parses its plan from the streams, and losing the stream labels makes logs harder to read.
+- **`SparkSubmitOperator` / `BashOperator`.** These stream natively, but the per-date loop
+  and its failure summary would have to be rebuilt around them, and the Spark provider is
+  a new dependency.
+- **Filter Spark's INFO chatter out of the log.** Shorter logs, but less context when a
+  failure is odd. Chosen against on 2026-12-13: keep everything, flag the errors.
+
+**Revisit if**: per-line logging becomes measurably slow for a high-volume job, or the
+transforms move to an operator or a cluster that owns process execution.
+
+---
+
 ## D049 — A Static Page Served by the Agent App Is the Question-Asking UI
 **Date**: 2026-12-13
 **Status**: accepted (amends architecture §5 terminal contract with result rows)
@@ -1908,7 +1969,8 @@ loopback.
   other machines, but not DNS rebinding: a page on any site can point its own hostname at
   127.0.0.1 and become same-origin with the app, able to spend model budget and read Gold
   rows. The MCP frontend already guarded against this (D038); the agent app did not,
-  and that gap existed before this UI. It now requires `127.0.0.1`, `localhost` or `[::1]`.
+  and that gap existed before this UI (I33). It now requires `127.0.0.1`, `localhost` or
+  `[::1]`.
 
 **Alternatives considered**:
 
@@ -1935,3 +1997,146 @@ loopback.
 **Revisit if**: the UI needs follow-up questions with memory (the loop is one-shot by
 design, D042), fixed views, or charts; or the agent is ever exposed beyond loopback, which
 needs authentication before any UI concern.
+
+---
+
+## D050 — Retire the Five DAGs the Daily Pipeline Outgrew
+**Date**: 2026-12-13
+**Status**: accepted
+
+**Decision**: Delete five DAGs, plus the code and tests that only they used. The Airflow
+inventory becomes exactly the daily pipeline: `coincap_regular_orchestrator`,
+`silver_coincap_assets`, `gold_coincap_assets`, `gold_dbt_coincap_assets`,
+`gold_dbt_coincap_tests`. `test_only_the_daily_pipeline_dags_exist` pins that set.
+
+| Retired | Last ran | Replaced by / why it goes |
+|---|---|---|
+| `hello_world` | never (0 runs) | M1 check that the scheduler and MinIO worked. The real DAGs prove that every hour |
+| `bronze_coincap_assets` | 2026-07-29 | The GitHub Actions capture (D026, D027). Kept since as a "manual one-off", but `/assets` is live-only, so a one-off can only fetch *today*. Given a past `target_date` it would file today's prices under that date: the I10/I17 failure, available on demand |
+| `bronze_capture_sync` | 2026-07-30 | The orchestrator's `sync_captured_snapshots` task runs the same `utils.capture_sync` logic, then hands the dates downstream. A sync that stops at Bronze is the I29 stranding, triggered by hand |
+| `bronze_coincap_history_backfill`, `silver_coincap_history_backfill` | 2026-07-30 | D032: the gaps stay, and history is not bought back. Idle since |
+
+Removed with them: `spark/silver_backfill_plan.py`, `spark/silver_history_backfill.py`,
+`dags/schemas/coincap_history.py`, five run-date helpers only the backfills called, and
+their tests (149 → 119). Kept: `utils/bronze_snapshot.py` and `utils/coincap_api.py`
+(the capture script imports both), `utils/capture_sync.py` (the orchestrator), and all data.
+The history tables (`silver.crypto.asset_market_cap_history`, `total_market_cap_history`)
+and the backfilled dates already merged into `price_snapshots` stay where they are.
+
+**Why**:
+
+- **A DAG that exists is a DAG someone can trigger.** Two of the five could do harm when
+  run: the laptop fetch could mislabel a partition, and the standalone sync could strand
+  dates in Bronze. Neither had a job left that the daily path doesn't do better.
+- **Dead code still costs.** Each retired DAG had integrity tests, runbook sections and
+  README lines describing it as current. The README still said the orchestrator triggered
+  `bronze_coincap_assets` four months after D027 stopped that. Every reader had to work out
+  which half of the docs was true.
+- **Git history is the archive.** The code is recoverable from any commit before
+  2026-12-13. Keeping it live "just in case" kept it looking like something we run.
+
+**Consequences**:
+- **One repair path is gone.** A date whose observation was written under two labels (every
+  coin at 0.00% change) used to be fixed with a one-day history backfill. With the cloud
+  capture as the only Bronze writer, that duplicate is unlikely: a late capture produces a
+  missing day, not a duplicate. If it happens anyway, restoring the backfill from git spends
+  credits and needs a human's agreement (AGENTS.md).
+- **No sync-only and no Bronze-only replay.** Every path into Bronze now goes through the
+  orchestrator and on to Silver and Gold.
+- The retired DAGs stay in Airflow's metadata DB as inactive, with their run history, until
+  `airflow dags delete <dag_id>` is run. That deletion can't be undone and is a separate,
+  manual step.
+
+**Alternatives considered**:
+- **Pause them instead of deleting.** Paused DAGs still load, still show in the UI, and keep
+  their docs and tests alive, and one click unpauses them. It hides the problem rather than
+  removing it.
+- **Keep the history backfills behind a flag.** D032 settled the question, and code nobody
+  runs drifts from the schema it writes to.
+- **Keep `bronze_capture_sync` as a debugging tool.** The orchestrator with `overwrite=true`
+  over one date does the same sync, and also finishes the job.
+
+**Revisit if**: CoinCap's history becomes free or cheap enough to reopen D032, or a
+duplicate-observation date turns up in data captured after 2026-07-31.
+
+---
+
+## D051 — Every Run Retries What a Layer Is Missing; Starting the Stack Is the Catch-Up
+**Date**: 2026-12-13
+**Status**: accepted
+
+**Decision**: Three changes so an occasional `.\scripts\stack.ps1 up` brings every layer
+current with nothing to choose by hand.
+
+1. **The orchestrator heals.** A new `plan_target_dates` task sits between the sync and the
+   paused-DAG guard. It processes the dates the sync just landed **plus every capture-bucket
+   date missing from Silver or from any of Gold's per-date tables**, found with seven
+   `SELECT DISTINCT snapshot_date` queries through Trino (`utils/layer_coverage.py`). A Gold
+   layer counts a date done only when all three of its tables (daily snapshot, rank change,
+   rolling average) hold it, because a build that failed halfway leaves the first one written.
+   **It also rebuilds every captured date up to 30 days after any Silver date it writes**
+   (`gold_dependents`). Gold's changes and 14/30-day comparisons read earlier Silver dates
+   once, at build time, so repairing Silver alone would leave those rows stale with every
+   date present (I32). It skips the run when the list is empty.
+2. **Silver and both Gold DAGs (and the dbt tests) run one at a time** (`max_active_runs=1`),
+   the guard I31 named. A second triggered run queues; it doesn't collide on Iceberg commits.
+3. **`stack.ps1 up` starts one orchestrator run** once the scheduler is healthy and has
+   parsed the orchestrator file after the start time (`scripts/catch_up.py`). `-Wait` follows
+   it and prints `scripts/coverage_report.py`; `stack.ps1 coverage` prints it any time.
+
+**Why**:
+
+- **Stranding was the failure mode, every time.** I29 and I31 had the same shape. Dates
+  reached Bronze, something downstream failed, and since Bronze already had them no later
+  sync offered them again. The fix each time was a hand-built run over the right window,
+  done by someone who had noticed. Today's 2026-08-11 → 11-26 catch-up was that. Asking
+  the warehouse what it holds replaces "remember what failed" with "look". The question is
+  cheap, seven small queries an hour.
+- **Presence is checked, correctness is planned.** The heal sees missing rows, not wrong
+  ones. Stale Gold values are prevented by the dependency rule above rather than detected,
+  because the dependency is known (Gold's look-back is fixed in `gold_transform.py` and the
+  dbt models), and detecting every kind of stale value would mean a query per Gold column.
+- **Scoped to the capture bucket, so known gaps stay gaps.** Bronze also holds 2026-03-15 →
+  03-18 from the old local fetch, never promoted on purpose (D028, D032). Comparing against
+  Bronze would retry them forever. Comparing against the capture (from 2026-07-29) excludes
+  them with no exception list.
+- **The I31 guard belongs on the DAGs that write.** The orchestrator's limit could not
+  stop I31, because at boot the scheduler used the *stored* DAG, from before the limit
+  existed. Silver and Gold change rarely, so their limit is already in force at boot.
+- **The start script waits for the parse** for the same reason. A run triggered before the
+  scheduler has read the current file runs the old DAG.
+
+**Consequences**:
+- A date that can never be processed fails the orchestrator **every hour**. That is
+  intended: loud beats a silent hole. The runbook entry "The same date is retried every
+  hour" covers it.
+- A healed date re-runs **all** layers, not just the one that missed it. Simpler, and
+  Silver and dbt are idempotent per date. Spark Gold averaged about 20 seconds a date
+  in the 2026-12-13 catch-up.
+- Repairing an old Silver date costs up to 30 more dates of rebuild, Silver included,
+  because one date list feeds every layer. That holds even for a manual run narrowed with
+  `start_date`/`end_date`: the window bounds what is synced and retried, not the Gold dates
+  that read it. The everyday run writes only the newest date and rebuilds nothing extra.
+- If a Gold model ever looks back further than 30 days, `GOLD_LOOKBACK_DAYS` must grow with it.
+- The orchestrator now needs Trino to plan. Trino was already required by dbt Gold.
+  `plan_target_dates` has 3 retries a minute apart for a slow boot. It fails rather than
+  assume nothing is missing.
+- `stack.ps1 up` triggers a run even when the scheduler has just started one (the boot run,
+  `catchup=False`). The extra run queues and then finds nothing, which costs a few seconds.
+  That beats guessing whether the boot run predates the current file (I31).
+- No hosting change. The laptop still has to be on for Silver and Gold to move. The capture
+  is what never stops (D026), and with Docker Desktop's *start at login* setting the stack
+  resumes after a reboot on its own (`restart: unless-stopped`).
+
+**Alternatives considered**:
+- **Track failures in Airflow state** (a list of dates to retry). It duplicates what the
+  warehouse already knows, and can disagree with it.
+- **Compare against Bronze.** Retries the D032 dates forever (above).
+- **Per-layer retry lists** (re-run only Spark Gold for a date only Spark Gold lacks). More
+  wiring through four DAGs, to save seconds of Spark on a rare path.
+- **Always-on hosting** (a small VM). Removes the laptop dependency, but adds a monthly bill
+  and a server to keep patched for a learning project. Revisit if the local stack stops
+  being enough.
+
+**Revisit if**: the hourly Trino queries show up in Trino's load, a date gets stuck in the
+retry loop and needs a skip list, or the stack moves off the laptop.
