@@ -64,6 +64,10 @@ lands (D027).
                     v
               owned agent service
               (loopback FastAPI; bounded one-shot loop)
+                    |
+                    v
+              local web UI at /ui/
+              (static page served by the same app)
 ```
 
 Everything from Bronze down runs over **exactly the dates the sync landed**, not a fixed
@@ -168,6 +172,15 @@ migrated from local Airflow to the cloud.
   and no critic. `thorough` pins `claude-opus-5` with high effort, a 120-second deadline, at
   most four drafts, and a critic pass. Claude 5 adaptive thinking replaces the obsolete
   temperature-zero setting (D042)
+- The same agent process serves a local web UI at `http://127.0.0.1:8010/ui/` (`/`
+  redirects there): one static HTML/CSS/JS page under `ai_agent/agent_service/ui/`, no
+  build step, no extra process, no external requests. It is an alternative to Superset
+  for asking questions rather than reading fixed charts. It is chat only, stateless per
+  question (history lives in the page), and renders every answer or refusal with its
+  evidence: checks passed, SQL, Trino stats, returned rows, caveats. Model and data text
+  is inserted as text, never parsed as HTML. Because a browser is now the intended
+  client, the app rejects any request whose `Host` header is not loopback, so a page on
+  another site cannot reach it by DNS rebinding (D049)
 - Every one-shot request reaches one typed terminal envelope. Deterministic checks require
   the declared result columns exactly, execution only over planned tables, expected row
   presence, and truncation disclosure; any exhausted budget, deadline, provider failure,
@@ -322,6 +335,7 @@ The gold layer optimizes for the reader, not the writer.
 | BI / serving   | Superset 6.0        | Docker         |
 | AI tool protocol | MCP Python SDK 1.x | Host / isolated runtime |
 | AI agent API    | FastAPI + Uvicorn | Host / isolated runtime |
+| AI agent UI     | Static HTML/CSS/JS, served by the agent API | Browser, loopback only |
 | Storage        | MinIO               | Docker         |
 | Table format   | Iceberg 1.5.x       | Spark plugin   |
 | Catalog        | JDBC                | Postgres       |

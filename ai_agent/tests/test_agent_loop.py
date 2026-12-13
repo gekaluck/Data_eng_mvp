@@ -231,6 +231,9 @@ def test_fast_profile_reaches_answer_without_a_critic():
     assert result.sql == draft().sql
     assert result.tables_used == (TABLE,)
     assert result.result_stats.bytes_read == 4096
+    assert result.result_columns == ("symbol",)
+    assert result.result_rows == (("BTC",),)
+    assert result.result_truncated is False
     assert result.model_id == "claude-sonnet-5"
     assert "critic_passed" not in result.confidence
     assert [call["stage"] for call in provider.calls] == ["plan", "draft", "answer"]
@@ -315,6 +318,8 @@ def test_refinement_failure_does_not_mix_sql_with_prior_execution_evidence():
     assert result.sql == second_sql
     assert result.tables_used == ()
     assert result.result_stats is None
+    assert result.result_columns == ()
+    assert result.result_rows == ()
     assert "sql_planned_by_trino" not in result.confidence
 
 
@@ -464,6 +469,9 @@ def test_empty_required_results_exhaust_the_fast_retry_bound():
     assert "returned no rows" in result.refusal_reason
     assert [name for name, _ in tools.calls].count("execute_query") == 2
     assert result.result_stats.bytes_read == 4096
+    # The refusal still carries the (empty) evidence that failed the check.
+    assert result.result_columns == ("symbol",)
+    assert result.result_rows == ()
 
 
 def test_sampling_is_used_only_when_plan_requests_it():
@@ -497,6 +505,7 @@ def test_truncation_is_always_propagated_as_a_terminal_caveat():
 
     assert result.answer is not None
     assert any("truncated" in caveat for caveat in result.caveats)
+    assert result.result_truncated is True
 
 
 def test_check_rejects_extra_columns_and_tableless_queries():

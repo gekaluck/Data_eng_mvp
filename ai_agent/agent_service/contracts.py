@@ -51,6 +51,12 @@ class AgentResponse(AgentModel):
     sql: str | None = None
     tables_used: tuple[str, ...] = ()
     result_stats: QueryExecutionStats | None = None
+    # The rows the last executed query returned, so a caller (the local web UI) can show
+    # the evidence behind an answer without reading the trace file. Already bounded by
+    # execute_query's row cap (default 100, never above 500); empty when nothing ran.
+    result_columns: tuple[str, ...] = ()
+    result_rows: tuple[tuple[Any, ...], ...] = ()
+    result_truncated: bool = False
     caveats: tuple[str, ...] = ()
     confidence: tuple[str, ...] = ()
     profile: BudgetProfile
