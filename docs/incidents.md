@@ -827,6 +827,63 @@ irrelevant.
 
 ---
 
+## I31 — Two orchestrator runs started at boot despite `max_active_runs=1`, and the logs hid why Silver failed
+**Date**: 2026-12-13 · **Status**: recorded; log fix landed (D048), double start not fixed
+
+**Symptom**: The first boot after merging PR #32 (D046, D047) started **two** orchestrator
+runs at 18:29:05 UTC, `scheduled__2026-11-28T05:30` and `scheduled__2026-12-12T05:30`. Both were
+on the *old* 05:30 grid, although the merged DAG said `15 * * * *` and `max_active_runs=1`. Both
+synced the same 14 dates (11-29 → 12-13, 12-03 missing) and triggered Silver over them at
+18:29:12. Each Silver run failed all three attempts, with 7, 6 and then 5 of the 14 dates
+failing in one of them. Both orchestrators' `trigger_silver_assets` then failed with
+`silver_coincap_assets failed with failed states failed`.
+
+**Root cause**: The scheduler creates runs from what the metadata DB holds about the DAG,
+not from the file on disk. The stack had been down since 11-28, so at boot the DB still held
+the pre-#32 DAG: the 05:30 cron and no run limit. The scheduler created the overdue
+11-28 run and the latest 12-12 run (`catchup=False`) before the DAG processor re-parsed the
+changed file. `DagModel.last_parsed_time` was 18:30:09, 64 s after both runs started. From
+then on the limit held: the catch-up triggered at 18:30:50 stayed `queued` until 18:58:54,
+when the 12-12 run finished.
+
+The two Silver runs failed on each other, not on the data. `silver_transform.py` runs
+`MERGE INTO silver.crypto.coins` for every date, and Iceberg's conflict check rejects a
+commit when another writer added files that could match the same rows:
+`ValidationException: Found conflicting files that can contain records matching true`. Two
+runs walking the same date list in step collided on about half the dates.
+
+Finding that took most of the investigation. The cause was at line 1236 of a ~1600-line
+attempt log, inside one WARNING block of Spark stderr. The task's own error said only which
+dates failed, and the orchestrator's error named neither a date nor a cause.
+
+**Impact**: None on data. Both Silver writes are idempotent (`MERGE INTO` + per-date
+`overwritePartitions()`), and every date from 11-27 to 12-13 landed with 20 rows in at
+least one run. The risk was stranding: if both orchestrators had failed, neither would have
+triggered Gold for those dates, and the hourly poll would never offer them again (I29). One
+manual intervention, marking the 11-28 run failed at 18:45:33, came 14 s after its retry had
+already triggered a new Silver run. The second round succeeded anyway (18:45 → 18:53), and
+the 12-12 run carried both Golds and the dbt tests through by 18:58. Airflow now shows the
+11-28 run as `success`, because the scheduler re-evaluated it after its remaining tasks were
+skipped. That is wrong, but only on the label.
+
+**Fix**: The logging half is fixed. Every Spark and dbt subprocess now goes through
+`utils.subprocess_runner.run_streaming` (D048). It streams output line by line, keeps output
+written before a timeout, logs error lines at ERROR, and puts each failed date's cause in
+the task's final error. Today's failure would end with
+`2026-12-10: org.apache.iceberg.exceptions.ValidationException: Found conflicting files ...`.
+
+The double start is **not fixed**. The runbook now says how to spot it after a boot. A guard
+would be `max_active_runs=1` on Silver and both Gold DAGs. Those files did not change
+across the downtime, so a second triggered run would have queued instead of colliding.
+
+**Lesson**: A DAG setting is a fact about the metadata DB, not the file, until the file has
+been parsed. A change merged while the stack is down takes effect about a minute *after* the
+first scheduling decisions it was meant to govern. The logs made it worse: they recorded
+everything and surfaced nothing. An error message that says "failed" without a cause sends
+the reader to the noisiest place in the system to find it.
+
+---
+
 ## Hardening items
 
 None open. H1–H6 have all landed.

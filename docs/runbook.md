@@ -295,6 +295,51 @@ provenance columns and are counted as unauditable, not as clean (D033). Exit cod
 anything is flagged. `--max-lag-hours` loosens or tightens how late a fetch may be for its
 partition date (default 36h: the cloud capture runs ~0.5h in, a scheduled local run ~24h).
 
+### A task failed and you need to know why
+
+Start with the task's **final error**, not the top of its log. Every Spark and dbt task
+ends with one line per failed date and its cause (D048), for example:
+
+```text
+Silver transform failed for 2 of 14 date(s):
+  2026-12-10: org.apache.iceberg.exceptions.ValidationException: Found conflicting files ...
+  2026-12-12: timed out after 600s; RuntimeError: ...
+```
+
+- **The orchestrator failed.** Its `trigger_*` error only says the child DAG failed. The
+  cause is in the child run: open it from the orchestrator's graph, or list it with
+  `airflow dags list-runs -d silver_coincap_assets -o plain`.
+- **You need context around the cause.** Every child-process line is prefixed with its
+  label (`[silver_transform 2026-12-10 stderr]`), and error-looking lines are at ERROR.
+  Filter the log view to ERROR, or grep the attempt log:
+
+  ```powershell
+  docker compose exec airflow-scheduler sh -c 'grep -n "ERROR" "/opt/airflow/logs/dag_id=silver_coincap_assets/run_id=<run>/task_id=run_silver_transform/attempt=1.log"'
+  ```
+
+  Logs live in the `airflow-logs` Docker volume, not the repo's `./logs` folder.
+- **The cause is a scheduling problem** (runs that should not exist, runs that never
+  started). That is not in any task log. Read `make logs-scheduler`.
+- **The logs say it failed, but did the data land?** Check the layer itself (Key Validation
+  Queries). The writes are idempotent, so a failed run may still have written most dates.
+
+### Two orchestrator runs start together right after a boot
+
+The DAG on disk changed while the stack was down (a new schedule or `max_active_runs`). For
+about the first minute the scheduler acts on the *stored* copy, so it can create more than
+one run before the new file is parsed (I31). Check right after `docker compose up -d`:
+
+```powershell
+docker compose exec airflow-scheduler airflow dags list-runs -d coincap_regular_orchestrator -o plain
+```
+
+Two `running` runs over the same dates will make Silver's `MERGE INTO coins` conflict
+(`ValidationException: Found conflicting files`). The data is not harmed, because the
+writes are idempotent. But if every copy fails, Gold never gets those dates, and the next
+poll will not offer them again (I29). If one copy succeeds, it carries Gold through.
+Otherwise re-run the window once with `overwrite=true` (see "Bronze is current but Silver
+and Gold are weeks behind").
+
 ### The sync task fails with AccessDenied
 
 The local `capture_s3` connection needs a **read** key with both `s3:GetObject` (on
@@ -705,6 +750,11 @@ make logs-scheduler
 make logs-trino
 make logs-lab
 ```
+
+Task logs are in the `airflow-logs` volume at
+`/opt/airflow/logs/dag_id=<dag>/run_id=<run>/task_id=<task>/attempt=<n>.log`. Read them in
+the Airflow UI or with `docker compose exec airflow-scheduler`. See "A task failed and you
+need to know why".
 
 ### Tests
 

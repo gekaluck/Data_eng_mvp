@@ -432,3 +432,14 @@ every question (I27). Pins recorded where a run started but not whether it staye
 same cases (I28). None of them had bitten a run yet, which is exactly when they are cheapest
 to fix. The common thread is the one I keep relearning: check the record of what actually
 happened, not the label that says what should have.
+
+Coming back to the stack on 12-13 to run the I29 catch-up, the first boot started two
+orchestrator runs that the merged code said could not coexist. The scheduler had acted on its
+stored copy of the DAG a minute before reading the new one (I31). Their Silver runs collided
+on the same Iceberg table, and nothing was lost: idempotent writes meant the failed half of
+each run was done by the other. What cost the time was finding that out. The cause was one
+line in sixteen hundred, logged as a warning, under an error that said only "failed". So the
+fix that came out of the day was not about Spark or Iceberg but about the logs: stream the
+output, keep it when a job times out, and make the last line of a failed task say why (D048).
+It is the same lesson as I23 and I26, one level down. A failure that doesn't say what it is
+gets read as noise, or not read at all.
