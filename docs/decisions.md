@@ -1889,7 +1889,8 @@ instead of `subprocess.run(capture_output=True)`. The runner:
   `silver_transform 2026-12-10`, and sets `PYTHONUNBUFFERED=1` so Python children don't hold
   their lines back
 - on a timeout, kills the child's whole process group (Spark forks a JVM) and keeps the
-  output written so far
+  output written so far. The timeout is one deadline for the child *and* its output pipes,
+  so a child that exits while a descendant still holds them open cannot hang the task.
 - logs lines that look like errors at ERROR and everything else at INFO, so nothing is dropped
 - returns a one-line `failure_reason`: the first exception that carries a message, skipping
   Py4J's generic wrapper. Per-date DAGs end with one line per failed date and its cause.

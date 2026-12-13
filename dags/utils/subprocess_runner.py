@@ -25,6 +25,7 @@ import re
 import signal
 import subprocess
 import threading
+import time
 from dataclasses import dataclass, field
 from typing import IO
 
@@ -178,16 +179,26 @@ def run_streaming(
     for pump in pumps:
         pump.start()
 
+    # One deadline covers both the child *and* its output. The child can exit while a
+    # descendant (a surviving Spark JVM) still holds stdout/stderr open; waiting for the
+    # pipes without a deadline would then hang the task past its timeout, which
+    # `subprocess.run(timeout=...)` never did.
+    deadline = time.monotonic() + timeout
     timed_out = False
     try:
         proc.wait(timeout=timeout)
+        for pump in pumps:
+            pump.join(timeout=max(0.0, deadline - time.monotonic()))
+        if any(pump.is_alive() for pump in pumps):
+            timed_out = True
     except subprocess.TimeoutExpired:
         timed_out = True
+
+    if timed_out:
         _kill(proc)
         proc.wait()
-
-    for pump in pumps:
-        pump.join(timeout=PIPE_DRAIN_SECONDS if timed_out else None)
+        for pump in pumps:
+            pump.join(timeout=PIPE_DRAIN_SECONDS)
 
     result = SubprocessResult(
         returncode=None if timed_out else proc.returncode,

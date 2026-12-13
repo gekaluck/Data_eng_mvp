@@ -158,6 +158,27 @@ def test_a_timeout_also_kills_a_grandchild_that_holds_the_pipes():
     assert "started grandchild" in result.stdout
 
 
+@pytest.mark.skipif(not hasattr(os, "killpg"), reason="process groups are POSIX-only")
+def test_the_timeout_still_holds_when_the_child_exits_but_a_descendant_keeps_the_pipes():
+    """Codex review on #34: the direct child exits at once, a descendant keeps
+    stdout open. `proc.wait()` succeeds, so a wait on the pipes with no deadline would
+    hang far past the timeout. `subprocess.run(timeout=...)` bounded this case."""
+    code = (
+        "import subprocess, sys; "
+        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
+        "print('parent exiting')"
+    )
+    started = time.monotonic()
+    result = run_streaming(python(code), label="t", timeout=2)
+
+    assert time.monotonic() - started < 20
+    assert result.timed_out
+    assert not result.ok
+    assert result.returncode is None
+    assert "parent exiting" in result.stdout
+    assert result.failure_reason.startswith("timed out after 2s")
+
+
 def test_env_is_passed_through_and_python_children_are_unbuffered():
     result = run_streaming(
         python("import os; print(os.environ['MINIO_ENDPOINT'], os.environ['PYTHONUNBUFFERED'])"),
