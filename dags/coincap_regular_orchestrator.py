@@ -124,7 +124,10 @@ def coincap_regular_orchestrator():
     def plan_target_dates(synced: dict, **context) -> dict:
         """Choose the dates to process: the ones just synced, plus any left unfinished.
 
-        "Unfinished" means captured, but missing from Silver or either Gold table. Those
+        Also any later date whose Gold reads a Silver date this run writes, up to 30 days on,
+        so its changes and comparisons are recomputed (I32).
+
+        "Unfinished" means captured, but missing from Silver or any Gold table. Those
         are dates an earlier run failed on. Bronze already has them, so the sync will
         never offer them again (I29). Retrying them here is what lets an occasional
         `docker compose up` bring every layer current with no hand-built catch-up (D051).
@@ -135,20 +138,27 @@ def coincap_regular_orchestrator():
         """
         from datetime import date
 
-        from utils.layer_coverage import query_layer_dates, unfinished_dates
+        from utils.layer_coverage import gold_dependents, query_layer_dates, unfinished_dates
         from utils.run_dates import resolve_optional_date_param
 
         synced_dates = {date.fromisoformat(d) for d in synced["synced_dates"]}
         captured_dates = {date.fromisoformat(d) for d in synced["captured_dates"]}
-        healed = set(
+        layer_dates = query_layer_dates()
+        unfinished = set(
             unfinished_dates(
                 captured_dates,
-                query_layer_dates(),
+                layer_dates,
                 start_date=resolve_optional_date_param(context, "start_date"),
                 end_date=resolve_optional_date_param(context, "end_date"),
             )
-        ) - synced_dates
-        dates = sorted(synced_dates | healed)
+        )
+        healed = unfinished - synced_dates
+        # Every date whose Silver this run writes or rewrites. Gold dates that read one of
+        # them are stale and are rebuilt too (I32). That holds even outside a manual
+        # start/end window: the window bounds what is synced and retried, not correctness.
+        silver_rewrites = synced_dates | (unfinished - layer_dates["silver"])
+        dependents = gold_dependents(silver_rewrites, captured_dates) - synced_dates - healed
+        dates = sorted(synced_dates | healed | dependents)
 
         if not dates:
             raise AirflowSkipException(
@@ -162,13 +172,17 @@ def coincap_regular_orchestrator():
             )
 
         print(f"Processing {len(dates)} date(s): {len(synced_dates)} newly synced, "
-              f"{len(healed)} retried because a layer was missing them.")
+              f"{len(healed)} retried because a layer was missing them, "
+              f"{len(dependents)} rebuilt because their Gold reads a rewritten Silver date.")
         if healed:
             print("Retried: " + ", ".join(d.isoformat() for d in sorted(healed)))
+        if dependents:
+            print("Rebuilt: " + ", ".join(d.isoformat() for d in sorted(dependents)))
         return {
             "dates": [d.isoformat() for d in dates],
             "synced_dates": [d.isoformat() for d in sorted(synced_dates)],
             "healed_dates": [d.isoformat() for d in sorted(healed)],
+            "dependent_dates": [d.isoformat() for d in sorted(dependents)],
         }
 
     @task(task_id=GUARD_TASK_ID)

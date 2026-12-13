@@ -4,7 +4,12 @@ from datetime import date
 
 import pytest
 
-from utils.layer_coverage import LAYER_TABLES, query_layer_dates, unfinished_dates
+from utils.layer_coverage import (
+    LAYER_TABLES,
+    gold_dependents,
+    query_layer_dates,
+    unfinished_dates,
+)
 
 D = date.fromisoformat
 
@@ -95,12 +100,25 @@ def fake_trino(monkeypatch):
     return state
 
 
-def test_query_reads_each_layer_table(fake_trino):
-    fake_trino["tables"] = {
-        LAYER_TABLES["silver"]: [D("2026-12-12"), D("2026-12-13")],
-        LAYER_TABLES["spark_gold"]: [D("2026-12-12")],
-        LAYER_TABLES["dbt_gold"]: [D("2026-12-13")],
+def _tables(silver, spark_gold, dbt_gold, *, spark_extra=None):
+    """Script every table; the extra per-date Gold tables match daily_snapshot unless given."""
+    s_daily, s_rank, s_roll = LAYER_TABLES["spark_gold"]
+    d_daily, d_rank, d_roll = LAYER_TABLES["dbt_gold"]
+    return {
+        LAYER_TABLES["silver"][0]: silver,
+        s_daily: spark_gold,
+        s_rank: spark_gold if spark_extra is None else spark_extra,
+        s_roll: spark_gold,
+        d_daily: dbt_gold,
+        d_rank: dbt_gold,
+        d_roll: dbt_gold,
     }
+
+
+def test_query_reads_each_layer_table(fake_trino):
+    fake_trino["tables"] = _tables(
+        [D("2026-12-12"), D("2026-12-13")], [D("2026-12-12")], [D("2026-12-13")]
+    )
     assert query_layer_dates() == {
         "silver": {D("2026-12-12"), D("2026-12-13")},
         "spark_gold": {D("2026-12-12")},
@@ -109,13 +127,24 @@ def test_query_reads_each_layer_table(fake_trino):
     assert fake_trino["conn"].closed
 
 
+def test_a_gold_build_that_stopped_halfway_is_not_done(fake_trino):
+    """daily_snapshot committed but market_cap_rank_change did not: the date is unfinished.
+
+    Spark Gold writes its three tables one after another, so a failure in between leaves
+    the first one holding the date (Codex review on #36).
+    """
+    both = [D("2026-12-12"), D("2026-12-13")]
+    fake_trino["tables"] = _tables(both, both, both, spark_extra=[D("2026-12-12")])
+    assert query_layer_dates()["spark_gold"] == {D("2026-12-12")}
+
+
 def test_a_table_that_does_not_exist_yet_holds_no_dates(fake_trino):
     """On a fresh stack Gold appears only after its first build; that is not an error."""
-    fake_trino["tables"] = {
-        LAYER_TABLES["silver"]: [D("2026-12-13")],
-        LAYER_TABLES["spark_gold"]: _FakeTrinoUserError("TABLE_NOT_FOUND"),
-        LAYER_TABLES["dbt_gold"]: _FakeTrinoUserError("SCHEMA_NOT_FOUND"),
-    }
+    fake_trino["tables"] = _tables(
+        [D("2026-12-13")],
+        _FakeTrinoUserError("TABLE_NOT_FOUND"),
+        _FakeTrinoUserError("SCHEMA_NOT_FOUND"),
+    )
     assert query_layer_dates() == {
         "silver": {D("2026-12-13")},
         "spark_gold": set(),
@@ -125,12 +154,20 @@ def test_a_table_that_does_not_exist_yet_holds_no_dates(fake_trino):
 
 def test_any_other_trino_error_fails_rather_than_reporting_nothing_missing(fake_trino):
     """Swallowing a real failure would read as "every layer is current" and stop the heal."""
-    fake_trino["tables"] = {
-        LAYER_TABLES["silver"]: _FakeTrinoUserError("PERMISSION_DENIED"),
-        LAYER_TABLES["spark_gold"]: [],
-        LAYER_TABLES["dbt_gold"]: [],
-    }
+    fake_trino["tables"] = _tables(_FakeTrinoUserError("PERMISSION_DENIED"), [], [])
     with pytest.raises(_FakeTrinoUserError):
         query_layer_dates()
     assert fake_trino["conn"].closed
+
+
+def test_rewriting_silver_rebuilds_the_gold_dates_that_read_it():
+    """A repaired 12-10 must rebuild 12-11 (daily change) through 01-09 (30-day rank)."""
+    captured = {D("2026-12-09"), D("2026-12-10"), D("2026-12-11"), D("2027-01-09"), D("2027-01-10")}
+    assert gold_dependents({D("2026-12-10")}, captured) == {D("2026-12-11"), D("2027-01-09")}
+
+
+def test_the_newest_date_has_no_dependents():
+    """The everyday run writes only the newest date, so it rebuilds nothing extra."""
+    captured = {D("2026-12-12"), D("2026-12-13")}
+    assert gold_dependents({D("2026-12-13")}, captured) == set()
 

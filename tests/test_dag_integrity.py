@@ -408,6 +408,8 @@ class TestPlanTargetDates:
             "dates": ["2026-12-10"],
             "synced_dates": [],
             "healed_dates": ["2026-12-10"],
+            # Silver already had 12-10, so no later Gold read a missing day.
+            "dependent_dates": [],
         }
 
     def test_combines_new_and_unfinished_dates(self, dagbag, monkeypatch):
@@ -420,9 +422,11 @@ class TestPlanTargetDates:
             captured=["2026-12-11", "2026-12-12", "2026-12-13"],
             layers={name: {date(2026, 12, 12)} for name in ("silver", "spark_gold", "dbt_gold")},
         )
-        assert plan["dates"] == ["2026-12-11", "2026-12-13"]
+        # 12-12 is present everywhere, but its Gold read 12-11, which Silver is about to get.
+        assert plan["dates"] == ["2026-12-11", "2026-12-12", "2026-12-13"]
         assert plan["synced_dates"] == ["2026-12-13"]
         assert plan["healed_dates"] == ["2026-12-11"]
+        assert plan["dependent_dates"] == ["2026-12-12"]
 
     def test_skips_when_everything_is_current(self, dagbag, monkeypatch):
         from datetime import date
@@ -443,8 +447,34 @@ class TestPlanTargetDates:
             dagbag,
             monkeypatch,
             synced=[],
-            captured=["2026-11-01", "2026-11-15", "2026-11-30"],
+            # Far enough apart that no date is within Gold's 30-day look-back of another.
+            captured=["2026-10-01", "2026-11-15", "2026-12-31"],
             layers={name: set() for name in ("silver", "spark_gold", "dbt_gold")},
             conf={"start_date": "2026-11-10", "end_date": "2026-11-20"},
         )
         assert plan["dates"] == ["2026-11-15"]
+
+    def test_repairing_silver_rebuilds_the_later_gold_that_read_it(self, dagbag, monkeypatch):
+        """Silver lacked 12-10 when 12-11's Gold was built, so 12-11's change is null (I32).
+
+        Healing 12-10 alone would leave that null in place with every date present, and
+        the next run would skip. 12-11 must be rebuilt in the same run.
+        """
+        from datetime import date
+
+        captured = ["2026-12-09", "2026-12-10", "2026-12-11"]
+        everything = {date.fromisoformat(d) for d in captured}
+        plan = self._plan(
+            dagbag,
+            monkeypatch,
+            synced=[],
+            captured=captured,
+            layers={
+                "silver": everything - {date(2026, 12, 10)},
+                "spark_gold": everything - {date(2026, 12, 10)},
+                "dbt_gold": everything - {date(2026, 12, 10)},
+            },
+        )
+        assert plan["dates"] == ["2026-12-10", "2026-12-11"]
+        assert plan["healed_dates"] == ["2026-12-10"]
+        assert plan["dependent_dates"] == ["2026-12-11"]

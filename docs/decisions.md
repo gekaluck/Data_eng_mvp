@@ -2008,9 +2008,14 @@ current with nothing to choose by hand.
 
 1. **The orchestrator heals.** A new `plan_target_dates` task sits between the sync and the
    paused-DAG guard. It processes the dates the sync just landed **plus every capture-bucket
-   date missing from `silver.crypto.price_snapshots`, `gold.crypto.daily_snapshot` or
-   `gold.crypto_dbt.daily_snapshot`**, found with three `SELECT DISTINCT snapshot_date`
-   queries through Trino (`utils/layer_coverage.py`). It skips the run when that list is empty.
+   date missing from Silver or from any of Gold's per-date tables**, found with seven
+   `SELECT DISTINCT snapshot_date` queries through Trino (`utils/layer_coverage.py`). A Gold
+   layer counts a date done only when all three of its tables (daily snapshot, rank change,
+   rolling average) hold it, because a build that failed halfway leaves the first one written.
+   **It also rebuilds every captured date up to 30 days after any Silver date it writes**
+   (`gold_dependents`). Gold's changes and 14/30-day comparisons read earlier Silver dates
+   once, at build time, so repairing Silver alone would leave those rows stale with every
+   date present (I32). It skips the run when the list is empty.
 2. **Silver and both Gold DAGs (and the dbt tests) run one at a time** (`max_active_runs=1`),
    the guard I31 named. A second triggered run queues; it doesn't collide on Iceberg commits.
 3. **`stack.ps1 up` starts one orchestrator run** once the scheduler is healthy and has
@@ -2024,7 +2029,11 @@ current with nothing to choose by hand.
   sync offered them again. The fix each time was a hand-built run over the right window,
   done by someone who had noticed. Today's 2026-08-11 → 11-26 catch-up was that. Asking
   the warehouse what it holds replaces "remember what failed" with "look". The question is
-  cheap, three small queries an hour.
+  cheap, seven small queries an hour.
+- **Presence is checked, correctness is planned.** The heal sees missing rows, not wrong
+  ones. Stale Gold values are prevented by the dependency rule above rather than detected,
+  because the dependency is known (Gold's look-back is fixed in `gold_transform.py` and the
+  dbt models), and detecting every kind of stale value would mean a query per Gold column.
 - **Scoped to the capture bucket, so known gaps stay gaps.** Bronze also holds 2026-03-15 →
   03-18 from the old local fetch, never promoted on purpose (D028, D032). Comparing against
   Bronze would retry them forever. Comparing against the capture (from 2026-07-29) excludes
@@ -2042,6 +2051,11 @@ current with nothing to choose by hand.
 - A healed date re-runs **all** layers, not just the one that missed it. Simpler, and
   Silver and dbt are idempotent per date. Spark Gold averaged about 20 seconds a date
   in the 2026-12-13 catch-up.
+- Repairing an old Silver date costs up to 30 more dates of rebuild, Silver included,
+  because one date list feeds every layer. That holds even for a manual run narrowed with
+  `start_date`/`end_date`: the window bounds what is synced and retried, not the Gold dates
+  that read it. The everyday run writes only the newest date and rebuilds nothing extra.
+- If a Gold model ever looks back further than 30 days, `GOLD_LOOKBACK_DAYS` must grow with it.
 - The orchestrator now needs Trino to plan. Trino was already required by dbt Gold.
   `plan_target_dates` has 3 retries a minute apart for a slow boot. It fails rather than
   assume nothing is missing.

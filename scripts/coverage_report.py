@@ -10,7 +10,7 @@ process (D051), so a list here is normal while a catch-up is running and a probl
 it is still there after a run finished. It also lists the days the capture never produced
 (GitHub dropped the scheduled run), which no run can fill.
 
-Read-only: it lists two buckets and runs three SELECTs.
+Read-only: it lists two buckets and runs seven SELECTs.
 """
 
 from __future__ import annotations

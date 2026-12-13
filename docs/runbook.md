@@ -64,6 +64,10 @@ For a manual one-day rerun of the whole chain:
    (without `overwrite` the sync finds nothing to do and the run skips)
 3. Monitor each downstream DAG run from the orchestrator graph and logs
 
+Expect more than one date. Rewriting Silver for a date also rebuilds every captured date up
+to 30 days after it, because their Gold changes and 14/30-day comparisons read it (D051,
+I32). `plan_target_dates` logs them as `Rebuilt: ...`.
+
 The orchestrator takes `start_date`/`end_date`, not `target_date` — it processes the
 window the sync discovered rather than a single assumed day.
 
