@@ -945,3 +945,33 @@ catch-up should rebuild forward from the oldest date it touches, not only its ow
 `daily_snapshot_no_stale_null_change` catches the daily-change half, but only when it runs
 on 11-27 *after* Silver has 11-26. Nothing in the pipeline schedules that run, and no test
 checks the 14- and 30-day comparisons at all.
+
+---
+
+## I33 — The agent service accepted requests for any `Host`, so a web page could reach it by DNS rebinding
+**Date**: 2026-12-13 · **Status**: fixed (D049, PR #37)
+
+**Symptom**: Nothing failed and nothing was observed. While building the agent web UI,
+comparing the two HTTP frontends showed the gap. The MCP server rejects any `Host` or
+`Origin` that isn't loopback (D038). The agent's FastAPI app on `127.0.0.1:8010` checked
+neither. It answered `POST /v1/questions` for any `Host` header.
+
+**Root cause**: The agent service's threat model was "only the local user can connect", and
+the loopback bind was taken to enforce it. A loopback bind stops other machines, not other
+web pages. A site you visit can point its own hostname at 127.0.0.1 after the page loads
+(DNS rebinding). The browser then treats the agent as that site's origin, so the page can
+POST questions and read the replies. Each one spends Anthropic budget and returns Gold rows.
+Same-origin rules didn't help, because after rebinding the requests *are* same-origin. The
+guard existed on one frontend and was never carried to the second, because the agent was
+built as an API for a terminal client, not something a browser would ever load.
+
+**Fix**: The app now refuses any request whose `Host` hostname isn't `127.0.0.1`,
+`localhost` or `::1`, with HTTP 400. It parses the header with `urlsplit`, because
+Starlette's `TrustedHostMiddleware` splits on the first `:` and mangles `[::1]:8010`. Tests
+cover a foreign host, `testserver`, `0.0.0.0`, and all three loopback forms, so the app
+tests now use a loopback base URL.
+
+**Lesson**: "Bound to loopback" answers which machines can connect, not which pages can.
+Any local HTTP service a browser can reach needs its own `Host` check, and a guard
+written for one frontend should be checked on every sibling. Adding a browser UI was what
+made the risk obvious, but the exposure was the same before it.

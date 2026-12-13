@@ -28,7 +28,7 @@ class FakeAgent:
 async def request(app, method, path, **kwargs):
     async with AsyncClient(
         transport=ASGITransport(app=app),
-        base_url="http://testserver",
+        base_url="http://127.0.0.1:8010",
     ) as client:
         return await client.request(method, path, **kwargs)
 
@@ -136,3 +136,90 @@ def test_terminal_envelope_rejects_blank_outcomes():
             pass
         else:
             raise AssertionError("Expected blank terminal text to be rejected")
+
+
+class RowsAgent:
+    """Returns an answer carrying the result evidence the web UI renders."""
+
+    async def answer(self, request):
+        return AgentResponse(
+            answer="Bitcoin was $65,000.",
+            sql="SELECT price_usd FROM gold.crypto_dbt.daily_snapshot",
+            result_columns=("snapshot_date", "price_usd", "price_change_pct"),
+            result_rows=(("2026-08-05", "65000.12", None),),
+            result_truncated=False,
+            profile=request.profile,
+            request_id=request.request_id or "generated-id",
+            model_id="claude-sonnet-5",
+        )
+
+
+def test_question_envelope_carries_result_rows_as_json():
+    app = create_app(RowsAgent())
+
+    response = asyncio.run(
+        request(app, "POST", "/v1/questions", json={"question": "Bitcoin price?"})
+    )
+
+    payload = response.json()
+    assert payload["result_columns"] == ["snapshot_date", "price_usd", "price_change_pct"]
+    # Nulls survive as JSON null: the UI must be able to show "no previous day" (D025).
+    assert payload["result_rows"] == [["2026-08-05", "65000.12", None]]
+    assert payload["result_truncated"] is False
+
+
+def test_envelope_defaults_to_no_rows_when_nothing_ran():
+    envelope = AgentResponse(
+        refusal_reason="Out of scope.",
+        profile="fast",
+        request_id="request-1",
+        model_id="claude-sonnet-5",
+    )
+
+    assert envelope.result_columns == ()
+    assert envelope.result_rows == ()
+    assert envelope.result_truncated is False
+
+
+def test_root_redirects_to_the_bundled_web_ui():
+    app = create_app(FakeAgent())
+
+    root, page, script, styles = asyncio.run(_ui_requests(app))
+
+    assert root.status_code in (302, 307)
+    assert root.headers["location"] == "/ui/"
+    assert page.status_code == 200
+    assert page.headers["content-type"].startswith("text/html")
+    assert '<script src="app.js"></script>' in page.text
+    assert script.status_code == 200
+    # The page talks only to its own origin; no external URLs or CDNs.
+    assert '"/v1/questions"' in script.text
+    assert "http://" not in script.text and "https://" not in script.text
+    assert "https://" not in page.text
+    # Model and data text must never be parsed as HTML.
+    assert "innerHTML" not in script.text
+    assert styles.status_code == 200
+
+
+async def _ui_requests(app):
+    root = await request(app, "GET", "/", follow_redirects=False)
+    page = await request(app, "GET", "/ui/")
+    script = await request(app, "GET", "/ui/app.js")
+    styles = await request(app, "GET", "/ui/styles.css")
+    return root, page, script, styles
+
+
+def test_non_loopback_host_header_is_rejected():
+    """DNS-rebinding guard: a page served from another hostname can't reach the agent."""
+    app = create_app(FakeAgent())
+
+    async def send(host):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url=f"http://{host}"
+        ) as client:
+            return await client.post("/v1/questions", json={"question": "Q?"})
+
+    for host in ("evil.example:8010", "testserver", "0.0.0.0:8010"):
+        assert asyncio.run(send(host)).status_code == 400
+    for host in ("127.0.0.1:8010", "localhost:8010", "[::1]:8010"):
+        assert asyncio.run(send(host)).status_code == 200

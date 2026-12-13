@@ -1938,6 +1938,68 @@ transforms move to an operator or a cluster that owns process execution.
 
 ---
 
+## D049 — A Static Page Served by the Agent App Is the Question-Asking UI
+**Date**: 2026-12-13
+**Status**: accepted (amends architecture §5 terminal contract with result rows)
+
+**Decision**: The owned agent's FastAPI app serves a single static HTML/CSS/JS page from
+`ai_agent/agent_service/ui/` at `/ui/`, with `/` redirecting there. v1 is chat only:
+one question at a time, `fast` or `thorough`, history kept in the browser tab, every reply
+rendered as the typed envelope (answer or "Not answered", then an Evidence panel with
+checks, SQL, Trino stats, rows and caveats). To show rows, the envelope gains
+`result_columns`, `result_rows` and `result_truncated`, copied from the last execution
+that belongs to the final SQL. The app also rejects any request whose `Host` is not
+loopback.
+
+**Why**:
+
+- **The Superset dashboard was the wrong shape for how the data gets used.** Its filters
+  behave unexpectedly, and one tooltip sums percentages into a meaningless "Total". In
+  practice the questions went to the agent over `Invoke-RestMethod` instead. The backend
+  was done; the missing piece was a front end.
+- **No new dependency, process or toolchain.** FastAPI already ships `StaticFiles`. Serving
+  from the same app keeps the page same-origin (no CORS), and the existing loopback-only
+  bind covers it. `python -m ai_agent.agent_service` is still the only command.
+- **Evidence is the point.** The agent's value over a chart is that it can refuse, and say
+  why. An answer is only checkable when the SQL and the rows it came from sit next to it.
+  The rows were already in the full trace (D043). Putting them in the envelope means
+  the UI never reads trace files. They are already bounded by `execute_query`'s cap
+  (default 100, max 500).
+- **The Host check closes a gap a browser client makes real.** The loopback bind stops
+  other machines, but not DNS rebinding: a page on any site can point its own hostname at
+  127.0.0.1 and become same-origin with the app, able to spend model budget and read Gold
+  rows. The MCP frontend already guarded against this (D038); the agent app did not,
+  and that gap existed before this UI (I33). It now requires `127.0.0.1`, `localhost` or
+  `[::1]`.
+
+**Alternatives considered**:
+
+- **React + Vite (or similar).** The strongest portfolio signal and the most flexible, but
+  a Node toolchain, a build step and a second dev server for one page with one form.
+  Worth it only once the UI has state worth a framework.
+- **Streamlit.** Quick to write, but it adds a Python dependency and a third process, and
+  its layout fights a chat-plus-evidence design.
+- **Chat plus fixed views (latest snapshot, cumulative change, coverage timeline).**
+  Deferred. They would run fixed SQL through `execute_query`, a second query path next to
+  the agent's, and they rebuild part of what Superset already does.
+- **Rows only from the trace file.** Rejected. The UI would depend on `AI_TRACE_LEVEL=full`
+  and on parsing a debug log, and `basic`/`off` would silently remove the evidence.
+
+**Consequences**:
+
+- The envelope is larger by up to the row cap. Eval reports don't embed envelopes, so
+  committed reports don't grow.
+- Refusals carry rows too when a result exists (for example a shape mismatch), so a failed
+  check can be judged against what came back.
+- Tests that call the app must use a loopback base URL; `http://testserver` is now
+  rejected like any other foreign host.
+
+**Revisit if**: the UI needs follow-up questions with memory (the loop is one-shot by
+design, D042), fixed views, or charts; or the agent is ever exposed beyond loopback, which
+needs authentication before any UI concern.
+
+---
+
 ## D050 — Retire the Five DAGs the Daily Pipeline Outgrew
 **Date**: 2026-12-13
 **Status**: accepted

@@ -419,7 +419,7 @@ class AgentLoop:
                         answer=answered.answer,
                         sql=last_sql,
                         tables_used=tables_used,
-                        result_stats=result.stats,
+                        **_result_evidence(result),
                         caveats=tuple(caveats),
                         confidence=tuple(confidence),
                         profile=request.profile,
@@ -862,13 +862,29 @@ class AgentLoop:
             refusal_reason=reason,
             sql=sql,
             tables_used=tables_used,
-            result_stats=result.stats if result else None,
+            **_result_evidence(result),
             caveats=tuple(caveats or ()),
             confidence=tuple(confidence or ()),
             profile=request.profile,
             request_id=request_id,
             model_id=self._provider.model_id(request.profile),
         )
+
+
+def _result_evidence(result: ExecutedQuery | None) -> dict[str, Any]:
+    """The executed query's stats and rows, copied onto the terminal envelope.
+
+    Refusals carry them too: a refused shape mismatch is easier to judge when you can see
+    the rows that failed the check.
+    """
+    if result is None:
+        return {"result_stats": None}
+    return {
+        "result_stats": result.stats,
+        "result_columns": result.columns,
+        "result_rows": result.rows,
+        "result_truncated": result.truncated,
+    }
 
 
 def _live_columns(schema: TableSchema | None) -> dict[str, Any]:

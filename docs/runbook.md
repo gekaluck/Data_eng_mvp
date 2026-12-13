@@ -599,7 +599,8 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8010/v1/questions `
 ```
 
 Expected: HTTP 200 with exactly one of `answer` or `refusal_reason`, plus `sql`,
-`tables_used`, `result_stats`, `caveats`, passed `confidence` checks, the selected
+`tables_used`, `result_stats`, the returned `result_columns`/`result_rows` (with
+`result_truncated`), `caveats`, passed `confidence` checks, the selected
 `model_id`, and `prompt_version=agent-loop-v3`. Runtime failures are deliberate terminal
 refusals, not HTTP 500 answers fabricated from model memory. Invalid request shape/profile
 returns HTTP 422.
@@ -687,6 +688,35 @@ replaced and the loading commands ran in the same terminal. If the response refu
 MCP `ENGINE_ERROR`, check the MCP process, Trino health, and `AI_MCP_URL`. Treat
 `BUDGET_EXCEEDED`, deadline exhaustion, column-shape mismatch, or critic failure as evidence
 to inspect—not as reasons to bypass the guardrail or raise limits for one question.
+
+### Ask the agent from the local web UI
+
+Start MCP and the agent exactly as in the previous entry, then open
+`http://127.0.0.1:8010/` in a browser on the same machine (it redirects to `/ui/`). Type a
+question, choose **Fast** or **Thorough**, and press Enter. An example question only fills
+the box; nothing is sent, and nothing is spent, until you press Ask. Each reply shows the
+answer, or "Not answered" with the agent's reason, and an **Evidence** panel with the
+checks passed, SQL, Trino stats, returned rows (nulls shown as `null`) and caveats.
+
+The page holds history only in the browser tab, so a reload clears it. Each question goes
+to the agent on its own, and the agent never sees earlier ones. The `request ...` shown under
+each reply is the `request_id` to filter `ai_agent/runtime/agent-trace.jsonl` and
+`query-audit.jsonl` by.
+
+First checks:
+
+- **"Can't reach the agent service"** under the title, or "Something went wrong" after
+  asking: the agent process isn't running or is on another port. Check Terminal 2, then
+  `Invoke-RestMethod http://127.0.0.1:8010/health`.
+- **Every question is "Not answered" with an MCP `ENGINE_ERROR`**: the UI is fine. The agent
+  can't reach MCP or Trino; follow the previous entry's checks.
+- **`Invalid host header` (HTTP 400)**: the page was opened through a hostname that isn't
+  `127.0.0.1`, `localhost` or `[::1]`, such as a LAN name or a proxy. That is the
+  DNS-rebinding guard working (D049). Use the loopback address. Don't widen the check
+  without a remote-access decision.
+- **The page loads unstyled or blank**: hard-refresh (Ctrl+F5) after pulling a new UI
+  version. The files are served straight from `ai_agent/agent_service/ui/` with no build
+  step, so what's on disk is what's served.
 
 ### A budgeted tool refuses with `BUDGET_EXCEEDED`, or eval efficiency numbers drift
 

@@ -4,9 +4,13 @@ import argparse
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import PlainTextResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from ai_agent.agent_service.contracts import AgentRequest, AgentResponse
 from ai_agent.agent_service.loop import AgentLoop
@@ -17,6 +21,9 @@ from ai_agent.agent_service.tracing import JsonlAgentTrace
 DEFAULT_AGENT_HOST = "127.0.0.1"
 DEFAULT_AGENT_PORT = 8010
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+# The local web UI: plain HTML/CSS/JS with no build step, served by this same app so it
+# shares the loopback bind and needs no CORS (D049).
+UI_DIR = Path(__file__).parent / "ui"
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +74,18 @@ def create_app(agent: Any | None = None) -> FastAPI:
         ),
     )
 
+    @app.middleware("http")
+    async def reject_non_loopback_host(request: Request, call_next):
+        # The loopback bind keeps other machines out, but a browser page from any site
+        # can rebind its own hostname to 127.0.0.1 (DNS rebinding) and then be
+        # "same-origin" with this app, able to spend model budget and read Gold rows.
+        # Requiring a loopback Host header closes that, matching the MCP frontend's
+        # allowed-host check. urlsplit parses "[::1]:8010" correctly.
+        hostname = urlsplit("//" + request.headers.get("host", "")).hostname
+        if hostname not in _LOOPBACK_HOSTS:
+            return PlainTextResponse("Invalid host header", status_code=400)
+        return await call_next(request)
+
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -74,6 +93,12 @@ def create_app(agent: Any | None = None) -> FastAPI:
     @app.post("/v1/questions", response_model=AgentResponse)
     async def answer_question(request: AgentRequest) -> AgentResponse:
         return await service.answer(request)
+
+    @app.get("/", include_in_schema=False)
+    async def root() -> RedirectResponse:
+        return RedirectResponse("/ui/")
+
+    app.mount("/ui", StaticFiles(directory=UI_DIR, html=True), name="ui")
 
     return app
 

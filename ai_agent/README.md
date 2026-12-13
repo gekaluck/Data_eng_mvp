@@ -87,7 +87,9 @@ python -m ai_agent.mcp_server --transport streamable-http
 python -m ai_agent.agent_service
 ```
 
-The agent endpoint is `POST http://127.0.0.1:8010/v1/questions`; it connects only to the MCP
+Open `http://127.0.0.1:8010/` for the local web UI: ask a question and see the answer or
+refusal with its SQL, rows and caveats (D049). The agent endpoint is
+`POST http://127.0.0.1:8010/v1/questions`; it connects only to the MCP
 endpoint at `http://127.0.0.1:8000/mcp`. `fast` pins `claude-sonnet-5` with low effort and a
 30-second loop deadline; `thorough` pins `claude-opus-5` with high effort, a critic pass,
 and a 120-second deadline. Neither service may be bound remotely under the current trusted-

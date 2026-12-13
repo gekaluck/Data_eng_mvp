@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask the crypto lakehouse</title>
+  <!-- Plain HTML/CSS/JS, no build step and no external requests (D049). -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="masthead">
+      <h1>Ask the crypto lakehouse</h1>
+      <p class="lede">
+        Questions are answered from the Gold layer by the governed agent. Each answer
+        shows the query and rows behind it, or says plainly why it wasn't answered.
+      </p>
+      <p class="coverage">
+        Daily snapshots have gaps, notably 8 April to 3 July 2026, so a question about
+        &ldquo;the last N days&rdquo; covers missing dates.
+      </p>
+      <p class="service" id="service-status" role="status">Checking the agent service&hellip;</p>
+    </header>
+
+    <main>
+      <section class="log" id="log" aria-live="polite" aria-label="Questions and answers">
+        <div class="empty" id="empty">
+          <p>Try one of these, or ask your own:</p>
+          <ul class="examples">
+            <li><button type="button" class="example">What is the most recent date we have market data for, and how many coins does it cover?</button></li>
+            <li><button type="button" class="example">Which 5 coins had the largest market cap on 2026-08-01? Give their names, largest first.</button></li>
+            <li><button type="button" class="example">On which date in July 2026 did Solana have its highest price, and what was that price in USD?</button></li>
+            <li><button type="button" class="example">How many calendar days between 2026-01-14 and 2026-07-31 inclusive have no market data at all?</button></li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <form class="composer" id="composer">
+      <label class="visually-hidden" for="question">Your question</label>
+      <textarea id="question" name="question" rows="2" maxlength="4000" required
+        placeholder="Ask about prices, market caps, rankings or data coverage"></textarea>
+      <div class="composer-row">
+        <fieldset class="profile">
+          <legend class="visually-hidden">How hard the agent should try</legend>
+          <label>
+            <input type="radio" name="profile" value="fast" checked>
+            <span><strong>Fast</strong> up to 30 seconds</span>
+          </label>
+          <label>
+            <input type="radio" name="profile" value="thorough">
+            <span><strong>Thorough</strong> up to 2 minutes, double-checked</span>
+          </label>
+        </fieldset>
+        <button type="submit" class="ask" id="ask">Ask</button>
+      </div>
+      <p class="hint">Enter to ask, Shift+Enter for a new line. Each question is answered on its own; the agent doesn't see earlier ones.</p>
+    </form>
+  </div>
+
+  <template id="entry-template">
+    <article class="entry">
+      <p class="question"></p>
+      <div class="reply">
+        <p class="working">Working <span class="elapsed">0 s</span></p>
+      </div>
+    </article>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
