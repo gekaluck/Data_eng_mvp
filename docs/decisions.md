@@ -2520,3 +2520,20 @@ three rows it answers in one or two sentences with the headline and does not lis
 **Revisit if**: questions need two series on one chart (compare two coins), the model's views
 are dropped often (`result_view_rejected` in traces), or answer brevity hurts the
 `answer_must_mention` checks in a paid run.
+
+## D058 — Market groups known stablecoins in the browser
+**Date** 2026-12-15 · Accepted
+
+The Market tab uses a short list of CoinCap IDs in `ui/market-data.js` to mark
+stablecoins and group their share of the latest snapshot. The legend names the members.
+An unrecognized coin stays in Other coins unless it has its own segment. The label
+has no effect on Gold, the agent or the coins included in the trends.
+
+Gold has no stablecoin flag. A dollar price would miss a depeg and pick up unrelated
+assets, and symbols can be reused. A shared classification in Gold would be useful
+if other consumers need the same labels or the list starts changing frequently.
+
+The cap and 24h volume breakdowns use reported values only and display the count.
+Missing comparisons and coins seen only once in a multi-day window are excluded
+from breadth. Each chart has a table. CSS draws the ring and ranked bars alongside
+the existing SVG lines, keeping the local page free of new dependencies and queries.

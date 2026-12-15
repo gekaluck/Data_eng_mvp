@@ -836,6 +836,14 @@ First checks:
   D056), so they draw like any day but have no volume.
 - Each load shows up in `ai_agent/runtime/query-audit.jsonl` under a `ui-view-market-…` or
   `ui-view-coin-…` request id.
+- **A stablecoin is missing from the legend**. Check its `coin_id` in the latest rows
+  against `stableIds` in `ai_agent/agent_service/ui/market-data.js` (D058). The list is
+  maintained manually. The share switch uses the latest snapshot for every window.
+  Check the reporting count before comparing volume with cap.
+- **A point is hollow**. Some tracked coins are missing that day. Expand the chart's
+  table for the count. The cap comparison starts on the first complete date.
+  To check the browser calculations locally with Node 22.7 or later, run
+  `node --test ai_agent/tests/market-data.test.mjs` from the repo root.
 
 ### The Data health tab shows red, or a date you didn't expect
 

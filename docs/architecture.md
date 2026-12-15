@@ -208,8 +208,9 @@ call moved from local Airflow to the cloud.
   SQL (`ai_agent/agent_service/views.py`) through MCP `execute_query`. They keep the
   allow-list, the caps and the query audit, under one `ui-view-…` request id per page
   load. The window (latest day, 14, 60 or 180 days) is anchored on the latest
-  `snapshot_date`. Charts are hand-written SVG (`ui/charts.js`) that break at missing
-  dates rather than bridging them (D052)
+  `snapshot_date`. SVG trends break at missing dates (D052). The browser builds the
+  share ring, volume bars, price moves and stablecoin labels from those same responses
+  (`ui/market-data.js` and `ui/market.js`, D058). Picking a coin reloads only its trend.
 - The **Data health** tab reads `GET /v1/views/health` (`health.py`): the coverage table's
   days grouped into runs of one state, the latest day's row count per table, and the lag
   behind today's UTC date. Missing stretches are matched against a short list of known

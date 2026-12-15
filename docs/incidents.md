@@ -1096,3 +1096,14 @@ loopback.
 **Lesson**: A report that "it breaks after a request" names the page, not the server. Reproduce
 the user's steps in the same place before concluding it works. And a duplicate id in plain
 DOM code is never an error, only the wrong element, so it is worth a test.
+
+## I37 — Market counted a gain that looked flat
+
+On 2026-12-15 the 14-day view counted three gainers but only two rows showed a plus
+sign. USDC had risen by less than 0.005%. The count used the stored change and the
+shared percentage formatter rounded it to 0.00%. USDT had the same issue in reverse.
+
+Market now shows extra decimals for small moves and a directional bound below
+0.0001%. The calculation stays at full precision. The browser calculation tests
+cover both signs and a true zero. Check a chart's labels against its totals, especially
+when values cluster around zero.

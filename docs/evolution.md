@@ -485,3 +485,8 @@ I ask something" turned out to mean the page, not the service: the Market tab ha
 Ask view the id the Ask button already used, so every question wiped the view (I36). I had
 checked the logs, found the requests answered, and stopped there. The user had described
 exactly what they saw, and I didn't go and look at it.
+
+The Market page already had enough data to answer a different question. On December 15
+the four labeled stablecoins made up 15.9% of the tracked market cap and 10.7% of
+reported volume. They nearly disappeared in a chart of price moves. Switching the same
+legend between cap and volume made that difference visible without another query (D058).
