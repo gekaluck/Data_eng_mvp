@@ -1,6 +1,7 @@
 """Tests for the loopback FastAPI agent frontend."""
 
 import asyncio
+import re
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -215,6 +216,21 @@ def test_every_ui_script_is_served_local_only_and_never_parses_html(script_name)
     text = script.text.replace('"http://www.w3.org/2000/svg"', "")
     assert "http://" not in text and "https://" not in text
     assert "innerHTML" not in text and "insertAdjacentHTML" not in text
+    # The browser revalidates instead of running a stale copy after an update.
+    assert script.headers["cache-control"] == "no-cache"
+
+
+def test_ui_page_ids_are_unique():
+    """getElementById returns the first match, so a repeated id silently binds the wrong
+    element. The Ask button once shared "ask" with the Ask view, and every question
+    replaced the whole view with the button's label (I36)."""
+    app = create_app(FakeAgent())
+
+    page = asyncio.run(request(app, "GET", "/ui/"))
+
+    ids = re.findall(r'\bid="([^"]+)"', page.text)
+    assert ids
+    assert sorted(ids) == sorted(set(ids)), [i for i in set(ids) if ids.count(i) > 1]
 
 
 async def _ui_requests(app):

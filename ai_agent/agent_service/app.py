@@ -104,7 +104,12 @@ def create_app(
         hostname = urlsplit("//" + request.headers.get("host", "")).hostname
         if hostname not in _LOOPBACK_HOSTS:
             return PlainTextResponse("Invalid host header", status_code=400)
-        return await call_next(request)
+        response = await call_next(request)
+        if request.url.path.startswith("/ui/"):
+            # Revalidate every load (a cheap 304 on loopback). Without a policy the
+            # browser guesses a lifetime and keeps running old scripts after an update.
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
     @app.get("/health")
     async def health() -> dict[str, str]:
