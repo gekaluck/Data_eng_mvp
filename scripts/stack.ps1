@@ -22,15 +22,16 @@ function Assert-CommandExists {
     }
 }
 
+# Deliberately a plain function with no param() block (I34). A [Parameter] attribute makes
+# it an advanced function, which accepts PowerShell's common parameters, and then a short
+# docker flag that is a prefix of one is taken by PowerShell instead of passed on:
+# `-d` became -Debug (so `compose up -d` ran attached) and `-v` became -Verbose (so
+# `compose down -v` kept the volumes). A plain function passes every word through in $args.
+# Calls below also use long flags (--detach, --volumes, --follow) as a second guard.
 function Invoke-Docker {
-    param(
-        [Parameter(ValueFromRemainingArguments = $true)]
-        [string[]]$Args
-    )
-
-    & docker @Args
+    & docker @args
     if ($LASTEXITCODE -ne 0) {
-        throw "docker $($Args -join ' ') failed with exit code $LASTEXITCODE."
+        throw "docker $($args -join ' ') failed with exit code $LASTEXITCODE."
     }
 }
 
@@ -217,7 +218,7 @@ function Start-Stack {
     }
 
     Write-Host "Starting services..."
-    Invoke-Docker compose up -d
+    Invoke-Docker compose up --detach
 
     Write-Host ""
     Write-Host "Current service status:"
@@ -229,7 +230,7 @@ function Start-Stack {
     }
 
     if ($FollowLogs) {
-        Invoke-Docker compose logs -f
+        Invoke-Docker compose logs --follow
     }
 }
 
@@ -239,7 +240,7 @@ function Start-Superset {
     Assert-SupersetEnvReady -EnvPath ".env"
 
     Write-Host "Building and starting the Superset serving profile..."
-    Invoke-Docker compose --profile serving up -d --build superset
+    Invoke-Docker compose --profile serving up --detach --build superset
     Invoke-Docker compose --profile serving ps
     Write-Host ""
     Write-Host "Superset: http://localhost:8088"
@@ -248,7 +249,7 @@ function Start-Superset {
 function Stop-Stack {
     if ($Volumes) {
         Write-Host "Stopping services and deleting Docker volumes..."
-        Invoke-Docker compose down -v
+        Invoke-Docker compose down --volumes
         return
     }
 
@@ -267,7 +268,7 @@ function Show-Status {
 }
 
 function Show-Logs {
-    Invoke-Docker compose logs -f
+    Invoke-Docker compose logs --follow
 }
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path

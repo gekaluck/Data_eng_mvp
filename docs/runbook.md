@@ -44,6 +44,16 @@ stack that was not `down`'d comes back by itself after a reboot (every service h
 `restart: unless-stopped`), and the hourly poll does the rest. `-NoCatchUp` starts the stack
 without triggering a run.
 
+If `up` prints `Attaching to …` and then streams container logs without returning, that
+checkout predates the I34 fix. The containers are fine, and the hourly poll catches up at
+the next `:15`. Don't press Ctrl-C in that tab, which stops every container. Pull the fix,
+or start a run now from another terminal in the repo root. `--since` is the UTC time the
+stack started; the script waits until the scheduler has parsed the DAG after it (I31):
+
+```powershell
+docker compose exec -T airflow-scheduler python /opt/airflow/scripts/catch_up.py --since <UTC time you ran up, e.g. 2026-12-15T17:32:00Z> --wait
+```
+
 ## Normal Daily Run
 
 Use `coincap_regular_orchestrator`.
