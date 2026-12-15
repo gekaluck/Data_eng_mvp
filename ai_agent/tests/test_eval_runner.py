@@ -5,7 +5,12 @@ import json
 
 from ai_agent.eval.cases import GoldenCase, GoldenSet, load_golden_set
 from ai_agent.eval.faults import FaultInjectingGateway
-from ai_agent.eval.oracle import OracleProvider, oracle_view, reference_columns, reference_tables
+from ai_agent.eval.oracle import (
+    OracleProvider,
+    oracle_view,
+    reference_columns,
+    reference_tables,
+)
 from ai_agent.eval.report import render_comparison, render_run, summarize_run
 from ai_agent.eval.runner import allow_list_sha256, run_cases
 from ai_agent.tests.eval_fixtures import TABLE, CannedGateway, CannedTools, executed

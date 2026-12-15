@@ -9,8 +9,8 @@ from ai_agent.agent_service.tracing import AgentTraceEntry
 from ai_agent.eval.cases import GoldenCase
 from ai_agent.eval.faults import FaultLog
 from ai_agent.eval.grading import (
-    answer_figures,
     ReferenceResult,
+    answer_figures,
     compare_results,
     grade_trial,
     is_truncated_subset,

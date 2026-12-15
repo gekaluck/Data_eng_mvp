@@ -8,9 +8,9 @@ from ai_agent.agent_service import loop as loop_module
 from ai_agent.agent_service.contracts import (
     AgentRequest,
     AnswerDecision,
-    ResultView,
     CriticDecision,
     PlanDecision,
+    ResultView,
     SqlDraft,
 )
 from ai_agent.agent_service.loop import AgentLoop
