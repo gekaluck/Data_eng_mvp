@@ -62,9 +62,9 @@ LATEST = executed(
 RUNS = executed(
     RUN_COLUMNS,
     (
-        ("complete", "", "2026-10-01", "2026-10-10", 10),
-        ("missing", "silver_missing", "2026-10-11", "2026-10-11", 1),
-        ("complete", "", "2026-10-12", "2026-12-02", 52),
+        ("complete", "", "2026-03-01", "2026-03-14", 14),
+        ("missing", "silver_missing", "2026-03-15", "2026-03-18", 4),
+        ("complete", "", "2026-03-19", "2026-12-02", 259),
         ("reduced", "", "2026-12-03", "2026-12-03", 1),
         ("complete", "", "2026-12-04", "2026-12-14", 11),
         ("missing", "silver_missing", "2026-12-15", "2026-12-15", 1),
@@ -143,9 +143,9 @@ def test_a_new_hole_is_unexplained():
 
 
 def test_a_run_reaching_past_a_known_gap_is_not_explained_by_it():
-    # 10-10 had data; if it went missing too, the stretch is no longer the known one.
-    assert explain_missing(date(2026, 10, 10), date(2026, 10, 11)) is None
-    assert explain_missing(date(2026, 10, 11), date(2026, 10, 11)).ref == "I29"
+    # 03-14 had data; if it went missing too, the stretch is no longer the known one.
+    assert explain_missing(date(2026, 3, 14), date(2026, 3, 18)) is None
+    assert explain_missing(date(2026, 3, 15), date(2026, 3, 18)).ref == "D032"
 
 
 def test_known_gaps_do_not_overlap_and_each_cites_a_log_entry():
@@ -222,12 +222,12 @@ def test_health_view_runs_two_queries_under_one_budgeted_request():
     assert view.built_through == "2026-12-15"
     assert view.lag_days == 1
     assert view.freshness == "current"
-    assert view.first_date == "2026-10-01"
+    assert view.first_date == "2026-03-01"
     assert view.latest_day.silver == 20
     assert [run.kind for run in view.runs] == [
         "complete", "missing", "complete", "reduced", "complete", "pending"
     ]
-    assert view.totals == {"complete": 73, "missing": 1, "reduced": 1, "pending": 1}
+    assert view.totals == {"complete": 284, "missing": 4, "reduced": 1, "pending": 1}
     assert view.caveats == ("Gold history is sparse.",)
 
 
@@ -283,7 +283,7 @@ def test_health_endpoint_returns_the_view():
     assert response.status_code == 200
     payload = response.json()
     assert payload["freshness"] == "current"
-    assert payload["runs"][1]["ref"] == "I29"
+    assert payload["runs"][1]["ref"] == "D032"
 
 
 def test_health_endpoint_reports_mcp_failure_as_503():

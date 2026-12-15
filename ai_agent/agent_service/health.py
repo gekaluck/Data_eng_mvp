@@ -84,12 +84,6 @@ KNOWN_GAPS: tuple[KnownGap, ...] = (
         note="The project was paused. Buying this history back isn't worth the credits.",
         ref="D032",
     ),
-    KnownGap(
-        start=date(2026, 10, 11),
-        end=date(2026, 10, 11),
-        note="GitHub dropped the scheduled capture run, so there is nothing to process.",
-        ref="I29",
-    ),
 )
 
 

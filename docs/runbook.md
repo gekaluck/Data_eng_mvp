@@ -34,11 +34,11 @@ it with:
 .\scripts\stack.ps1 coverage
 ```
 
-`never captured (permanent gaps)` in that report lists days the capture missed
-(2026-10-11, a run GitHub dropped: I29). No run can fill them. `never captured, repaired
-from history` lists missed days rebuilt by hand from CoinCap history (2026-12-03, D054).
-They are in every layer at lower fidelity. 12-03 was missed because drift carried the only
-daily run past the whole day (I35), which the six-slot schedule now prevents (D053). A
+`never captured (permanent gaps)` in that report lists days the capture missed that
+nobody rebuilt; no run can fill them. `never captured, repaired from history` lists missed
+days rebuilt by hand from CoinCap history: 2026-10-11, a run GitHub dropped (I29, D056), and
+2026-12-03, which drift carried the only daily run past (I35, D054). They are in every layer
+at lower fidelity. The six-slot schedule now makes both causes rare (D053). A
 layer missing dates while a run is going is normal.
 If a layer is still missing dates after a run **finished**, see "The same date is retried
 every hour" below.
@@ -821,8 +821,8 @@ First checks:
 - **"Data through" is older than expected**: the views read whatever Gold has. Check
   ingestion and the orchestrator, not the UI.
 - **A shaded span or "19 of 20 coins"**: real gaps in the data (D032, D052). This is not
-  a rendering bug. 2026-10-11 has no capture, so it shows as a shaded span. 2026-12-03
-  was rebuilt from CoinCap history (D054), so it draws like any day but has no volume.
+  a rendering bug. 2026-10-11 and 2026-12-03 were rebuilt from CoinCap history (D054,
+  D056), so they draw like any day but have no volume.
 - Each load shows up in `ai_agent/runtime/query-audit.jsonl` under a `ui-view-market-…` or
   `ui-view-coin-…` request id.
 

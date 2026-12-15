@@ -2371,9 +2371,9 @@ the latest day's row count in each Silver and Gold table.
   0–1 days is current, because the capture runs once a UTC day and can start hours late;
   2 is behind; 3 or more is stale.
 - **Known gaps are a short list in `health.py`.** The coverage table can say a day is
-  missing but not why; the reasons live in this log. So `KNOWN_GAPS` lists the three
-  understood stretches (2026-03-15 → 03-18 and 04-08 → 07-03, D032; 2026-10-11, I29), each
-  with its reference. A missing stretch that matches none of them shows in red as "no reason
+  missing but not why; the reasons live in this log. So `KNOWN_GAPS` lists the two
+  understood stretches (2026-03-15 → 03-18 and 04-08 → 07-03, both D032), each with its
+  reference. A missing stretch that matches none of them shows in red as "no reason
   recorded". Partial days always count as needing a look.
 - **Colour means how much data, and red means act.** Filled blue is data (a lighter blue
   for price-only days), an empty outline is a known gap, amber is partial and red is
@@ -2415,3 +2415,35 @@ the latest day's row count in each Silver and Gold table.
 
 **Revisit if**: `KNOWN_GAPS` grows past a handful or the agent needs the reasons (move them
 into a dbt seed), the admin view needs Bronze, or the UI leaves loopback (D049).
+
+## D056 — 2026-10-11 Is Repaired From History Too (amends D054)
+**Date**: 2026-12-15
+**Status**: accepted (reverses D054's "2026-10-11 stays a gap"; D054's method is unchanged)
+
+**Decision**: 2026-10-11, the day GitHub dropped the scheduled capture (I29), is rebuilt the
+same way as 2026-12-03: `scripts/repair_day_from_history.py`, then Silver for the day and
+both Golds and the dbt tests for it and the 30 days after it (10-11 → 11-10). It comes out
+of `KNOWN_GAPS` in `health.py`, so the Data health page draws it as a price-only day.
+
+**Why**:
+
+- **D054's argument applies to it as well.** One missing day between two captured days,
+  inside the 60- and 180-day windows the Market tab draws. It broke those lines and nulled
+  10-12's 1-day change and the rank moves that landed on it. D054 kept it only because it was
+  older; once 12-03 had proved the method and its cost, there was no reason to keep one gap.
+- **The neighbours bracket it tightly.** 10-10 and 10-12 were both captured near 06:15 UTC
+  (06:09 and 06:19), so the repair instant, 2026-10-11 06:14 UTC, sits 24 hours from each.
+  Every price fell within 4% of a neighbour; the widest move was Cardano, 0.2464 against
+  0.2529 and 0.25271.
+
+**Alternatives considered**: leave it, as D054 said. Still right for anything wider; the
+remaining gaps (2026-03-15 → 03-18 and 04-08 → 07-03) stay under D032.
+
+**Consequences**:
+
+- The repair took 40 successful CoinCap calls, two per coin (one Bitcoin probe of two, then
+  38), with no 429s. Price and market cap only: volume, VWAP and 24h change are null (D024).
+- Every day from 2026-07-04 to today now has data. The only gaps left are D032's.
+- I29's cause is unchanged and still possible; D053's schedule is what makes it rare.
+
+**Revisit if**: the same as D054.
