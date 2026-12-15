@@ -8,6 +8,31 @@ export function isStable(coin) {
   return stableIds.has(coin.coin_id);
 }
 
+// Keep asset identity separate from the direction of a price move.
+const palette = {
+  bitcoin: "#ed8611",
+  ethereum: "#7956d7",
+  stable: "#07857a",
+  other: "#8397b6",
+};
+
+function assetGroup(coin) {
+  if (isStable(coin)) return "stable";
+  if (coin.coin_id === "bitcoin" || coin.coin_id === "ethereum") return coin.coin_id;
+  return "other";
+}
+
+export function assetColor(coin) {
+  return palette[assetGroup(coin)];
+}
+
+export function volumeChange(coin) {
+  const current = coin.volume_usd_24hr;
+  const average = coin.wkly_roll_avg_volume;
+  if (!Number.isFinite(current) || !Number.isFinite(average) || average <= 0) return null;
+  return (current / average - 1) * 100;
+}
+
 // The breadth counts use unrounded moves. Keep their direction visible too.
 export function changeLabel(value) {
   if (value && Math.abs(value) < 0.005) {
@@ -32,19 +57,17 @@ export function changes(market, latest) {
 
 export function breakdown(latest, field) {
   const groups = {
-    bitcoin: { label: "Bitcoin", color: "#285cea" },
-    ethereum: { label: "Ethereum", color: "#8c67df" },
-    stable: { label: "Stablecoins", color: "#09968b" },
-    other: { label: "Other coins", color: "#b4c3d9" },
+    bitcoin: { label: "Bitcoin", color: palette.bitcoin },
+    ethereum: { label: "Ethereum", color: palette.ethereum },
+    stable: { label: "Stablecoins", color: palette.stable },
+    other: { label: "Other coins", color: palette.other },
   };
   let total = 0;
   let count = 0;
   for (const coin of latest) {
     const value = coin[field];
     if (!Number.isFinite(value) || value < 0) continue;
-    const group = isStable(coin) ? groups.stable
-      : coin.coin_id === "bitcoin" ? groups.bitcoin
-      : coin.coin_id === "ethereum" ? groups.ethereum : groups.other;
+    const group = groups[assetGroup(coin)];
     group.value = (group.value ?? 0) + value;
     count++;
     total += value;

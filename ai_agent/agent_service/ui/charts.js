@@ -4,7 +4,7 @@
 // Rules this follows (from the project's chart guidance):
 // - Missing days are never bridged. A line breaks where dates jump, and the missing
 //   range is shaded and named in the tooltip. Coverage gaps are a fact of this data.
-// - One series per line chart, one y-axis. 2px lines, hairline solid grid.
+// - Price and its optional rolling average share one USD axis and a single readout.
 // - Every chart has a hover/focus readout and a table twin (built by the caller), so a
 //   tooltip never gates a value. All text goes in with textContent.
 
@@ -91,18 +91,37 @@ export function makeTooltip(container) {
   };
 }
 
+// Split each series independently. A missing average should never erase a price.
+export function seriesRuns(points, field) {
+  const runs = [];
+  let previous;
+  for (const point of points) {
+    if (!Number.isFinite(point[field])) continue;
+    const day = dayNumber(point.date);
+    if (previous === undefined || day !== previous + 1) runs.push([]);
+    runs.at(-1).push({ day, value: point[field] });
+    previous = day;
+  }
+  return runs;
+}
+
 /**
  * Time-series line over a calendar window.
  *
- * points: [{date: "YYYY-MM-DD", value: number, note?: string}] sorted by date
+ * points: [{date: "YYYY-MM-DD", value: number, average?: number, note?: string}] sorted by date
  * domain: [startIso, endIso] - the whole window, so gaps at either edge show too
  * format: value -> string; label: what the line is (for the tooltip and aria)
  */
-export function lineChart(container, { points, domain, format, label, height = 220, areaId }) {
+export function lineChart(container, {
+  points, domain, format, label, height = 220, areaId, averageLabel, coverage = false,
+}) {
   container.replaceChildren();
   container.classList.add("chart");
   const width = Math.max(container.clientWidth, areaId ? 200 : 280);
-  const margin = { top: 12, right: areaId ? 12 : 72, bottom: 28, left: 64 };
+  const showTag = coverage && width >= 410;
+  const margin = { top: 15, right: showTag ? 74 : areaId ? 12 : 72, bottom: coverage ? 38 : 28, left: 64 };
+  const color = areaId ? "currentColor" : COLORS.series;
+  const averageColor = "#344568";
   const plotW = width - margin.left - margin.right;
   const plotH = height - margin.top - margin.bottom;
 
@@ -111,6 +130,9 @@ export function lineChart(container, { points, domain, format, label, height = 2
   const span = Math.max(endDay - startDay, 1);
   const x = (day) => margin.left + ((day - startDay) / span) * plotW;
   const values = points.map((p) => p.value);
+  if (averageLabel) {
+    for (const p of points) if (Number.isFinite(p.average)) values.push(p.average);
+  }
   const ticks = niceTicks(Math.min(...values), Math.max(...values));
   const yMin = ticks[0];
   const yMax = ticks[ticks.length - 1];
@@ -121,7 +143,7 @@ export function lineChart(container, { points, domain, format, label, height = 2
     height,
     viewBox: `0 0 ${width} ${height}`,
     role: "img",
-    "aria-label": `${label}, ${shortDate(domain[0])} to ${shortDate(domain[1])}`,
+    "aria-label": `${label}${averageLabel ? " and " + averageLabel : ""}, ${shortDate(domain[0])} to ${shortDate(domain[1])}`,
   });
 
   // Missing-day bands: inside the window, between dates that are not consecutive,
@@ -136,9 +158,9 @@ export function lineChart(container, { points, domain, format, label, height = 2
   for (const [from, to] of gaps) {
     svg.appendChild(
       svgEl("rect", {
-        x: x(from - 0.5),
+        x: x(Math.max(startDay, from - 0.5)),
         y: margin.top,
-        width: Math.max(x(to + 0.5) - x(from - 0.5), 1),
+        width: Math.max(x(Math.min(endDay, to + 0.5)) - x(Math.max(startDay, from - 0.5)), 1),
         height: plotH,
         fill: COLORS.gap,
       })
@@ -182,50 +204,65 @@ export function lineChart(container, { points, domain, format, label, height = 2
     }
     svg.appendChild(svgEl("defs")).append(gradient);
   }
-  const runs = [];
-  points.forEach((point, index) => {
-    if (index === 0 || days[index] - days[index - 1] > 1) runs.push([]);
-    runs[runs.length - 1].push(point);
-  });
-  for (const run of runs) {
+  function drawRun(run, stroke, dashed = false) {
     if (run.length === 1) {
       const [p] = run;
       svg.appendChild(
-        svgEl("circle", { cx: x(dayNumber(p.date)), cy: y(p.value), r: 3, fill: COLORS.series })
+        svgEl("circle", { cx: x(p.day), cy: y(p.value), r: 3, fill: stroke })
       );
-      continue;
+      return;
     }
     const d = run
-      .map((p, i) => `${i ? "L" : "M"}${x(dayNumber(p.date)).toFixed(1)},${y(p.value).toFixed(1)}`)
+      .map((p, i) => `${i ? "L" : "M"}${x(p.day).toFixed(1)},${y(p.value).toFixed(1)}`)
       .join("");
-    if (areaId) {
+    if (areaId && !dashed) {
       const baseline = y(yMin);
-      const left = x(dayNumber(run[0].date));
+      const left = x(run[0].day);
       svg.append(svgEl("path", { d: `${d}V${baseline}H${left}Z`, fill: `url(#${areaId})` }));
     }
     svg.appendChild(
       svgEl("path", {
-        d, fill: "none", stroke: areaId ? "currentColor" : COLORS.series, "stroke-width": 2,
+        d, fill: "none", stroke, "stroke-width": coverage ? 2.5 : 2,
+        "stroke-dasharray": dashed ? "6 5" : "none",
         "stroke-linejoin": "round", "stroke-linecap": "round",
       })
     );
   }
 
-  // Market puts the end value in the heading. Hollow dots flag partial coverage.
-  if (areaId) {
-    const radius = Math.max(1.6, Math.min(3, plotW / span / 2));
-    for (const p of points.filter((p) => p.note)) {
-      svg.append(svgEl("circle", {
-        cx: x(dayNumber(p.date)), cy: y(p.value), r: radius,
-        fill: COLORS.surface, stroke: "currentColor", "stroke-width": radius / 2,
+  for (const run of seriesRuns(points, "value")) drawRun(run, color);
+  if (averageLabel) {
+    for (const run of seriesRuns(points, "average")) drawRun(run, averageColor, true);
+  }
+
+  // A separate strip keeps partial counts off the line, even in the 180-day view.
+  const last = points.at(-1);
+  if (coverage) {
+    points.forEach((point, i) => {
+      const left = x(Math.max(startDay, days[i] - 0.5));
+      const right = x(Math.min(endDay, days[i] + 0.5));
+      svg.append(svgEl("rect", {
+        x: left, y: margin.top + plotH + 8, width: right - left, height: 4,
+        class: point.note ? "some-coins" : "all-coins",
       }));
+    });
+    const cy = y(last.value);
+    const cx = x(days.at(-1));
+    svg.append(svgEl("line", {
+      x1: margin.left, y1: cy, x2: cx, y2: cy, stroke: color,
+      "stroke-dasharray": "3 4", opacity: 0.4,
+    }));
+    svg.append(svgEl("circle", { cx, cy, r: 9, fill: color, opacity: 0.15 }));
+    if (showTag) {
+      svg.append(svgEl("rect", { x: cx + 10, y: cy - 11, width: 62, height: 22, rx: 6, fill: color }));
+      svg.append(svgEl("text", {
+        x: cx + 41, y: cy, "text-anchor": "middle", "dominant-baseline": "middle", class: "cap-tag",
+      }, format(last.value)));
     }
   }
-  const last = points[points.length - 1];
   svg.appendChild(
     svgEl("circle", {
       cx: x(dayNumber(last.date)), cy: y(last.value), r: 4,
-      fill: areaId ? "currentColor" : COLORS.series, stroke: COLORS.surface, "stroke-width": 2,
+      fill: color, stroke: COLORS.surface, "stroke-width": 2,
     })
   );
   if (!areaId) svg.appendChild(
@@ -241,9 +278,13 @@ export function lineChart(container, { points, domain, format, label, height = 2
     "stroke-width": 1, visibility: "hidden",
   });
   const focusDot = svgEl("circle", {
-    r: 4, fill: COLORS.series, stroke: COLORS.surface, "stroke-width": 2, visibility: "hidden",
+    r: 4, fill: color, stroke: COLORS.surface, "stroke-width": 2, visibility: "hidden",
+  });
+  const averageDot = svgEl("circle", {
+    r: 4, fill: averageColor, stroke: COLORS.surface, "stroke-width": 2, visibility: "hidden",
   });
   svg.append(crosshair, focusDot);
+  if (averageLabel) svg.append(averageDot);
   container.appendChild(svg);
   const tooltip = makeTooltip(container);
 
@@ -259,18 +300,31 @@ export function lineChart(container, { points, domain, format, label, height = 2
     focusDot.setAttribute("cy", y(p.value));
     focusDot.setAttribute("visibility", "visible");
     const rows = [{ text: format(p.value), strong: true }, { text: `${label}, ${shortDate(p.date)}` }];
+    if (averageLabel) {
+      const available = Number.isFinite(p.average);
+      averageDot.setAttribute("visibility", available ? "visible" : "hidden");
+      if (available) {
+        averageDot.setAttribute("cx", px);
+        averageDot.setAttribute("cy", y(p.average));
+      }
+      rows.push({ text: `${averageLabel} · ${available ? format(p.average) : "n/a"}` });
+    }
     if (p.note) rows.push({ text: p.note });
     const gap = pointerDay !== undefined && gaps.find(([a, b]) => pointerDay >= a && pointerDay <= b);
     if (gap) {
       const from = shortDate(isoFromDay(gap[0]));
       const to = shortDate(isoFromDay(gap[1]));
-      rows.unshift({ text: gap[0] === gap[1] ? `No data on ${from}` : `No data ${from} to ${to}`, strong: true });
+      hide();
+      tooltip.show([{ text: gap[0] === gap[1] ? `No data on ${from}` : `No data ${from} to ${to}`, strong: true }],
+        x(pointerDay), margin.top + plotH / 2);
+      return;
     }
     tooltip.show(rows, px, y(p.value));
   }
   function hide() {
     crosshair.setAttribute("visibility", "hidden");
     focusDot.setAttribute("visibility", "hidden");
+    averageDot.setAttribute("visibility", "hidden");
     tooltip.hide();
   }
 

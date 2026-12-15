@@ -2,7 +2,7 @@
 import { lineChart, shortDate } from "./charts.js";
 import { dataTable, el, fetchJson, panel, records, tableTwin } from "./dom.js";
 import { money } from "./format.js";
-import { breakdown, capComparison, changeLabel, changes, isStable } from "./market-data.js";
+import { assetColor, breakdown, capComparison, changeLabel, changes, isStable, volumeChange } from "./market-data.js";
 
 const root = document.getElementById("market");
 const panels = root.querySelector(".panels");
@@ -17,6 +17,7 @@ let coinRequest = 0;
 const share = (value, total) => total > 0 && value != null ? `${(100 * value / total).toFixed(1)}%` : "n/a";
 const price = (coin, value) => isStable(coin) && value != null ? `$${value.toFixed(5)}` : money(value);
 const signed = (value) => el("span", value > 0 ? "gain" : value < 0 ? "loss" : "", changeLabel(value));
+const averageLabel = "7-snapshot avg";
 
 function rankMove(value) {
   if (value == null) return "n/a";
@@ -26,6 +27,7 @@ function rankMove(value) {
 
 function coinName(coin) {
   const name = el("span", "asset-name", coin.name === coin.symbol ? coin.name : `${coin.name} (${coin.symbol})`);
+  name.style.setProperty("--asset", assetColor(coin));
   if (isStable(coin)) name.append(el("span", "stable-tag", "Stablecoin"));
   return name;
 }
@@ -217,7 +219,9 @@ function plot(parent, market, points, label, format, areaId) {
     if (!chart.clientWidth) return;
     lineChart(chart, {
       points, label, format, areaId,
-      height: areaId === "cap-fill" ? 210 : 178,
+      height: areaId === "cap-fill" ? 225 : 196,
+      averageLabel: areaId === "coin-fill" ? averageLabel : undefined,
+      coverage: areaId === "cap-fill",
       domain: [market.window_start, market.anchor_date],
     });
   });
@@ -237,7 +241,8 @@ function marketTrend(market, trend, size) {
   }));
   const section = panel("Market cap trend", `Latest ${size} coins · ${points.length} of ${market.window_days} days covered`);
   const key = el("div", "chart-key");
-  if (points.some((p) => p.note)) key.append(el("span", "partial", "Partial coverage"));
+  key.append(el("span", "complete", "All coins"));
+  if (points.some((p) => p.note)) key.append(el("span", "partial", "Partial"));
   if (points.length < market.window_days) key.append(el("span", "missing", "No data"));
   section.append(key);
   plot(section, market, points, "Market cap", (v) => money(v), "cap-fill");
@@ -249,11 +254,40 @@ function marketTrend(market, trend, size) {
   return section;
 }
 
+function volumeComparison(coin) {
+  const section = el("section", "volume-comparison");
+  const header = el("div", "volume-heading");
+  const change = volumeChange(coin);
+  header.append(el("h4", null, "Volume vs. average"), signed(change));
+  section.append(header);
+  const current = coin.volume_usd_24hr;
+  const average = coin.wkly_roll_avg_volume;
+  const max = Math.max(current ?? 0, average ?? 0);
+  for (const [label, value] of [["24h volume", current], [averageLabel, average]]) {
+    const row = el("div", "comparison-row");
+    const track = el("span", "volume-track");
+    if (Number.isFinite(value) && max > 0) {
+      const bar = el("span");
+      bar.style.width = `${value / max * 100}%`;
+      track.append(bar);
+    }
+    row.append(el("span", null, label), track, el("strong", null, money(value)));
+    section.append(row);
+  }
+  if (change === null) {
+    section.append(el("p", "panel-note", average === 0
+      ? "The average is zero, so a percentage comparison is unavailable."
+      : "A volume reading is missing for this comparison."));
+  }
+  return section;
+}
+
 async function renderCoin(body, market, coin, move) {
   const request = ++coinRequest;
   clearCharts(body);
+  body.style.setProperty("--asset", assetColor(coin));
   const format = (v) => price(coin, v);
-  const identity = el("h3", null, `#${coin.coin_rank} · `);
+  const identity = el("h3");
   identity.append(coinName(coin));
   body.append(identity, el("p", "panel-note", `Snapshot · ${market.anchor_date} · USD`));
   const headline = el("div", "quote");
@@ -267,36 +301,45 @@ async function renderCoin(body, market, coin, move) {
     facts.append(field);
   }
   fact("Market cap", money(coin.market_cap_usd));
-  fact("24h volume", money(coin.volume_usd_24hr));
+  fact("Market cap rank", `#${coin.coin_rank}`);
   fact("Rank move · 14d", rankMove(coin.mc_rank_diff_14d));
   fact("Rank move · 30d", rankMove(coin.mc_rank_diff_30d));
-  body.append(facts);
+  const comparison = volumeComparison(coin);
+  const note = el("p", "panel-note average-note",
+    "Gold averages up to 7 snapshots including this date. Gaps can extend the time span. Missing volume is skipped.");
+  body.append(comparison, facts, note);
   if (market.window_days === 1) {
     body.append(el("p", "panel-note", "Choose a longer market window to see price history."));
     return;
   }
   const message = el("p", "panel-note", "Loading prices…");
-  body.insertBefore(message, facts);
+  const history = el("section", "price-history");
+  history.append(message);
+  body.insertBefore(history, comparison);
   try {
     const view = await fetchJson(`/v1/views/coin?coin=${encodeURIComponent(coin.coin_id)}&window=${market.window_days}`);
     if (request !== coinRequest || state.market !== market) return;
     const points = records(view.trend).filter((r) => Number.isFinite(r.price_usd))
-      .map((r) => ({ date: r.snapshot_date, value: r.price_usd }));
+      .map((r) => ({ date: r.snapshot_date, value: r.price_usd, average: r.wkly_roll_avg_price }));
     if (!points.length) {
       message.textContent = "No prices for this coin in the window.";
       return;
     }
     const values = points.map((p) => p.value);
     const missing = market.window_days - points.length;
-    message.textContent = `Daily price · ${windowLabel(market.window_days)}` +
-      (missing ? ` · ${missing} missing ${missing === 1 ? "day" : "days"} shaded` : "");
-    plot(body, market, points, `${coin.symbol} price`, format, "coin-fill");
-    body.append(facts);
+    const last = points.at(-1);
+    const key = el("div", "chart-key");
+    key.append(el("span", "daily", `Price · ${windowLabel(market.window_days)}`),
+      el("span", "rolling", `${averageLabel} · ${format(last.average)}`));
+    history.replaceChildren(key);
+    if (missing) key.append(el("span", "missing", "No data"));
+    plot(history, market, points, `${coin.symbol} price`, format, "coin-fill");
     fact("Low", format(Math.min(...values)));
     fact("High", format(Math.max(...values)));
-    body.append(tableTwin([
+    history.append(tableTwin([
       { label: "Date", value: (p) => p.date },
       { label: "Price", value: (p) => format(p.value), num: true },
+      { label: averageLabel, value: (p) => format(p.average), num: true },
     ], points));
   } catch (error) {
     if (request !== coinRequest) return;
@@ -309,6 +352,7 @@ async function renderCoin(body, market, coin, move) {
 
 function symbol(coin) {
   const label = el("span", "symbol", coin.symbol);
+  label.style.setProperty("--asset", assetColor(coin));
   if (isStable(coin)) {
     const marker = el("span", "stable-mark");
     marker.setAttribute("aria-label", "Stablecoin");
@@ -328,11 +372,12 @@ function volumeLeaders(latest, pick) {
     return section;
   }
   const key = el("div", "chart-key");
-  key.append(el("span", "positive", "Volume in USD"), el("span", "stable", "Stablecoin"));
+  key.append(el("span", "stable", "Stablecoin"), document.createTextNode("Colors match market share"));
   const list = el("div", "volume-list");
   section.append(key, list);
   for (const coin of rows) {
     const row = el("button", "volume-row");
+    row.style.setProperty("--asset", assetColor(coin));
     row.setAttribute("aria-haspopup", "dialog");
     row.onclick = () => pick(coin);
     const track = el("span", "volume-track");
@@ -393,7 +438,7 @@ function performanceChart(market, moves, latest, pick) {
 }
 
 function snapshotTable(latest, moves, days, pick) {
-  const section = panel("Latest snapshot", "Select a coin for details. Rank moves use exact dates. Missing comparisons show n/a.");
+  const section = panel("Latest snapshot", "Select a coin for details. Volume change compares 24h volume with its 7-snapshot average. Rank moves use exact dates.");
   const columns = [
     { label: "Rank", value: (c) => c.coin_rank, num: true },
     { label: "Coin", value: coinName },
@@ -407,6 +452,7 @@ function snapshotTable(latest, moves, days, pick) {
   columns.push(
     { label: "Market cap", value: (c) => money(c.market_cap_usd), num: true },
     { label: "24h volume", value: (c) => money(c.volume_usd_24hr), num: true },
+    { label: "Vol vs. avg", value: (c) => signed(volumeChange(c)), num: true },
     { label: "Rank 14d", value: (c) => rankMove(c.mc_rank_diff_14d), num: true },
     { label: "Rank 30d", value: (c) => rankMove(c.mc_rank_diff_30d), num: true }
   );
