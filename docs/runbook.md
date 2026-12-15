@@ -680,7 +680,8 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8010/v1/questions `
 Expected: HTTP 200 with exactly one of `answer` or `refusal_reason`, plus `sql`,
 `tables_used`, `result_stats`, the returned `result_columns`/`result_rows` (with
 `result_truncated`), `caveats`, passed `confidence` checks, the selected
-`model_id`, and `prompt_version=agent-loop-v3`. Runtime failures are deliberate terminal
+`model_id`, `result_view` (a checked table or chart hint, or null; D057), and
+`prompt_version=agent-loop-v4`. Runtime failures are deliberate terminal
 refusals, not HTTP 500 answers fabricated from model memory. Invalid request shape/profile
 returns HTTP 422.
 
@@ -775,7 +776,9 @@ Start MCP and the agent exactly as in the previous entry, then open
 question, choose **Fast** or **Thorough**, and press Enter. An example question only fills
 the box; nothing is sent, and nothing is spent, until you press Ask. Each reply shows the
 answer, or "Not answered" with the agent's reason, and an **Evidence** panel with the
-checks passed, SQL, Trino stats, returned rows (nulls shown as `null`) and caveats.
+checks passed, SQL, Trino stats, returned rows (nulls shown as `null`) and caveats. An
+answer with two or more rows also shows them formatted in a table right under it, and
+sometimes a line or bar chart the model asked for (D057).
 
 The page holds history only in the browser tab, so a reload clears it. Each question goes
 to the agent on its own, and the agent never sees earlier ones. The `request ...` shown under
@@ -795,7 +798,15 @@ First checks:
   without a remote-access decision.
 - **The page loads unstyled or blank**: hard-refresh (Ctrl+F5) after pulling a new UI
   version. The files are served straight from `ai_agent/agent_service/ui/` with no build
-  step, so what's on disk is what's served.
+  step, so what's on disk is what's served. They go out with `Cache-Control: no-cache`, so
+  a stale copy should only happen with pages loaded before that header existed (I36).
+- **The Ask tab empties after you ask**, leaving only the word "Ask": that was I36, a
+  repeated `id` in `index.html`. `test_ui_page_ids_are_unique` should catch it; if it
+  recurs, look for a new duplicate id.
+- **A list answer has a table but no chart you expected**: the chart is optional and the
+  model may not ask for one. If it asked and the view didn't fit the rows, the trace has a
+  `result_view_rejected` event with the reason (filter `agent-trace.jsonl` by the
+  `request_id`). The answer is unaffected either way.
 
 ### The Market tab shows an error or looks wrong
 

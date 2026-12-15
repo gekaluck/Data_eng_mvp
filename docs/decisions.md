@@ -2447,3 +2447,76 @@ remaining gaps (2026-03-15 → 03-18 and 04-08 → 07-03) stay under D032.
 - I29's cause is unchanged and still possible; D053's schedule is what makes it rare.
 
 **Revisit if**: the same as D054.
+
+## D057 — Answers Show Their Rows as a Table, and May Ask for One Chart the Rows Can Support
+**Date**: 2026-12-15
+**Status**: accepted (prompt `agent-loop-v4`; golden set `2026-12-15.1`; grader `grader-v4`)
+
+**Decision**: When an answer comes back with two or more result rows, the web UI shows them
+in a formatted table directly under the answer, instead of only in the collapsed Evidence.
+The answer stage may also return an optional `view`: a column order for that table, one line
+chart (a date column against a number) or one bar chart (a label against a number, at most
+30 rows). The prompt (v4) tells the model the reader sees every row in the table, so past
+three rows it answers in one or two sentences with the headline and does not list them.
+
+- **The model names columns; it never supplies numbers.** `ResultView` is `kind`, `columns`,
+  `x`, `y`. The chart is drawn from `result_rows`, the same rows the checks already passed,
+  never from figures in the prose.
+- **Code checks the view against the rows before anyone sees it.** `check_result_view` in
+  `loop.py`: the names must be result columns, `y` must be numeric, a line needs ISO dates
+  with no date repeated (one series), a bar at most 30 rows, any view at least two rows. A
+  view that fails is dropped and the trace gets `result_view_rejected` with the reason. The
+  answer still goes out; a bad chart costs the chart, never the answer.
+- **The table needs no model at all.** It appears for every multi-row answer, including runs
+  on prompts before v4, so the readable list does not depend on the model choosing it.
+- **Formatting comes from the column name.** `*_pct` reads as a signed percentage and
+  `*_usd`, price, market cap and volume as money (the Market page's formats, now shared in
+  `ui/format.js`); other numbers get thousands separators. Charts reuse the Market tab's
+  hand-written SVG (D052).
+- **The eval scores presentation, but only as advice.** Cases can set `expect_view` (the
+  kinds that read well, or `none`) and `answer_max_numbers` (how many figures the prose may
+  quote). Both are advisory: they show in the report's metrics and an "Advisory misses" list
+  and never change a verdict, which still grades the data. Three new dev cases (a user's
+  "biggest single-day drop" question pinned to fixed dates, a 30-day Bitcoin line, a top-10
+  table) and two single-value controls carry them. The oracle proposes each case's first
+  expected view, so a free oracle run proves every expected view fits its case's data.
+
+**Why**:
+
+- **A list in prose is hard to read.** The question that prompted this, the biggest one-day
+  drop per coin over 90 days, came back as a paragraph of 20 percentages. The rows were
+  already in the envelope (D049); they just weren't shown where the reader looks.
+- **Free-form chart specs from a model are a new way to be wrong.** Limiting the model to
+  naming columns of a result that has already passed the shape checks keeps the chart as
+  trustworthy as the table: there is nothing in it the query did not return.
+- **Presentation is taste, and should not move accuracy numbers.** Folding it into the
+  verdict would make a correct answer with a wordy paragraph count as a failure, and would
+  break comparison with every earlier run.
+
+**Alternatives considered**:
+
+- **Table only, no model involvement.** That covers most of the value, and is why the table
+  doesn't depend on the view. The view adds the cases a table reads badly: a daily series is
+  a line, and a ranking of 20 is easier as bars.
+- **Let the UI guess the chart from column types.** Cheap, but it can't tell "price per day"
+  (a line) from "the day each coin bottomed" (also a date and a number, but a ranking); the
+  model has read the question, the UI hasn't.
+- **A general chart spec (multiple series, stacked bars, axis options).** More to validate,
+  more ways to draw something misleading, and the Market charts only do one series. Kept to
+  line, bar and table until a real question needs more.
+- **Count numbers in the answer as a hard check.** Some good answers need a few figures, and
+  the right number depends on the question; per-case limits as advice fit better.
+
+**Consequences**:
+
+- `agent-loop-v4` changes the answer stage, so earlier eval runs are not comparable to new
+  ones (`compare` will say so); `answer_must_mention` checks on list questions may miss more
+  often now that the model is told not to list rows. Watch `ans-top5-mcap-names`.
+- `AgentResponse` gains `result_view` (null by default); existing callers are unaffected.
+- `app.js` became an ES module to share the chart and format code, and the bar chart takes
+  a `labelWidth` for full coin names.
+- The eval's coverage-date bound moved to 2026-12-14, so cases may use dates after August.
+
+**Revisit if**: questions need two series on one chart (compare two coins), the model's views
+are dropped often (`result_view_rejected` in traces), or answer brevity hurts the
+`answer_must_mention` checks in a paid run.

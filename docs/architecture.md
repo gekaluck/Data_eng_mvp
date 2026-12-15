@@ -197,7 +197,9 @@ call moved from local Airflow to the cloud.
   build step, no extra process, no external requests. It is an alternative to Superset
   for asking questions rather than reading fixed charts. It is chat only, stateless per
   question (history lives in the page), and renders every answer or refusal with its
-  evidence: checks passed, SQL, Trino stats, returned rows, caveats. Model and data text
+  evidence: checks passed, SQL, Trino stats, returned rows, caveats. Answers with two or
+  more rows show them as a formatted table under the answer, plus one line or bar chart
+  when the model asks for one and the rows support it (D057). Model and data text
   is inserted as text, never parsed as HTML. Because a browser is now the intended
   client, the app rejects any request whose `Host` header is not loopback, so a page on
   another site cannot reach it by DNS rebinding (D049)

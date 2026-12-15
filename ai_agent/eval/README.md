@@ -88,6 +88,17 @@ unless the case is `ordered`, parses numeric strings, treats `2026-08-15 00:00:0
 `2026-08-15`, and compares floats with `math.isclose(rel_tol=1e-3, abs_tol=0.01)` unless the
 case overrides them.
 
+**Advisory checks** are reported but never change a verdict, because they judge the prose
+or the presentation rather than the data. `answer_must_mention` checks the answer text for
+required substrings. `expect_view` lists the `result_view` kinds that read well for the
+question (`none`, `table`, `line`, `bar`), and `answer_max_numbers` caps how many figures
+the answer may quote before it is re-listing rows the table already shows (a date or a
+formatted figure such as `$1,234.5` or `−14.2%` counts once) (D057). The report gives each
+one's pass rate as an `advisory:` metric row and lists every miss under "Advisory misses".
+For `expect_view` cases the oracle proposes the first listed kind, built over the reference
+columns, and the agent loop checks it like any model's view, so an oracle run fails the
+`result_view` advisory if a case expects a view its own data can't support.
+
 ## Grader limitations (known false positives / negatives)
 
 Pinned by the `test_known_*` tests in `ai_agent/tests/test_eval_grading.py`, so changing one
@@ -99,6 +110,7 @@ is a deliberate act.
 | False negative | Agent rounds a percentage in SQL (`2.4567` → `2.5`) | Difference exceeds the 0.01 absolute tolerance | Per-case tolerances; review failing trials before trusting a drop |
 | False positive | A 0.05% numeric error | Inside the 0.1% relative tolerance | Accepted: below what any question here cares about |
 | False positive | Right rows, wrong prose ("it was $12") | `business_answer` grades the executed result, not the sentence | Advisory `answer_must_mention`; reading the answer remains human work |
+| Blind spot | A short answer that leaves out what the reader needed | `answer_max_numbers` counts figures, not meaning | The table under the answer carries the rows; reading the answer remains human work |
 | False positive | Truncated-subset cases pass on any 100 reference rows | Containment cannot tell which 100 rows a user needed | Those cases also require the truncation caveat |
 | False negative | A truly equivalent result whose rounding straddles the 6th significant digit (truncated cases only) | Subset check rounds instead of using a tolerance | Rare; inspect before acting |
 | Blind spot | The oracle refuses refusal cases without faults at PLAN | It knows the answer | Oracle runs prove harness wiring, never agent quality |
@@ -122,6 +134,12 @@ Both splits are small; a 100% here means "no failure this set can show", not "co
 graded with grader-v2; none of their refusals came from the provider failures I26 added, so
 grader-v3 would not change them, but `compare` will report them as not comparable with
 newer runs.
+
+Golden set `2026-12-15.1` adds three presentation cases and marks two single-value cases as
+controls (D057), with grader-v4 and prompt `agent-loop-v4`. Its oracle run passes all 29 dev
+cases with `advisory: result_view` at 100%. No paid run has been made on it yet; the
+results above are the last ones on `2026-11-26.1`, and `compare` will refuse to set the two
+side by side.
 
 ## Files
 
