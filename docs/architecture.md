@@ -67,7 +67,9 @@ lands (D027).
                     |
                     v
               local web UI at /ui/
-              (static page served by the same app)
+              (static page served by the same app:
+               Ask tab -> agent; Market and Data health
+               tabs -> fixed view queries via MCP, no model)
 ```
 
 Everything from Bronze down runs over **an explicit list of dates**, not a fixed "today", so a
@@ -199,6 +201,17 @@ call moved from local Airflow to the cloud.
   is inserted as text, never parsed as HTML. Because a browser is now the intended
   client, the app rejects any request whose `Host` header is not loopback, so a page on
   another site cannot reach it by DNS rebinding (D049)
+- The UI's **Market** tab draws fixed views with no model in the loop:
+  `GET /v1/views/market` and `/v1/views/coin` on the same app run a small set of reviewed
+  SQL (`ai_agent/agent_service/views.py`) through MCP `execute_query`. They keep the
+  allow-list, the caps and the query audit, under one `ui-view-…` request id per page
+  load. The window (latest day, 14, 60 or 180 days) is anchored on the latest
+  `snapshot_date`. Charts are hand-written SVG (`ui/charts.js`) that break at missing
+  dates rather than bridging them (D052)
+- The **Data health** tab reads `GET /v1/views/health` (`health.py`): the coverage table's
+  days grouped into runs of one state, the latest day's row count per table, and the lag
+  behind today's UTC date. Missing stretches are matched against a short list of known
+  gaps with their decision or incident; anything else shows as unexplained (D055)
 - Every one-shot request reaches one typed terminal envelope. Deterministic checks require
   the declared result columns exactly, execution only over planned tables, expected row
   presence, and truncation disclosure; any exhausted budget, deadline, provider failure,

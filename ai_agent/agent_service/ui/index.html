@@ -3,18 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ask the crypto lakehouse</title>
+  <title>Crypto lakehouse</title>
   <!-- Plain HTML/CSS/JS, no build step and no external requests (D049). -->
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="page">
+  <div class="page" id="page" data-view="ask">
     <header class="masthead">
-      <h1>Ask the crypto lakehouse</h1>
-      <p class="lede">
-        Questions are answered from the Gold layer by the governed agent. Each answer
-        shows the query and rows behind it, or says plainly why it wasn't answered.
-      </p>
+      <h1>Crypto lakehouse</h1>
+      <nav class="tabs" aria-label="Views">
+        <a href="#ask" data-tab="ask">Ask</a>
+        <a href="#market" data-tab="market">Market</a>
+        <a href="#health" data-tab="health">Data health</a>
+      </nav>
       <p class="coverage">
         Daily snapshots have gaps, notably 8 April to 3 July 2026, so a question about
         &ldquo;the last N days&rdquo; covers missing dates.
@@ -23,6 +24,11 @@
     </header>
 
     <main>
+      <section class="view" id="ask" aria-label="Ask">
+      <p class="lede">
+        Questions are answered from the Gold layer by the governed agent. Each answer
+        shows the query and rows behind it, or says plainly why it wasn't answered.
+      </p>
       <section class="log" id="log" aria-live="polite" aria-label="Questions and answers">
         <div class="empty" id="empty">
           <p>Try one of these, or ask your own:</p>
@@ -34,7 +40,6 @@
           </ul>
         </div>
       </section>
-    </main>
 
     <form class="composer" id="composer">
       <label class="visually-hidden" for="question">Your question</label>
@@ -56,6 +61,40 @@
       </div>
       <p class="hint">Enter to ask, Shift+Enter for a new line. Each question is answered on its own; the agent doesn't see earlier ones.</p>
     </form>
+      </section>
+
+      <section class="view" id="market" aria-label="Market" hidden>
+        <p class="lede">
+          Fixed views of the Gold tables. They run reviewed queries through the same
+          governed data service as the agent, so no model is involved and nothing is spent.
+        </p>
+        <div class="filters">
+          <div class="segmented" role="group" aria-label="Window">
+            <button type="button" data-window="1" aria-pressed="false">Latest day</button>
+            <button type="button" data-window="14" aria-pressed="true">14 days</button>
+            <button type="button" data-window="60" aria-pressed="false">60 days</button>
+            <button type="button" data-window="180" aria-pressed="false">180 days</button>
+          </div>
+          <label class="coin-picker">Coin
+            <select id="coin"><option value="bitcoin">Bitcoin (BTC)</option></select>
+          </label>
+        </div>
+        <p class="market-status view-status" role="status"></p>
+        <div class="panels"></div>
+      </section>
+
+      <section class="view" id="health" aria-label="Data health" hidden>
+        <p class="lede">
+          How fresh the Gold data is, and which days are thin or missing and why. Read
+          from the coverage table through the same governed data service; no model involved.
+        </p>
+        <div class="filters">
+          <button type="button" class="refresh" data-refresh>Refresh</button>
+        </div>
+        <p class="view-status" role="status"></p>
+        <div class="panels panels-single"></div>
+      </section>
+    </main>
   </div>
 
   <template id="entry-template">
@@ -68,5 +107,6 @@
   </template>
 
   <script src="app.js"></script>
+  <script type="module" src="main.js"></script>
 </body>
 </html>

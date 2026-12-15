@@ -2141,6 +2141,71 @@ current with nothing to choose by hand.
 **Revisit if**: the hourly Trino queries show up in Trino's load, a date gets stuck in the
 retry loop and needs a skip list, or the stack moves off the laptop.
 
+## D052 — The Web UI Gets a Market Page Built From Fixed Queries Through MCP
+**Date**: 2026-12-15
+**Status**: accepted (takes up the "fixed views" alternative D049 deferred)
+
+**Decision**: The web UI gains tabs, **Ask** and **Market**. The Market page shows the latest
+snapshot and how it moved over a chosen window: the latest day, 14, 60 or 180 days, counted
+back from the latest `snapshot_date` in Gold, not from today. It has stat tiles, a
+per-coin price-change bar chart, a total-market-cap line, one coin's price line (picked
+from a list, a bar or a table row), and the latest-day table with 14/30-day rank moves.
+Its data comes from `GET /v1/views/market?window=` and `GET /v1/views/coin?coin=&window=`
+on the agent app (`ai_agent/agent_service/views.py`). These run a small fixed set of
+reviewed SQL through the MCP `execute_query` tool, with no model. The window must be one
+of the four sizes, and the coin id must match `^[a-z0-9][a-z0-9-]{0,63}$`; both are
+checked before any SQL is built. One page load is one `request_id`
+(`ui-view-market-…`/`ui-view-coin-…`) under the `thorough` budget of ten calls. The
+Market load uses up to three of them. Each query returns at most 500 rows. Charts are
+hand-written SVG in `ui/charts.js`, with no library.
+
+**Why**:
+
+- **Some questions shouldn't cost a model call.** "How did the market move this month?"
+  gets asked again and again, and the answer is the same query each time. A fixed view
+  answers it instantly and for free. The agent stays for questions nobody wrote a view for.
+- **Through MCP, not around it.** The governed path already enforces read-only SQL, the
+  table allow-list, row/scan/time caps and the query audit. Going to Trino directly from the
+  agent app would have been a second door into the data, one without those guards. The
+  cost is one HTTP hop to a process that must be running anyway for Ask.
+- **The window is anchored on the data, not the calendar.** The pipeline can lag by a day
+  or more, and "last 14 days" counted from today would quietly show 13 or fewer. The page
+  says which date it runs through.
+- **Gaps are shown, not smoothed.** Lines break where dates jump, and the missing spans are
+  shaded and named in the hover readout ("No data Jun 18 to Jul 3"). Window-wide totals
+  only sum the coins in the latest snapshot, because repaired July days hold 25 coins
+  and the top 20 drifts. A day with fewer of those coins says so ("19 of 20 coins"). The
+  market-cap tile compares against the first day on which all of today's coins have a row.
+- **Hand-written SVG over a chart library.** Two chart types, no build step, and no
+  external requests (D049). A library would bring a dependency, a CDN or a vendored
+  bundle, and more ability than this page will ever use. The up/down colours are a pair
+  the dataviz palette validator passes, and every value also carries a sign. Each chart
+  also has a "Show as table" twin, so a reader never depends on the hover readout.
+
+**Alternatives considered**:
+
+- **Query Trino directly from the agent app.** Fewer moving parts per request, but it
+  duplicates the guardrails or skips them, and splits the audit across two logs.
+- **Let the agent draw the page** ("show me the market for 60 days"). Every view would cost
+  model calls, take seconds, and need eval coverage for chart quality. Charts in agent
+  answers are planned separately and kept small.
+- **A charting library (Chart.js, ECharts, Vega-Lite).** More capable, but see above. Worth
+  it if the page grows past a handful of chart types.
+- **Free-form date ranges.** The four presets cover the use cases. A free range would need
+  date validation and a check against the 500-row cap at long ranges.
+
+**Consequences**:
+
+- Opening the Market tab needs MCP (and Trino) up, as Ask does. If MCP is down, the views
+  return HTTP 503 with the reason, and the page says so above the last good render.
+- View queries appear in `query-audit.jsonl` under `ui-view-…` request ids, never in the
+  agent trace.
+- The row counts stay bounded: at 180 days the largest query returns about 165 rows, one
+  per day with data.
+
+**Revisit if**: a view needs more than one window of daily rows per coin (the 500-row cap),
+the page grows past a few chart types, or the UI leaves loopback (D049's condition).
+
 ---
 
 ## D053 — The Capture Tries Every Four Hours and Skips Once the Day Is Captured
@@ -2282,3 +2347,103 @@ UTC). It checks each price against the neighbours and writes nothing unless ever
 **Revisit if**: repairs become routine (then the capture is still broken, so fix that
 instead), a gap is wider than a day or two, or CoinCap's history endpoints change what they
 return.
+
+## D055 — The Web UI Gets a Data Health Page; Known Gaps Are Listed in Code
+**Date**: 2026-12-15
+**Status**: accepted (builds on D052)
+
+**Decision**: The web UI gains a third tab, **Data health**. It answers three questions:
+how fresh is the data, which days are thin or missing, and do we know why. Its data comes
+from `GET /v1/views/health` (`ai_agent/agent_service/health.py`), two fixed queries over
+Gold's `data_availability_daily` through MCP `execute_query`, with no model, under one
+`ui-view-health-…` request id. The page shows four tiles (latest data and its lag, the
+latest day's row counts, days with data, and what needs a look), a calendar with one
+square per day and one row per month, a table of every stretch without full detail, and
+the latest day's row count in each Silver and Gold table.
+
+- **Runs, not days.** The coverage table has one row per calendar day (336 today) and
+  would pass the 500-row cap in 2027. The query groups consecutive days in the same state
+  into runs (gaps and islands, 16 today) and the page expands them back into days.
+- **Five states.** *Full detail*; *price and market cap only* (an available day without
+  volume, i.e. rebuilt from price history, D024); *partial* (a layer short of rows);
+  *missing*; and *not processed yet* (the newest missing stretch, ending on the day the
+  table was last built). Freshness compares the latest date with data to today's UTC date:
+  0–1 days is current, because the capture runs once a UTC day and can start hours late;
+  2 is behind; 3 or more is stale.
+- **Known gaps are a short list in `health.py`.** The coverage table can say a day is
+  missing but not why; the reasons live in this log. So `KNOWN_GAPS` lists the two
+  understood stretches (2026-03-15 → 03-18 and 04-08 → 07-03, both D032), each with its
+  reference. A missing stretch that matches none of them shows in red as "no reason
+  recorded". Partial days always count as needing a look.
+- **Colour means how much data, and red means act.** Filled blue is data (a lighter blue
+  for price-only days), an empty outline is a known gap, amber is partial and red is
+  unexplained. The fills pass the dataviz validator's colour-blind and normal-vision
+  checks; the amber is the reserved warning colour and is under 3:1 by design. Every
+  state is also named in the legend, the hover readout and the table.
+
+**Why**:
+
+- **An admin needs to see a new hole without reading SQL.** Before this, a missed capture
+  surfaced when a chart looked odd or the coverage report was run by hand. On this page a
+  new gap is the only red square.
+- **A calendar, not a strip.** At a year across one row, a single missing day is under
+  3px wide. One row per month keeps every day about 20px and pointable, and keyboard
+  arrows step through days.
+- **Gaps we chose to keep shouldn't look like alarms.** Painting the 87-day pause red
+  would make the page permanently alarming and teach the reader to ignore it.
+
+**Alternatives considered**:
+
+- **Record the reason in the data** (a seed table of known gaps joined in dbt). It keeps
+  the explanation next to the coverage and lets the agent cite it too. It is the better home
+  if the list grows or the agent needs it; for three entries it is a model change, a seed,
+  a test and a rebuild to say what the docs already say.
+- **One row per day from SQL.** Simpler, but it breaks at the row cap in a few months.
+- **Show Bronze and the capture bucket too.** That would catch a capture that arrived but
+  never reached Silver. The MCP allow-list stops at Gold on purpose; widening it is its own
+  decision. `scripts/coverage_report.py` remains the tool for that.
+- **Agent activity from the trace logs** (questions per day, refusals). Useful, but a
+  different audience from data health; left for later.
+
+**Consequences**:
+
+- A new permanent gap needs a `KNOWN_GAPS` entry with its decision or incident, or the
+  page keeps flagging it. That is the intended pressure.
+- Opening the tab needs MCP and Trino up, like the other two tabs.
+- The coverage table is rebuilt only when dbt runs, so "not processed yet" covers days the
+  pipeline hasn't reached; the freshness tile is what says how late that is.
+
+**Revisit if**: `KNOWN_GAPS` grows past a handful or the agent needs the reasons (move them
+into a dbt seed), the admin view needs Bronze, or the UI leaves loopback (D049).
+
+## D056 — 2026-10-11 Is Repaired From History Too (amends D054)
+**Date**: 2026-12-15
+**Status**: accepted (reverses D054's "2026-10-11 stays a gap"; D054's method is unchanged)
+
+**Decision**: 2026-10-11, the day GitHub dropped the scheduled capture (I29), is rebuilt the
+same way as 2026-12-03: `scripts/repair_day_from_history.py`, then Silver for the day and
+both Golds and the dbt tests for it and the 30 days after it (10-11 → 11-10). It comes out
+of `KNOWN_GAPS` in `health.py`, so the Data health page draws it as a price-only day.
+
+**Why**:
+
+- **D054's argument applies to it as well.** One missing day between two captured days,
+  inside the 60- and 180-day windows the Market tab draws. It broke those lines and nulled
+  10-12's 1-day change and the rank moves that landed on it. D054 kept it only because it was
+  older; once 12-03 had proved the method and its cost, there was no reason to keep one gap.
+- **The neighbours bracket it tightly.** 10-10 and 10-12 were both captured near 06:15 UTC
+  (06:09 and 06:19), so the repair instant, 2026-10-11 06:14 UTC, sits 24 hours from each.
+  Every price fell within 4% of a neighbour; the widest move was Cardano, 0.2464 against
+  0.2529 and 0.25271.
+
+**Alternatives considered**: leave it, as D054 said. Still right for anything wider; the
+remaining gaps (2026-03-15 → 03-18 and 04-08 → 07-03) stay under D032.
+
+**Consequences**:
+
+- The repair took 40 successful CoinCap calls, two per coin (one Bitcoin probe of two, then
+  38), with no 429s. Price and market cap only: volume, VWAP and 24h change are null (D024).
+- Every day from 2026-07-04 to today now has data. The only gaps left are D032's.
+- I29's cause is unchanged and still possible; D053's schedule is what makes it rare.
+
+**Revisit if**: the same as D054.
