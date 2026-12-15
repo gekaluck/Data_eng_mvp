@@ -14,7 +14,8 @@ const log = document.getElementById("log");
 const empty = document.getElementById("empty");
 const form = document.getElementById("composer");
 const questionInput = document.getElementById("question");
-const askButton = document.getElementById("ask");
+// Not "ask": that id is the Ask view itself (main.js routes on it), see I36.
+const askButton = document.getElementById("ask-button");
 const serviceStatus = document.getElementById("service-status");
 const entryTemplate = document.getElementById("entry-template");
 

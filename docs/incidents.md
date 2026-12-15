@@ -1062,3 +1062,37 @@ guarantee for any particular day. Fixing the label (a `--date` from the slot) wo
 filed a live 12-04 price under 12-03, which is I10 in another form. Giving every day more
 than one chance, and making the extra chances free, does fix it. Two gaps had been
 written down under one cause. Only the run timestamps told them apart.
+
+## I36 — The Ask button and the Ask view shared `id="ask"`, so every question blanked the page
+**Date**: 2026-12-15 · **Status**: fixed (this PR)
+
+**Symptom**: After asking a question in the web UI, the Ask tab emptied: the conversation,
+the question box and the examples were gone, and the section showed only the word
+"Asking", then "Ask". The other tabs still worked. The user reported it the same day as
+"agent service broke? check after making an agent request it breaks". I looked at the
+service, not the page: the request log showed questions reaching the preview server on
+port 8011, whose stand-in agent refuses on purpose, so I closed it as "working as
+designed". The bug turned up hours later while checking the result tables (D057) in the
+browser.
+
+**Root cause**: The Market tab PR (D052) wrapped the Ask page in
+`<section class="view" id="ask">` so `main.js` could route `#ask`. The submit button was
+already `<button id="ask">`. `getElementById` returns the first match, which is the
+section, so `app.js` bound `askButton` to the whole view. `setBusy()` sets
+`askButton.textContent = "Asking"`, which replaced everything inside the section. The
+request itself still ran and answered; there was nowhere left to show it. No test loaded the
+page and asked a question, and the Market and Data health checks in the browser never used
+the Ask tab.
+
+**Fix**: The button is now `id="ask-button"`. `test_ui_page_ids_are_unique` fails on any
+repeated `id` in `index.html`; it fails on the old page.
+
+Confirming the fix in the browser hit a second, smaller problem: the browser kept running
+its cached `app.js` after the file changed, and only a forced refetch showed the fix. The
+UI files were sent with no cache policy, so the browser guessed a lifetime. The service now
+sends `Cache-Control: no-cache` on `/ui/`, so every load revalidates, which costs a 304 on
+loopback.
+
+**Lesson**: A report that "it breaks after a request" names the page, not the server. Reproduce
+the user's steps in the same place before concluding it works. And a duplicate id in plain
+DOM code is never an error, only the wrong element, so it is worth a test.
