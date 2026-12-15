@@ -293,7 +293,14 @@ export function divergingBars(
   const width = Math.max(container.clientWidth, 280);
   const rowH = 26;
   const barH = 16;
-  const margin = { top: 6, right: 64, bottom: 6, left: labelWidth };
+  // Names sit on the far side of zero, so when every bar is negative they need the room
+  // on the right instead.
+  const allNegative = items.every((i) => i.value < 0);
+  const margin = {
+    top: 6, bottom: 6,
+    left: allNegative ? 64 : labelWidth,
+    right: allNegative ? Math.max(64, labelWidth) : 64,
+  };
   const height = margin.top + margin.bottom + items.length * rowH;
   const plotW = width - margin.left - margin.right;
 
