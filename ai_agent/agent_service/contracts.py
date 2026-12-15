@@ -12,7 +12,7 @@ from ai_agent.mcp_server.budget import (
 from ai_agent.mcp_server.query_executor import QueryExecutionStats
 
 MAX_QUESTION_CHARS = 4_000
-PROMPT_VERSION = "agent-loop-v3"
+PROMPT_VERSION = "agent-loop-v4"
 FAST_MODEL_ID = "claude-sonnet-5"
 THOROUGH_MODEL_ID = "claude-opus-5"
 
@@ -43,6 +43,22 @@ class AgentRequest(AgentModel):
         return value.strip()
 
 
+class ResultView(AgentModel):
+    """How the web UI should show the result rows next to an answer (agent-loop-v4, D057).
+
+    The model only names columns. Every value drawn comes from the rows the query returned,
+    and the loop checks the names and value types against them before the view is used.
+    """
+
+    kind: Literal["table", "line", "bar"]
+    # table: the columns to show, in order (empty means all). line/bar: leave empty.
+    columns: tuple[str, ...]
+    # line: the date column. bar: the label column. table: null.
+    x: str | None
+    # line/bar: the numeric column. table: null.
+    y: str | None
+
+
 class AgentResponse(AgentModel):
     """Terminal envelope shared by answers and visible refusals."""
 
@@ -57,6 +73,8 @@ class AgentResponse(AgentModel):
     result_columns: tuple[str, ...] = ()
     result_rows: tuple[tuple[Any, ...], ...] = ()
     result_truncated: bool = False
+    # A checked presentation hint for the rows above; None means the UI's default.
+    result_view: ResultView | None = None
     caveats: tuple[str, ...] = ()
     confidence: tuple[str, ...] = ()
     profile: BudgetProfile
@@ -103,11 +121,21 @@ class CriticDecision(AgentModel):
     reason: str
 
 
+def _view_required_in_schema(schema: dict[str, Any]) -> None:
+    # Python callers may leave `view` out, but the model is always asked to decide:
+    # structured outputs get a required, nullable field with no default.
+    schema["properties"]["view"].pop("default", None)
+    schema["required"] = [*schema.get("required", []), "view"]
+
+
 class AnswerDecision(AgentModel):
     """Natural-language answer derived only from the bounded query result."""
 
+    model_config = ConfigDict(frozen=True, extra="forbid", json_schema_extra=_view_required_in_schema)
+
     answer: str
     caveats: tuple[str, ...]
+    view: ResultView | None = None
 
 
 class CatalogContext(AgentModel):
