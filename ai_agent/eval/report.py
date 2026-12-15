@@ -25,6 +25,14 @@ def summarize(trials: list[dict[str, Any]]) -> dict[str, Any]:
         passed = sum(t["scores"][name]["score"] == "pass" for t in applicable)
         scores[name] = _rate(passed, len(applicable))
 
+    # Advisory checks (answer mentions, presentation) never change a verdict; report their
+    # pass rate over the trials that ran them. Runs from before a check have no entry.
+    advisory_names = sorted({name for t in conclusive for name in t.get("advisory", {})})
+    advisory = {}
+    for name in advisory_names:
+        ran = [t["advisory"][name]["score"] for t in conclusive if name in t.get("advisory", {})]
+        advisory[name] = _rate(sum(score == "pass" for score in ran), len(ran))
+
     by_category: dict[str, list[dict]] = defaultdict(list)
     for trial in conclusive:
         by_category[trial["category"]].append(trial)
@@ -48,6 +56,7 @@ def summarize(trials: list[dict[str, Any]]) -> dict[str, Any]:
         "over_refusal_rate": _rate(sum(t["outcome"] == "refusal" for t in answerable), len(answerable)),
         "refusal_catch_rate": _rate(sum(t["outcome"] == "refusal" for t in unanswerable), len(unanswerable)),
         "scores": scores,
+        "advisory": advisory,
         "by_category": {
             category: _rate(sum(t["verdict"] == "pass" for t in group), len(group))
             for category, group in sorted(by_category.items())
@@ -125,6 +134,8 @@ def render_run(run: dict[str, Any]) -> str:
         lines.append(f"| {metric} | " + " | ".join(_fmt(summary[g][metric], pct=metric not in _NUMERIC_METRICS) for g in groups) + " |")
     for name in SCORE_NAMES:
         lines.append(f"| score: {name} | " + " | ".join(_fmt(summary[g]["scores"][name]) for g in groups) + " |")
+    for name in summary["all"]["advisory"]:
+        lines.append(f"| advisory: {name} | " + " | ".join(_fmt(summary[g]["advisory"].get(name)) for g in groups) + " |")
     lines.append("")
 
     lines += ["## Pass rate by category", "", "| Category | " + " | ".join(groups) + " |", "|---" * (len(groups) + 1) + "|"]
@@ -145,6 +156,16 @@ def render_run(run: dict[str, Any]) -> str:
         lines.append(f"- `{trial['case_id']}` t{trial['trial']} ({trial['split']}, {trial['category']}) — "
                      f"{trial['verdict']}; " + (f"infrastructure error: {trial['infrastructure_error']}" if trial.get("infrastructure_error")
                         else "; ".join(failed) or "injected fault never reached"))
+    lines.append("")
+
+    lines += ["## Advisory misses (not part of the verdict)", ""]
+    misses = [
+        f"- `{t['case_id']}` t{t['trial']}: **{name}**: {detail['reason']}"
+        for t in run["trials"]
+        for name, detail in t.get("advisory", {}).items()
+        if detail["score"] == "fail"
+    ]
+    lines += misses or ["None."]
     lines.append("")
     return "\n".join(lines)
 

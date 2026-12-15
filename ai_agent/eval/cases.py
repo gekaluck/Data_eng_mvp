@@ -116,6 +116,11 @@ class GoldenCase(EvalModel):
     allow_degenerate_reference: bool = False
     # Case-sensitive substrings the answer text must contain (advisory check).
     answer_must_mention: tuple[str, ...] = ()
+    # Presentation (advisory, D057). expect_view: the result_view kinds that read well for
+    # this question, "none" meaning no view. answer_max_numbers: how many figures the
+    # answer text may quote before it is re-listing rows the table already shows.
+    expect_view: tuple[Literal["none", "table", "line", "bar"], ...] = ()
+    answer_max_numbers: int | None = Field(default=None, ge=0)
 
     # Environment expectations. None means "not checked for this case".
     expect_retry: bool | None = None

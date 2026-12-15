@@ -33,7 +33,7 @@ from ai_agent.agent_service.tracing import AgentTraceEntry
 from ai_agent.eval.cases import GoldenCase
 from ai_agent.eval.faults import FaultLog
 
-GRADER_VERSION = "grader-v3"
+GRADER_VERSION = "grader-v4"
 # Refusals that come from the plumbing, not from a decision. A trial that ends this way
 # measured nothing about the agent: it is inconclusive, never a "correct refusal" (I23).
 _INFRASTRUCTURE_REFUSALS = ("Agent infrastructure failed", " request failed: ")
@@ -340,6 +340,33 @@ def _detail(score: Score, reason: str) -> ScoreDetail:
     return ScoreDetail(score=score, reason=reason)
 
 
+# A date counts once, not as three numbers; so does a figure with its $, sign, commas or %.
+_FIGURE = re.compile(r"\d{4}-\d{2}-\d{2}|[-\u2212+]?\$?\d[\d,]*(?:\.\d+)?%?")
+
+
+def answer_figures(text: str) -> list[str]:
+    return _FIGURE.findall(text)
+
+
+def _presentation(case: GoldenCase, response: AgentResponse) -> dict[str, ScoreDetail]:
+    """Advisory presentation checks (D057): the view the answer chose, and whether the
+    prose re-lists rows. They never change the verdict, which grades the data."""
+    checks: dict[str, ScoreDetail] = {}
+    if case.expect_view:
+        kind = response.result_view.kind if response.result_view is not None else "none"
+        checks["result_view"] = _detail(
+            "pass" if kind in case.expect_view else "fail",
+            f"view {kind}; expected {' or '.join(case.expect_view)}",
+        )
+    if case.answer_max_numbers is not None:
+        figures = answer_figures(response.answer or "")
+        checks["answer_brevity"] = _detail(
+            "pass" if len(figures) <= case.answer_max_numbers else "fail",
+            f"{len(figures)} figures in the answer, at most {case.answer_max_numbers}",
+        )
+    return checks
+
+
 def _retrieval(case: GoldenCase, response: AgentResponse, facts: TraceFacts) -> ScoreDetail:
     if case.expected_outcome == "refusal":
         return _detail("n/a", "refusal case")
@@ -493,6 +520,9 @@ def grade_trial(
             "fail" if missing else "pass",
             f"missing {missing}" if missing else "all required mentions present",
         )
+
+    if response.answer is not None:
+        advisory.update(_presentation(case, response))
 
     infrastructure_error = _infrastructure_error(response, entries)
     if infrastructure_error is not None:

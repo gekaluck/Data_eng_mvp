@@ -4,11 +4,12 @@ The `test_known_*` tests do not assert desired behaviour: they pin a documented 
 limitation (ai_agent/eval/README.md) so that changing it is a deliberate, visible act.
 """
 
-from ai_agent.agent_service.contracts import AgentResponse
+from ai_agent.agent_service.contracts import AgentResponse, ResultView
 from ai_agent.agent_service.tracing import AgentTraceEntry
 from ai_agent.eval.cases import GoldenCase
 from ai_agent.eval.faults import FaultLog
 from ai_agent.eval.grading import (
+    answer_figures,
     ReferenceResult,
     compare_results,
     grade_trial,
@@ -179,6 +180,39 @@ def test_known_false_positive_answer_text_not_graded():
     result = grade_trial(case, trial=1, response=_response(answer="It was 12 dollars."), entries=_answer_trace(("p",), ((65000.5,),)), fault_log=FaultLog(), reference=ref)
     assert result.scores["business_answer"].score == "pass"
     assert result.advisory["answer_text_mentions"].score == "fail"
+
+
+def test_presentation_checks_are_advisory_and_never_change_the_verdict():
+    """D057: a twelve-figure paragraph and a missing chart are reported, not failed."""
+    ref = ReferenceResult(columns=("price_usd",), rows=((65000.5,),), truncated=False)
+    case = _case(expect_view=("line",), answer_max_numbers=2)
+    wordy = _response(answer="It was 65000.5 on 2026-08-05, after 1, 2, 3 and 4.")
+    result = grade_trial(case, trial=1, response=wordy, entries=_answer_trace(("p",), ((65000.5,),)), fault_log=FaultLog(), reference=ref)
+    assert result.verdict == "pass"
+    assert result.advisory["result_view"].score == "fail"
+    assert result.advisory["result_view"].reason == "view none; expected line"
+    assert result.advisory["answer_brevity"].score == "fail"
+
+    lined = wordy.model_copy(update={
+        "answer": "It peaked at 65000.5 on 2026-08-05.",
+        "result_view": ResultView(kind="line", columns=(), x="d", y="p"),
+    })
+    result = grade_trial(case, trial=1, response=lined, entries=_answer_trace(("p",), ((65000.5,),)), fault_log=FaultLog(), reference=ref)
+    assert result.advisory["result_view"].score == "pass"
+    assert result.advisory["answer_brevity"].score == "pass"
+
+
+def test_presentation_is_not_checked_on_refusals():
+    case = _case(expect_view=("none",), answer_max_numbers=0)
+    response = _response(answer=None, refusal="not sure", sql=None, tables=())
+    result = grade_trial(case, trial=1, response=response, entries=[], fault_log=FaultLog(), reference=None)
+    assert result.advisory == {}
+
+
+def test_a_date_or_a_formatted_figure_counts_once():
+    assert answer_figures("On 2026-10-01 SOL fell \u221214.21% to $1,234.50, rank 7.") == [
+        "2026-10-01", "\u221214.21%", "$1,234.50", "7",
+    ]
 
 
 def test_over_refusal_fails_business_and_environment():
