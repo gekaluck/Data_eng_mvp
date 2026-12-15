@@ -23,7 +23,7 @@ lands (D027).
 [CoinCap API]
       |
       v
-  GitHub Actions daily cron
+  GitHub Actions cron, every 4h; first run of the UTC day captures
   (scripts/capture_daily_snapshot.py)
       |
       v
@@ -230,13 +230,16 @@ call moved from local Airflow to the cloud.
 - One bucket per layer: `s3a://bronze/...`, `s3a://silver/...`, `s3a://gold/...`
 
 ### Cloud Capture - GitHub Actions + AWS S3
-- One scheduled job per day fetches the CoinCap `/assets` snapshot and writes raw
-  Parquet to an S3 bucket, independent of the local stack (D026)
+- Fetches the CoinCap `/assets` snapshot once per UTC day and writes raw Parquet to an
+  S3 bucket, independent of the local stack (D026)
+- Scheduled every four hours. A run whose day is already in the bucket exits before
+  calling CoinCap, so drift can't skip a day and the extra runs cost no credits (D053, I35)
 - Reuses the Bronze Pydantic contract and object-key layout, so captured objects are
   byte-compatible with what the local Bronze DAG writes
 - Since D027 this is the **only** scheduled CoinCap call in the system
 - The only cloud dependency in the project; everything downstream stays local
-- Writes with a scoped, write-only IAM key; the local sync reads with a separate one
+- Writes with a scoped IAM key that can put objects and list keys but not read them; the
+  local sync reads with a separate one
 - See `docs/autonomous-daily-capture.md`
 
 ### Capture Sync - the orchestrator's `sync_captured_snapshots` task

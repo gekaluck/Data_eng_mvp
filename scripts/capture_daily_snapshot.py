@@ -6,12 +6,17 @@ Actions on a schedule and writes a raw Parquet snapshot to a durable bucket
 and object-key layout as the local Bronze DAG (`dags/bronze_coincap.py`), so the
 local pipeline can later ingest it unchanged.
 
+The workflow fires several times per UTC day (D053), because GitHub's scheduled
+runs drift by many hours and a single daily slot can skip a whole UTC day (I35).
+Only the first run of a day captures. Every later run sees today's object already
+in the bucket and exits *before* calling CoinCap, so the extra runs cost no credits.
+
 Config is read entirely from environment variables (set as GitHub Actions
 secrets); nothing sensitive is hardcoded. See `.env.example` for the full list.
 
 Usage:
     python scripts/capture_daily_snapshot.py            # capture today (UTC)
-    python scripts/capture_daily_snapshot.py --date 2026-07-12
+    python scripts/capture_daily_snapshot.py --date 2026-07-12   # relabel only; see docs
     python scripts/capture_daily_snapshot.py --dry-run  # fetch+build, no upload
 """
 
@@ -86,6 +91,53 @@ def _fetch_snapshot_parquet() -> bytes:
     return build_snapshot_parquet(raw_json)
 
 
+class AlreadyCaptured(Exception):
+    """The bucket already holds a snapshot for this date; nothing to do."""
+
+
+def _make_client():
+    """An S3 client for the capture bucket (AWS S3, R2 or MinIO)."""
+    import boto3  # imported here so --dry-run needs no AWS deps
+
+    return boto3.client(
+        "s3",
+        endpoint_url=os.environ["CAPTURE_S3_ENDPOINT_URL"],
+        aws_access_key_id=os.environ["CAPTURE_S3_ACCESS_KEY_ID"],
+        aws_secret_access_key=os.environ["CAPTURE_S3_SECRET_ACCESS_KEY"],
+        region_name=os.getenv("CAPTURE_S3_REGION", "auto"),
+    )
+
+
+def _error_code(exc: Exception) -> str:
+    """The S3 error code of a botocore ClientError ("" for anything else)."""
+    return str(getattr(exc, "response", {}).get("Error", {}).get("Code", ""))
+
+
+def _already_captured(client, bucket: str, key: str) -> bool:
+    """True if `key` is already in the bucket. Called before any CoinCap request.
+
+    Uses ListObjectsV2 on the exact key, which needs only `s3:ListBucket`: the
+    writer key still cannot read object contents. Without that permission the
+    check gets AccessDenied, and we *fail open* — warn and capture anyway — so a
+    missing grant costs credits but never costs a day. The conditional upload in
+    `_upload_to_bucket` still stops that capture from overwriting the first one.
+    """
+    try:
+        response = client.list_objects_v2(Bucket=bucket, Prefix=key, MaxKeys=1)
+    except Exception as exc:
+        if _error_code(exc) == "AccessDenied":
+            logger.warning(
+                "Cannot check whether s3://%s/%s exists (AccessDenied: the writer key lacks "
+                "s3:ListBucket). Capturing anyway; every scheduled run will spend CoinCap "
+                "credits until the grant is added. See docs/autonomous-daily-capture.md.",
+                bucket,
+                key,
+            )
+            return False
+        raise
+    return any(obj.get("Key") == key for obj in response.get("Contents", []))
+
+
 def _check_upload_prerequisites() -> None:
     """Fail fast (before spending a CoinCap call) if the upload can't succeed.
 
@@ -107,44 +159,55 @@ def _check_upload_prerequisites() -> None:
         ) from exc
 
 
-def _upload_to_bucket(parquet_bytes: bytes, key: str) -> None:
-    """Write the snapshot to the S3-compatible capture bucket (R2 or S3)."""
-    import boto3  # imported here so --dry-run needs no AWS deps
+def _upload_to_bucket(client, bucket: str, parquet_bytes: bytes, key: str) -> None:
+    """Write the snapshot to the capture bucket, never replacing an existing one.
 
-    endpoint_url = os.environ["CAPTURE_S3_ENDPOINT_URL"]
-    bucket = os.environ["CAPTURE_S3_BUCKET"]
-    client = boto3.client(
-        "s3",
-        endpoint_url=endpoint_url,
-        aws_access_key_id=os.environ["CAPTURE_S3_ACCESS_KEY_ID"],
-        aws_secret_access_key=os.environ["CAPTURE_S3_SECRET_ACCESS_KEY"],
-        region_name=os.getenv("CAPTURE_S3_REGION", "auto"),
-    )
-    client.put_object(Bucket=bucket, Key=key, Body=parquet_bytes)
-    logger.info("Uploaded %d bytes to s3://%s/%s (%s)", len(parquet_bytes), bucket, key, endpoint_url)
+    `IfNoneMatch="*"` is an S3 conditional write: it fails with 412 if the key
+    already exists, and needs only `s3:PutObject`. It is the backstop for the
+    fail-open path in `_already_captured`, so a day's first snapshot is the one
+    that stays, whichever later run also got as far as fetching.
+    """
+    try:
+        client.put_object(Bucket=bucket, Key=key, Body=parquet_bytes, IfNoneMatch="*")
+    except Exception as exc:
+        if _error_code(exc) == "PreconditionFailed":
+            raise AlreadyCaptured(key) from exc
+        raise
+    logger.info("Uploaded %d bytes to s3://%s/%s", len(parquet_bytes), bucket, key)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Capture a daily CoinCap snapshot to a bucket.")
     parser.add_argument("--date", help="Override the capture date (YYYY-MM-DD, UTC). Default: today.")
     parser.add_argument("--dry-run", action="store_true", help="Fetch and build parquet but skip the upload.")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     capture_date = _resolve_capture_date(args.date)
     key = bronze_assets_key(capture_date)
     logger.info("Capture date %s -> key %s", capture_date.isoformat(), key)
 
-    # Validate we can store the result before spending a CoinCap call on it.
-    if not args.dry_run:
-        _check_upload_prerequisites()
-
-    parquet_bytes = _fetch_snapshot_parquet()
-
     if args.dry_run:
+        parquet_bytes = _fetch_snapshot_parquet()
         logger.info("--dry-run: built %d parquet bytes, skipping upload.", len(parquet_bytes))
         return 0
 
-    _upload_to_bucket(parquet_bytes, key)
+    # Validate we can store the result, and that we still need to, before spending
+    # a CoinCap call on it. Most scheduled runs end here (D053).
+    _check_upload_prerequisites()
+    client = _make_client()
+    bucket = os.environ["CAPTURE_S3_BUCKET"]
+    if _already_captured(client, bucket, key):
+        logger.info("s3://%s/%s already exists; %s is captured. Skipping.", bucket, key, capture_date)
+        return 0
+
+    parquet_bytes = _fetch_snapshot_parquet()
+
+    try:
+        _upload_to_bucket(client, bucket, parquet_bytes, key)
+    except AlreadyCaptured:
+        # Only reachable when the existence check failed open (no s3:ListBucket).
+        logger.info("s3://%s/%s appeared before this upload; kept the existing snapshot.", bucket, key)
+        return 0
     logger.info("Daily capture complete for %s.", capture_date.isoformat())
     return 0
 

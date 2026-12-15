@@ -23,8 +23,9 @@ GitHub Actions (daily cron)          Local stack (on-demand)
 ```
 
 - **Capture** = `scripts/capture_daily_snapshot.py`, run by
-  `.github/workflows/daily-capture.yml` on a daily schedule (00:30 UTC) and on manual
-  dispatch. It reuses the **local pipeline's** Pydantic contract
+  `.github/workflows/daily-capture.yml` every four hours (`17 */4 * * *`) and on manual
+  dispatch. Only the first run of each UTC day captures. The rest find today's object
+  in the bucket and exit before calling CoinCap (D053). It reuses the **local pipeline's** Pydantic contract
   (`schemas.coincap.CoinCapAssetsResponse`), Parquet shape, and object-key layout
   (`bronze_assets_key`) so the output is byte-compatible with what Bronze writes.
 - **Storage** = an **AWS S3** bucket in `us-east-1`. The stack is already S3-native
@@ -43,8 +44,35 @@ already speaks S3, barely more work.
 1. **Create the S3 bucket** — region `us-east-1`, Block Public Access on, versioning
    off, default SSE-S3 encryption. Bucket names are globally unique across AWS.
 2. **Create a scoped IAM user** (the script uses static keys, so a user, not a role):
-   - No console access. Attach an inline policy allowing only `s3:PutObject` on
-     `arn:aws:s3:::<bucket>/crypto/assets/*` — write-only, into one prefix.
+   - No console access. Attach an inline policy allowing `s3:PutObject` on
+     `arn:aws:s3:::<bucket>/crypto/assets/*` and `s3:ListBucket` on
+     `arn:aws:s3:::<bucket>` (D053). The key can write into one prefix and see which
+     keys exist, but can't read any object:
+
+     ```json
+     {
+       "Version": "2012-10-17",
+       "Statement": [
+         {
+           "Effect": "Allow",
+           "Action": "s3:PutObject",
+           "Resource": "arn:aws:s3:::<bucket>/crypto/assets/*"
+         },
+         {
+           "Effect": "Allow",
+           "Action": "s3:ListBucket",
+           "Resource": "arn:aws:s3:::<bucket>",
+           "Condition": { "StringLike": { "s3:prefix": "crypto/assets/*" } }
+         }
+       ]
+     }
+     ```
+
+     Without `s3:ListBucket` the capture still works, but it can't tell that today is
+     already captured. Every scheduled run then spends CoinCap credits (six a day,
+     ~372 credits a month), and each logs a `lacks s3:ListBucket` warning. The upload is
+     conditional (`IfNoneMatch="*"`), so those runs never overwrite the day's first
+     snapshot.
    - Create an access key ("Application running outside AWS"); the secret shows once.
    - The Phase 2 local sync will need its own key with `s3:GetObject` +
      `s3:ListBucket`. Keep the reader separate from this writer.
@@ -60,14 +88,16 @@ already speaks S3, barely more work.
 4. **Verify** — the `schedule:` trigger only fires from the **default branch**, so merge
    first, then trigger manually (Actions → "Daily CoinCap capture" → Run workflow).
    Confirm one `crypto/assets/year=/month=/day=/assets.parquet` object appears in the
-   bucket. Costs 1 CoinCap call.
+   bucket. Costs 1 CoinCap call. If today is already captured, the run logs
+   `already exists ... Skipping` and costs nothing.
 
 Secrets never live in the repo (D013). `.env.example` documents the same vars for the
 local sync.
 
 ### Operational notes
 
-- The capture runs at **00:30 UTC**. The orchestrator doesn't try to guess when it lands:
+- The capture fires **every four hours from 00:17 UTC**, and the first run that starts in
+  a UTC day captures it (D053). The orchestrator doesn't try to guess when that is:
   it polls **hourly at `:15`** (D047). Each poll is a bucket listing and a quiet skip until
   the day's file appears, and the next poll after that processes it. Three fixed offsets
   in a row were outrun by drift (I14, I20, I30), so no schedule here assumes a delay any more.
@@ -75,17 +105,20 @@ local sync.
   any minute of its UTC day waits at most an hour for the next run.
 - GitHub's scheduled runs are best-effort and **late, never early**, and the lateness has
   grown steadily. Early drift on this repo was 5–30 min, about 3.5h in July 2026 (I20), a
-  4.6h median in September, and a 7.5h median in the last week of November, with a worst
-  case of 9.8h (the 11-24 run started at 10:15 UTC). GitHub can also skip a day
-  outright (2026-10-11, I29). Drift doesn't corrupt anything, because the partition date is
-  resolved inside the script from the UTC wall clock at fetch time. It would only cross a
-  day boundary past ~23.5h.
+  4.6h median in September, a 7.5h median in the last week of November, then 16.0h and
+  21.4h on 12-01 and 12-02. GitHub can also skip a day outright (2026-10-11, I29). Drift
+  doesn't corrupt anything, because the partition date is resolved inside the script from
+  the UTC wall clock at fetch time. With one daily slot, though, it could skip a day:
+  27.5h passed between two runs, and **2026-12-03** got no run at all (I35). That is why
+  there are now six slots a day. A day is lost only if all six start outside it.
 - GitHub **disables scheduled workflows after 60 days of repo inactivity** (it emails
   first). A quiet stretch on the repo silently stops capture — the thing this design
   exists to prevent.
 - Cost at this volume is negligible: one small Parquet PUT per day, KB-scale objects,
-  plus the orchestrator's hourly LIST while the laptop is up (~720 a month at most, a
-  fraction of a cent).
+  six capture-side LISTs a day, plus the orchestrator's hourly LIST while the laptop is up
+  (~900 a month at most, a fraction of a cent). CoinCap is the meter that matters: about
+  2 credits per capture, one capture a day, against a 500-credit monthly free tier. GitHub
+  Actions minutes are free on a public repo.
   S3 charges egress for the Phase 2 pull back down; at these sizes it rounds to zero.
 
 ## Phases
@@ -160,7 +193,8 @@ parameter. The capture's `--date` flag (and the workflow's date input) only choo
 **object key**. Passing an old date therefore files *today's* prices under that date.
 
 Use it for relabeling around the UTC midnight boundary or re-running a failed job, never
-to fill a historical gap. Real history needs `/assets/{id}/history`, which is what
+to fill a historical gap. It also never overwrites: if that date's object already exists,
+the run skips (D053). To redo a day on purpose, delete the object first. Real history needs `/assets/{id}/history`, which is what
 the history backfill used: a different endpoint, per-coin, thinner payload, and expensive
 in credits (D024). That backfill was retired in D050, following D032. One missed day
 can still be rebuilt from history with `scripts/repair_day_from_history.py` (D054; runbook

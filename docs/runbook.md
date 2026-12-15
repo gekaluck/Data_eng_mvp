@@ -35,9 +35,11 @@ it with:
 ```
 
 `never captured (permanent gaps)` in that report lists days the capture missed
-(2026-10-11). No run can fill them. `never captured, repaired from history` lists missed days
-rebuilt by hand from CoinCap history (2026-12-03, D054). They are in every layer at lower
-fidelity. A layer missing dates while a run is going is normal.
+(2026-10-11, a run GitHub dropped: I29). No run can fill them. `never captured, repaired
+from history` lists missed days rebuilt by hand from CoinCap history (2026-12-03, D054).
+They are in every layer at lower fidelity. 12-03 was missed because drift carried the only
+daily run past the whole day (I35), which the six-slot schedule now prevents (D053). A
+layer missing dates while a run is going is normal.
 If a layer is still missing dates after a run **finished**, see "The same date is retried
 every hour" below.
 
@@ -268,7 +270,11 @@ offered again (I29), and they still help with diagnosis. Check, in order:
   log. A line like `Checking 108 Bronze partition(s) -> missing=2026-10-11` followed by
   `Sensor has timed out` means Silver was asked for a date Bronze does not have.
 - Capture runs around the missing date (`gh run list --workflow=daily-capture.yml --limit 60`).
-  A day with **no run at all** is GitHub dropping the schedule, and that day is not coming.
+  A UTC day in which **no run started** is lost to `/assets`: GitHub dropped the schedule
+  (I29) or drift carried every slot past it (I35). Compare start times, not run counts.
+  Since D053 there are six slots a day, so this should take several dropped runs in a row.
+  A single recent day can still be rebuilt at lower fidelity: see "Repair a day the
+  capture missed" (D054).
 
 To recover, run the window once. The sync re-copies it and hands Silver and both Golds
 exactly the dates it found, gaps included:
@@ -292,8 +298,9 @@ aren't happening or aren't seeing the file. Check, in order:
 - Is the orchestrator running every hour? The grid should show a run per hour, mostly
   `skipped`. Hourly runs that are all `queued` mean one long run is holding
   `max_active_runs=1`, so look at that run instead.
-- Did today's capture actually run and upload? `gh run list --workflow=daily-capture.yml --limit 5`.
-  Its log ends with `Uploaded ... day=DD`.
+- Did today's capture actually run and upload? `gh run list --workflow=daily-capture.yml --limit 10`.
+  The day's first run logs `Uploaded ... day=DD`. Later runs that day log
+  `already exists ... Skipping` (D053), so look at the earliest run started today.
 - The orchestrator's `sync_captured_snapshots` log after the capture's completion time. It
   should list today's date. A skip *after* the upload means the sync is reading a
   different bucket or prefix than the capture writes.
@@ -440,6 +447,23 @@ The local `capture_s3` connection needs a **read** key with both `s3:GetObject` 
 `<bucket>/crypto/assets/*`) and `s3:ListBucket` (on `<bucket>`, no `/*`). The capture
 workflow's key is write-only by design and will fail here. Confirm `.env` has the reader
 credentials, not the writer's.
+
+### The capture logs `lacks s3:ListBucket`, or CoinCap credits drain faster than 2 a day
+
+The capture runs every four hours and should call CoinCap once per UTC day (D053). Every
+other run lists today's key and skips. If the writer key can't list, the check gets
+AccessDenied and the run captures anyway, so the day is safe but each run costs credits
+(about 12 a day). First checks:
+
+- The run log (`gh run view <id> --log`). `lacks s3:ListBucket` means the IAM grant is
+  missing. Add `s3:ListBucket` on `arn:aws:s3:::<bucket>` to the writer's policy (the
+  JSON is in `docs/autonomous-daily-capture.md`, setup step 2). No workflow change needed.
+- `already exists ... Skipping` on every run after the day's first one means the skip works.
+  Credits are going somewhere else, such as a manual history call.
+- `appeared before this upload; kept the existing snapshot` means the fail-open path ran
+  and the conditional write kept the first snapshot. No data harm, just a wasted fetch.
+- A run that **fails** on the listing with anything other than AccessDenied (`NoSuchBucket`,
+  a bad endpoint) is a real misconfiguration. Those don't fail open.
 
 ### Bronze succeeded but Silver is waiting
 

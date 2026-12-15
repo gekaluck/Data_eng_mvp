@@ -461,3 +461,12 @@ and `stack.ps1 up` starts that run as soon as Airflow has read the current files
 back after a month is meant to be one command and a coffee. The first real return will show whether it is. The one wrinkle was the March dates.
 "Missing from Silver" had to mean missing *among the dates the capture produced*, or the
 heal would have spent forever trying to promote files I decided in July never to promote.
+
+Then 2026-12-03 went missing, and I had filed it under the wrong cause. Next to 10-11 it
+looked like another run GitHub dropped, but the run list said otherwise: 12-02 ran at 21:53
+and the next run started at 01:20 on 12-04. Drift had been "harmless" for five months,
+because the label is taken at fetch time and late was never wrong. It turns out late is
+wrong once it is later than a day. I had moved the orchestrator off a guessed slot in
+November (D047) and left the capture on one. Now the capture has six tries a day and a
+cheap way to know it's already done (D053). The lesson is the same one as D047, one step
+upstream: don't fix a schedule you don't control by picking a better time.
