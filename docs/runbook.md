@@ -844,6 +844,9 @@ First checks:
   table for the count. The cap comparison starts on the first complete date.
   To check the browser calculations locally with Node 22.7 or later, run
   `node --test ai_agent/tests/market-data.test.mjs` from the repo root.
+- **No coin chart on first load**. Open a price or volume bar or a latest snapshot
+  row. The drawer uses the selected window. Latest day shows stats only. Choose 14,
+  60 or 180 days for prices. Press Escape to return to the same row (D059).
 
 ### The Data health tab shows red, or a date you didn't expect
 
@@ -872,6 +875,9 @@ First checks:
   of coins. The "Why" column says which table. Rerun the Gold DAGs for that date.
 - **Dashed outlines at the end**: days the coverage table hasn't reached yet. It is rebuilt
   only when dbt runs, so these clear on the next pipeline run.
+- **Checking one day**. Select its calendar cell or use the previous and next buttons
+  to read the date and explanation below the grid. The row counts always refer to
+  the latest available day.
 - Each load shows up in `ai_agent/runtime/query-audit.jsonl` under a `ui-view-health-…`
   request id.
 

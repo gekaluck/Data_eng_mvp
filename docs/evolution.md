@@ -490,3 +490,9 @@ The Market page already had enough data to answer a different question. On Decem
 the four labeled stablecoins made up 15.9% of the tracked market cap and 10.7% of
 reported volume. They nearly disappeared in a chart of price moves. Switching the same
 legend between cap and volume made that difference visible without another query (D058).
+
+Putting Bitcoin's line next to market totals made the coin selector look like a
+page filter. Moving the coin into its own drawer clarified what changes on a click
+and saved a history request on every initial Market load (D059). Ask now lists the
+five Gold tables it can use. Data health puts the latest row counts next to the
+calendar, with a date readout that also works on a touch screen.

@@ -194,10 +194,10 @@ call moved from local Airflow to the cloud.
   temperature-zero setting (D042)
 - The same agent process serves a local web UI at `http://127.0.0.1:8010/ui/` (`/`
   redirects there): one static HTML/CSS/JS page under `ai_agent/agent_service/ui/`, no
-  build step, no extra process, no external requests. It is an alternative to Superset
-  for asking questions rather than reading fixed charts. It is chat only, stateless per
-  question (history lives in the page), and renders every answer or refusal with its
-  evidence: checks passed, SQL, Trino stats, returned rows, caveats. Answers with two or
+  build step, no extra process, no external requests. It combines Ask with fixed
+  Market and Data health views. Each Ask request is independent. History lives in
+  the page, and the evidence can include checks, SQL, Trino stats, returned rows
+  and caveats. Answers with two or
   more rows show them as a formatted table under the answer, plus one line or bar chart
   when the model asks for one and the rows support it (D057). Model and data text
   is inserted as text, never parsed as HTML. Because a browser is now the intended
@@ -210,11 +210,28 @@ call moved from local Airflow to the cloud.
   load. The window (latest day, 14, 60 or 180 days) is anchored on the latest
   `snapshot_date`. SVG trends break at missing dates (D052). The browser builds the
   share ring, volume bars, price moves and stablecoin labels from those same responses
-  (`ui/market-data.js` and `ui/market.js`, D058). Picking a coin reloads only its trend.
+  (`ui/market-data.js` and `ui/market.js`, D058). Picking a coin opens a separate
+  drawer and loads only its trend for a multi-day window (D059).
 - The **Data health** tab reads `GET /v1/views/health` (`health.py`): the coverage table's
   days grouped into runs of one state, the latest day's row count per table, and the lag
   behind today's UTC date. Missing stretches are matched against a short list of known
   gaps with their decision or incident; anything else shows as unexplained (D055)
+
+#### Which Gold tables feed the UI
+
+Ask can query all five tables in the [allow-list](../config/ai-agent/allowed-tables.json).
+Expand Evidence for an answer's actual sources. The fixed views read three tables directly.
+
+| Gold table | What the fixed views display |
+|---|---|
+| `daily_snapshot` | Market's latest rows, cap, volume, shares, breadth, price moves and trends. The newest date anchors all windows. |
+| `mc_rank_change` | Market's 14- and 30-day rank changes, joined to the latest rows by coin ID and date. |
+| `data_availability_daily` | Data health's freshness, calendar, latest Silver and Gold counts and gaps. The service adds known explanations. |
+| `latest_market_snapshot` | No direct read. Market selects the same latest date from `daily_snapshot`. |
+| `weekly_roll_avg` | Data health reads its row count via the coverage table. Market doesn't plot the moving averages. |
+
+#### Agent responses and traces
+
 - Every one-shot request reaches one typed terminal envelope. Deterministic checks require
   the declared result columns exactly, execution only over planned tables, expected row
   presence, and truncation disclosure; any exhausted budget, deadline, provider failure,

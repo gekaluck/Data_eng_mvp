@@ -1107,3 +1107,12 @@ Market now shows extra decimals for small moves and a directional bound below
 0.0001%. The calculation stays at full precision. The browser calculation tests
 cover both signs and a true zero. Check a chart's labels against its totals, especially
 when values cluster around zero.
+
+## I38 — The Ask composer covered the answer rows
+
+On 2026-12-15 a browser check with a three-row fixture showed the chart and table
+header but the question box covered the rows and Evidence. The sticky composer
+occupied the bottom of the viewport while the page scrolled the answer into view.
+The composer now follows the answer in normal flow. The same fixture showed all
+three rows and the SQL disclosure. Check a populated answer at laptop height as
+well as the empty form.

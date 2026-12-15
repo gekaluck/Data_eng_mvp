@@ -2537,3 +2537,16 @@ The cap and 24h volume breakdowns use reported values only and display the count
 Missing comparisons and coins seen only once in a multi-day window are excluded
 from breadth. Each chart has a table. CSS draws the ring and ranked bars alongside
 the existing SVG lines, keeping the local page free of new dependencies and queries.
+
+## D059 — A selected coin opens in a separate panel (updates D052)
+**Date** 2026-12-15 · Accepted
+
+The time window applies to the whole market. Opening a price bar, a volume bar or
+a snapshot row shows one asset in a native dialog. Only that dialog has a coin
+selector. It requests the coin trend on demand for multi-day windows. A single
+day uses the snapshot already loaded.
+
+An inline coin picker beside market totals made it look like the totals were filtered
+too. A separate page would lose the place in the rankings. Closing the dialog brings
+focus back to the original row. Revisit this layout if comparing several coins at
+once becomes a goal.
