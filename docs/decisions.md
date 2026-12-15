@@ -2198,10 +2198,11 @@ UTC). It checks each price against the neighbours and writes nothing unless ever
 
 **Consequences**:
 
-- The 2026-12-03 repair took 42 successful calls, including one discarded `d1` probe on
-  Bitcoin that settled the `d1` question. Every price came out within 18% of its neighbours'
-  mean; Zcash moved most, at 715 between 780 and 957. CoinCap's responses carry
-  rate-limit headers but no credit count, so the credit cost was not measured.
+- The 2026-12-03 repair took 41 successful calls: two per coin (40), plus one discarded
+  `d1` probe on Bitcoin that settled the `d1` question. Four more requests were refused
+  with the per-minute 429 and returned no data. Every price came out within 18% of its
+  neighbours' mean; Zcash moved most, at 715 between 780 and 957. CoinCap's responses
+  carry rate-limit headers but no credit count, so the credit cost was not measured.
 - The prevention lives elsewhere: the capture's scheduling drift is what missed the day
   (I35). Its fix (D053) makes a repair rarely needed.
 - The runbook's "Repair a day the capture missed" is the procedure. It needs both
