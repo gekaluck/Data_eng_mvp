@@ -2550,3 +2550,17 @@ An inline coin picker beside market totals made it look like the totals were fil
 too. A separate page would lose the place in the rankings. Closing the dialog brings
 focus back to the original row. Revisit this layout if comparing several coins at
 once becomes a goal.
+
+## D060 — Market uses Gold's stored snapshot averages
+**Date** 2026-12-15 · Accepted
+
+The latest snapshot and coin trend queries left join `weekly_roll_avg` on coin ID
+and snapshot date. This keeps all daily rows when an average is missing and adds
+no requests. Market compares 24h volume with the stored volume average and draws
+the stored price average as a dashed line. Both price series break at missing dates.
+
+Computing the average in the browser would drop earlier observations at the left
+edge of each window. Requiring seven consecutive days would hide values that Gold
+already supplies after gaps. The label says "7-snapshot avg" because the window
+contains up to seven observations including the current one. Missing volumes are
+skipped. Revisit if Gold publishes observation counts or a calendar-week metric.

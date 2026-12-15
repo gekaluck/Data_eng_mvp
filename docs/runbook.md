@@ -840,13 +840,19 @@ First checks:
   against `stableIds` in `ai_agent/agent_service/ui/market-data.js` (D058). The list is
   maintained manually. The share switch uses the latest snapshot for every window.
   Check the reporting count before comparing volume with cap.
-- **A point is hollow**. Some tracked coins are missing that day. Expand the chart's
-  table for the count. The cap comparison starts on the first complete date.
+- **The strip below market cap turns amber** when some tracked coins are missing.
+  Blue marks full coverage. Expand the chart's table for the count. The cap
+  comparison starts on the first complete date.
   To check the browser calculations locally with Node 22.7 or later, run
   `node --test ai_agent/tests/market-data.test.mjs` from the repo root.
 - **No coin chart on first load**. Open a price or volume bar or a latest snapshot
-  row. The drawer uses the selected window. Latest day shows stats only. Choose 14,
+  row. The drawer uses the selected window. Latest day includes the volume comparison. Choose 14,
   60 or 180 days for prices. Press Escape to return to the same row (D059).
+- **The average appears immediately after a gap** because Market reads the stored
+  value from `weekly_roll_avg` for each coin and date (D060). Expand the price table
+  to compare both series. Gold uses up to seven snapshots including that date.
+  Gaps can extend the span and missing volume readings are skipped. **Vol vs. avg**
+  shows `n/a` if either value is missing or the average is zero.
 
 ### The Data health tab shows red, or a date you didn't expect
 

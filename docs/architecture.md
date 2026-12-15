@@ -211,7 +211,9 @@ call moved from local Airflow to the cloud.
   `snapshot_date`. SVG trends break at missing dates (D052). The browser builds the
   share ring, volume bars, price moves and stablecoin labels from those same responses
   (`ui/market-data.js` and `ui/market.js`, D058). Picking a coin opens a separate
-  drawer and loads only its trend for a multi-day window (D059).
+  drawer and loads only its trend for a multi-day window (D059). The drawer plots
+  price and its stored moving average on one USD axis. The strip below the market
+  cap chart marks dates with full or partial coin coverage.
 - The **Data health** tab reads `GET /v1/views/health` (`health.py`): the coverage table's
   days grouped into runs of one state, the latest day's row count per table, and the lag
   behind today's UTC date. Missing stretches are matched against a short list of known
@@ -220,7 +222,7 @@ call moved from local Airflow to the cloud.
 #### Which Gold tables feed the UI
 
 Ask can query all five tables in the [allow-list](../config/ai-agent/allowed-tables.json).
-Expand Evidence for an answer's actual sources. The fixed views read three tables directly.
+Expand Evidence for an answer's actual sources. The fixed views read four tables directly.
 
 | Gold table | What the fixed views display |
 |---|---|
@@ -228,7 +230,7 @@ Expand Evidence for an answer's actual sources. The fixed views read three table
 | `mc_rank_change` | Market's 14- and 30-day rank changes, joined to the latest rows by coin ID and date. |
 | `data_availability_daily` | Data health's freshness, calendar, latest Silver and Gold counts and gaps. The service adds known explanations. |
 | `latest_market_snapshot` | No direct read. Market selects the same latest date from `daily_snapshot`. |
-| `weekly_roll_avg` | Data health reads its row count via the coverage table. Market doesn't plot the moving averages. |
+| `weekly_roll_avg` | The coin chart and table show `wkly_roll_avg_price`. The drawer and latest rows compare 24h volume with `wkly_roll_avg_volume`. Both joins use coin ID and snapshot date (D060). Data health gets its row count via the coverage table. |
 
 #### Agent responses and traces
 

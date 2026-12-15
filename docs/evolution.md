@@ -496,3 +496,9 @@ page filter. Moving the coin into its own drawer clarified what changes on a cli
 and saved a history request on every initial Market load (D059). Ask now lists the
 five Gold tables it can use. Data health puts the latest row counts next to the
 calendar, with a date readout that also works on a touch screen.
+
+On July 4, Bitcoin's first visible price after a gap was $62,573.87. Gold already
+had a moving average of $66,585.40 for that row. Starting a fresh calculation at
+the edge of the chart would have lost that distinction. Market now shows the
+stored average beside the price and compares each coin's 24h volume with its own
+snapshot average (D060).
