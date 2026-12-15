@@ -728,6 +728,34 @@ First checks:
   version. The files are served straight from `ai_agent/agent_service/ui/` with no build
   step, so what's on disk is what's served.
 
+### The Market tab shows an error or looks wrong
+
+The **Market** tab (`http://127.0.0.1:8010/ui/#market`) runs fixed queries through MCP, with
+no model, so it costs nothing to open (D052). It needs the same two processes as Ask. You
+can call its data directly:
+
+```powershell
+Invoke-RestMethod "http://127.0.0.1:8010/v1/views/market?window=14" | Select-Object anchor_date, window_start, request_id
+Invoke-RestMethod "http://127.0.0.1:8010/v1/views/coin?coin=bitcoin&window=60" | Select-Object -ExpandProperty trend
+```
+
+First checks:
+
+- **"Couldn't load the market data. Couldn't reach the MCP data service…"** (HTTP 503):
+  MCP isn't running, or `AI_MCP_URL` points elsewhere. Start it as Terminal 1 in "Run and
+  check the owned natural-language agent". The tab keeps the last good render, dimmed,
+  until a reload succeeds.
+- **"…The data service refused or failed (ENGINE_ERROR)"**: MCP is up and Trino isn't.
+  Check `docker compose ps trino`.
+- **HTTP 422**: the window wasn't 1, 14, 60 or 180, or the coin id wasn't a lowercase
+  CoinCap id. The page only sends valid values, so this means a hand-typed URL.
+- **"Data through" is older than expected**: the views read whatever Gold has. Check
+  ingestion and the orchestrator, not the UI.
+- **A shaded span or "19 of 20 coins"**: real gaps in the data (D032, D052). This is not
+  a rendering bug. Note that 2026-10-11 and 2026-12-03 have no capture.
+- Each load shows up in `ai_agent/runtime/query-audit.jsonl` under a `ui-view-market-…` or
+  `ui-view-coin-…` request id.
+
 ### A budgeted tool refuses with `BUDGET_EXCEEDED`, or eval efficiency numbers drift
 
 Budgets are process-local and keyed by `request_id`; there is no "request complete" call.

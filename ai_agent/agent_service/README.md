@@ -15,9 +15,10 @@ The loop is served locally by FastAPI at `POST /v1/questions`. Every call ends i
 typed envelope with exactly one of `answer` or `refusal_reason`, plus visible SQL, tables,
 Trino statistics, caveats, passed checks, profile, request ID, model ID, and prompt version.
 The envelope also carries the returned `result_columns`/`result_rows` and
-`result_truncated`. The same app serves a static, chat-only web UI from `ui/` at `/ui/`
-that renders all of it, and rejects non-loopback `Host` headers against DNS rebinding
-(D049).
+`result_truncated`. The same app serves a static web UI from `ui/` at `/ui/` that
+renders all of it, and rejects non-loopback `Host` headers against DNS rebinding
+(D049). The UI's Market tab reads `GET /v1/views/market` and `/v1/views/coin`. These run
+the fixed queries in `views.py` through MCP, with no model (D052).
 See [`../../docs/runbook.md`](../../docs/runbook.md) for startup and manual checks, and
 [`../../docs/ai-agent-architecture.md`](../../docs/ai-agent-architecture.md) §5 for the
 authoritative design.

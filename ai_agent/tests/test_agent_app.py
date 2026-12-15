@@ -2,6 +2,7 @@
 
 import asyncio
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 
@@ -199,6 +200,19 @@ def test_root_redirects_to_the_bundled_web_ui():
     # Model and data text must never be parsed as HTML.
     assert "innerHTML" not in script.text
     assert styles.status_code == 200
+
+
+@pytest.mark.parametrize("script_name", ["app.js", "main.js", "market.js", "charts.js"])
+def test_every_ui_script_is_served_local_only_and_never_parses_html(script_name):
+    app = create_app(FakeAgent())
+
+    script = asyncio.run(request(app, "GET", f"/ui/{script_name}"))
+
+    assert script.status_code == 200
+    # The SVG namespace is an identifier, not a request; anything else is a fetch target.
+    text = script.text.replace('"http://www.w3.org/2000/svg"', "")
+    assert "http://" not in text and "https://" not in text
+    assert "innerHTML" not in text and "insertAdjacentHTML" not in text
 
 
 async def _ui_requests(app):

@@ -2140,3 +2140,68 @@ current with nothing to choose by hand.
 
 **Revisit if**: the hourly Trino queries show up in Trino's load, a date gets stuck in the
 retry loop and needs a skip list, or the stack moves off the laptop.
+
+## D052 — The Web UI Gets a Market Page Built From Fixed Queries Through MCP
+**Date**: 2026-12-15
+**Status**: accepted (takes up the "fixed views" alternative D049 deferred)
+
+**Decision**: The web UI gains tabs, **Ask** and **Market**. The Market page shows the latest
+snapshot and how it moved over a chosen window: the latest day, 14, 60 or 180 days, counted
+back from the latest `snapshot_date` in Gold, not from today. It has stat tiles, a
+per-coin price-change bar chart, a total-market-cap line, one coin's price line (picked
+from a list, a bar or a table row), and the latest-day table with 14/30-day rank moves.
+Its data comes from `GET /v1/views/market?window=` and `GET /v1/views/coin?coin=&window=`
+on the agent app (`ai_agent/agent_service/views.py`). These run a small fixed set of
+reviewed SQL through the MCP `execute_query` tool, with no model. The window must be one
+of the four sizes, and the coin id must match `^[a-z0-9][a-z0-9-]{0,63}$`; both are
+checked before any SQL is built. One page load is one `request_id`
+(`ui-view-market-…`/`ui-view-coin-…`) under the `thorough` budget of ten calls. The
+Market load uses up to three of them. Each query returns at most 500 rows. Charts are
+hand-written SVG in `ui/charts.js`, with no library.
+
+**Why**:
+
+- **Some questions shouldn't cost a model call.** "How did the market move this month?"
+  gets asked again and again, and the answer is the same query each time. A fixed view
+  answers it instantly and for free. The agent stays for questions nobody wrote a view for.
+- **Through MCP, not around it.** The governed path already enforces read-only SQL, the
+  table allow-list, row/scan/time caps and the query audit. Going to Trino directly from the
+  agent app would have been a second door into the data, one without those guards. The
+  cost is one HTTP hop to a process that must be running anyway for Ask.
+- **The window is anchored on the data, not the calendar.** The pipeline can lag by a day
+  or more, and "last 14 days" counted from today would quietly show 13 or fewer. The page
+  says which date it runs through.
+- **Gaps are shown, not smoothed.** Lines break where dates jump, and the missing spans are
+  shaded and named in the hover readout ("No data Jun 18 to Jul 3"). Window-wide totals
+  only sum the coins in the latest snapshot, because repaired July days hold 25 coins
+  and the top 20 drifts. A day with fewer of those coins says so ("19 of 20 coins"). The
+  market-cap tile compares against the first day on which all of today's coins have a row.
+- **Hand-written SVG over a chart library.** Two chart types, no build step, and no
+  external requests (D049). A library would bring a dependency, a CDN or a vendored
+  bundle, and more ability than this page will ever use. The up/down colours are a pair
+  the dataviz palette validator passes, and every value also carries a sign. Each chart
+  also has a "Show as table" twin, so a reader never depends on the hover readout.
+
+**Alternatives considered**:
+
+- **Query Trino directly from the agent app.** Fewer moving parts per request, but it
+  duplicates the guardrails or skips them, and splits the audit across two logs.
+- **Let the agent draw the page** ("show me the market for 60 days"). Every view would cost
+  model calls, take seconds, and need eval coverage for chart quality. Charts in agent
+  answers are planned separately and kept small.
+- **A charting library (Chart.js, ECharts, Vega-Lite).** More capable, but see above. Worth
+  it if the page grows past a handful of chart types.
+- **Free-form date ranges.** The four presets cover the use cases. A free range would need
+  date validation and a check against the 500-row cap at long ranges.
+
+**Consequences**:
+
+- Opening the Market tab needs MCP (and Trino) up, as Ask does. If MCP is down, the views
+  return HTTP 503 with the reason, and the page says so above the last good render.
+- View queries appear in `query-audit.jsonl` under `ui-view-…` request ids, never in the
+  agent trace.
+- The row counts stay bounded: at 180 days the largest query returns about 165 rows, one
+  per day with data.
+
+**Revisit if**: a view needs more than one window of daily rows per coin (the 500-row cap),
+the page grows past a few chart types, or the UI leaves loopback (D049's condition).

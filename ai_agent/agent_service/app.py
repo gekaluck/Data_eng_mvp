@@ -1,6 +1,7 @@
 """Loopback HTTP frontend for the owned one-shot analytics agent."""
 
 import argparse
+import logging
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -8,15 +9,24 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from ai_agent.agent_service.contracts import AgentRequest, AgentResponse
-from ai_agent.agent_service.loop import AgentLoop
-from ai_agent.agent_service.mcp_tools import McpHttpGateway
+from ai_agent.agent_service.loop import AgentLoop, _sole_leaf
+from ai_agent.agent_service.mcp_tools import (
+    DEFAULT_MCP_URL,
+    McpHttpGateway,
+    ToolCallError,
+)
 from ai_agent.agent_service.provider import AnthropicStructuredLlm
 from ai_agent.agent_service.tracing import JsonlAgentTrace
+from ai_agent.agent_service.views import (
+    CoinTrendView,
+    MarketView,
+    MarketViews,
+)
 
 DEFAULT_AGENT_HOST = "127.0.0.1"
 DEFAULT_AGENT_PORT = 8010
@@ -24,6 +34,7 @@ _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 # The local web UI: plain HTML/CSS/JS with no build step, served by this same app so it
 # shares the loopback bind and needs no CORS (D049).
 UI_DIR = Path(__file__).parent / "ui"
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,9 +73,11 @@ def build_agent_loop() -> AgentLoop:
     )
 
 
-def create_app(agent: Any | None = None) -> FastAPI:
+def create_app(agent: Any | None = None, views: Any | None = None) -> FastAPI:
     """Create an injectable FastAPI app; one POST always reaches a terminal envelope."""
     service = agent if agent is not None else build_agent_loop()
+    # Fixed Market-page queries (D052). Constructing the gateway opens no connection.
+    market_views = views if views is not None else MarketViews(McpHttpGateway.from_env())
     app = FastAPI(
         title="Crypto Lakehouse Agent",
         version="1.0.0",
@@ -94,6 +107,19 @@ def create_app(agent: Any | None = None) -> FastAPI:
     async def answer_question(request: AgentRequest) -> AgentResponse:
         return await service.answer(request)
 
+    @app.get("/v1/views/market", response_model=MarketView)
+    async def market_view(
+        window: int = Query(14, description="Days, counted back from the latest snapshot"),
+    ) -> MarketView:
+        return await _run_view(lambda: market_views.market(window))
+
+    @app.get("/v1/views/coin", response_model=CoinTrendView)
+    async def coin_view(
+        coin: str = Query("bitcoin", description="CoinCap coin id, e.g. bitcoin"),
+        window: int = Query(14, description="Days, counted back from the latest snapshot"),
+    ) -> CoinTrendView:
+        return await _run_view(lambda: market_views.coin_trend(coin, window))
+
     @app.get("/", include_in_schema=False)
     async def root() -> RedirectResponse:
         return RedirectResponse("/ui/")
@@ -101,6 +127,29 @@ def create_app(agent: Any | None = None) -> FastAPI:
     app.mount("/ui", StaticFiles(directory=UI_DIR, html=True), name="ui")
 
     return app
+
+
+async def _run_view(load):
+    """Map view failures to HTTP: bad input is the caller's (422), MCP trouble is 503.
+
+    Errors raised inside the MCP client session can arrive wrapped in an exception
+    group, so the single underlying error is unwrapped first (as the loop does).
+    """
+    try:
+        return await load()
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:  # every data failure becomes a visible 503
+        leaf = _sole_leaf(exc)
+        if isinstance(leaf, ToolCallError):
+            detail = f"The data service refused or failed ({leaf.code}): {leaf.message}"
+        else:
+            logger.exception("Market view failed")
+            detail = (
+                "Couldn't reach the MCP data service at "
+                f"{os.getenv('AI_MCP_URL', DEFAULT_MCP_URL)} ({type(leaf).__name__})."
+            )
+        raise HTTPException(status_code=503, detail=detail) from exc
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
