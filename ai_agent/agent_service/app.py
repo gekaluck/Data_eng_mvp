@@ -14,6 +14,7 @@ from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from ai_agent.agent_service.contracts import AgentRequest, AgentResponse
+from ai_agent.agent_service.health import HealthView, HealthViews
 from ai_agent.agent_service.loop import AgentLoop, _sole_leaf
 from ai_agent.agent_service.mcp_tools import (
     DEFAULT_MCP_URL,
@@ -73,11 +74,17 @@ def build_agent_loop() -> AgentLoop:
     )
 
 
-def create_app(agent: Any | None = None, views: Any | None = None) -> FastAPI:
+def create_app(
+    agent: Any | None = None, views: Any | None = None, health_views: Any | None = None
+) -> FastAPI:
     """Create an injectable FastAPI app; one POST always reaches a terminal envelope."""
     service = agent if agent is not None else build_agent_loop()
     # Fixed Market-page queries (D052). Constructing the gateway opens no connection.
     market_views = views if views is not None else MarketViews(McpHttpGateway.from_env())
+    # Fixed Data health queries (D055), over the same gateway settings.
+    data_health = (
+        health_views if health_views is not None else HealthViews(McpHttpGateway.from_env())
+    )
     app = FastAPI(
         title="Crypto Lakehouse Agent",
         version="1.0.0",
@@ -120,6 +127,10 @@ def create_app(agent: Any | None = None, views: Any | None = None) -> FastAPI:
     ) -> CoinTrendView:
         return await _run_view(lambda: market_views.coin_trend(coin, window))
 
+    @app.get("/v1/views/health", response_model=HealthView)
+    async def health_view() -> HealthView:
+        return await _run_view(data_health.health)
+
     @app.get("/", include_in_schema=False)
     async def root() -> RedirectResponse:
         return RedirectResponse("/ui/")
@@ -144,7 +155,7 @@ async def _run_view(load):
         if isinstance(leaf, ToolCallError):
             detail = f"The data service refused or failed ({leaf.code}): {leaf.message}"
         else:
-            logger.exception("Market view failed")
+            logger.exception("UI view failed")
             detail = (
                 "Couldn't reach the MCP data service at "
                 f"{os.getenv('AI_MCP_URL', DEFAULT_MCP_URL)} ({type(leaf).__name__})."

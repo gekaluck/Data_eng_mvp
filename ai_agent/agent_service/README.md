@@ -18,7 +18,8 @@ The envelope also carries the returned `result_columns`/`result_rows` and
 `result_truncated`. The same app serves a static web UI from `ui/` at `/ui/` that
 renders all of it, and rejects non-loopback `Host` headers against DNS rebinding
 (D049). The UI's Market tab reads `GET /v1/views/market` and `/v1/views/coin`. These run
-the fixed queries in `views.py` through MCP, with no model (D052).
+the fixed queries in `views.py` through MCP, with no model (D052). Its Data health tab
+reads `GET /v1/views/health` from `health.py` the same way (D055).
 See [`../../docs/runbook.md`](../../docs/runbook.md) for startup and manual checks, and
 [`../../docs/ai-agent-architecture.md`](../../docs/ai-agent-architecture.md) §5 for the
 authoritative design.

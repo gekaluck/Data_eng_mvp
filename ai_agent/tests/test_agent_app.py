@@ -202,7 +202,9 @@ def test_root_redirects_to_the_bundled_web_ui():
     assert styles.status_code == 200
 
 
-@pytest.mark.parametrize("script_name", ["app.js", "main.js", "market.js", "charts.js"])
+@pytest.mark.parametrize(
+    "script_name", ["app.js", "main.js", "market.js", "charts.js", "dom.js", "health.js"]
+)
 def test_every_ui_script_is_served_local_only_and_never_parses_html(script_name):
     app = create_app(FakeAgent())
 

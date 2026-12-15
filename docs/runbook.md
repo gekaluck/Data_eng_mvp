@@ -757,6 +757,36 @@ First checks:
 - Each load shows up in `ai_agent/runtime/query-audit.jsonl` under a `ui-view-market-…` or
   `ui-view-coin-…` request id.
 
+### The Data health tab shows red, or a date you didn't expect
+
+The **Data health** tab (`http://127.0.0.1:8010/ui/#health`) reads the coverage table
+through MCP, with no model (D055). It needs MCP and Trino up, like the other tabs. Its data:
+
+```powershell
+Invoke-RestMethod "http://127.0.0.1:8010/v1/views/health" | Select-Object latest_date, lag_days, freshness, built_through
+(Invoke-RestMethod "http://127.0.0.1:8010/v1/views/health").runs | Format-Table kind, start, end, days, explained, ref
+```
+
+First checks:
+
+- **"Latest data" says 2+ days behind**: today's UTC date minus the newest date with data.
+  One day behind is normal (the capture runs once a UTC day and can start late). More means
+  the capture or the orchestrator stalled: check the GitHub capture runs, then the
+  orchestrator's last run in Airflow. If the laptop was off, starting the stack is the
+  catch-up (D051).
+- **A red square, "Missing, no reason recorded"**: a day with no Silver rows that isn't a
+  known gap. Run `python scripts/coverage_report.py` to see whether it was captured at all.
+  Captured but missing downstream: rerun the orchestrator. Never captured: a single recent
+  day can be rebuilt from history (see "Repair a day the capture missed"); otherwise record
+  the gap in a decision or incident and add it to `KNOWN_GAPS` in
+  `ai_agent/agent_service/health.py` with that reference.
+- **An amber square, "Partial"**: Silver has the day but a Gold table has a different number
+  of coins. The "Why" column says which table. Rerun the Gold DAGs for that date.
+- **Dashed outlines at the end**: days the coverage table hasn't reached yet. It is rebuilt
+  only when dbt runs, so these clear on the next pipeline run.
+- Each load shows up in `ai_agent/runtime/query-audit.jsonl` under a `ui-view-health-…`
+  request id.
+
 ### A budgeted tool refuses with `BUDGET_EXCEEDED`, or eval efficiency numbers drift
 
 Budgets are process-local and keyed by `request_id`; there is no "request complete" call.

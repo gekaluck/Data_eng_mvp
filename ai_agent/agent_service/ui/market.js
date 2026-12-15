@@ -5,6 +5,7 @@
 // a bar or a table row also picks that coin. Every chart has a table twin.
 
 import { divergingBars, lineChart, shortDate } from "./charts.js";
+import { dataTable, el, fetchJson, panel, records, tableTwin } from "./dom.js";
 
 const state = { window: 14, coin: "bitcoin", market: null, coinTrend: null, loading: false };
 
@@ -45,31 +46,11 @@ function rankMove(value) {
   return value > 0 ? `↑ ${value}` : `↓ ${Math.abs(value)}`;
 }
 
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined && text !== null) node.textContent = String(text);
-  return node;
-}
-
-function records(table) {
-  return table.rows.map((row) => Object.fromEntries(table.columns.map((c, i) => [c, row[i]])));
-}
-
 function windowName(days) {
   return days === 1 ? "latest day" : `${days} days`;
 }
 
 // --- data --------------------------------------------------------------------------
-
-async function fetchJson(url) {
-  const response = await fetch(url, { cache: "no-store" });
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new Error(payload?.detail || `The service returned HTTP ${response.status}.`);
-  }
-  return payload;
-}
 
 async function load() {
   state.loading = true;
@@ -98,49 +79,6 @@ async function load() {
 }
 
 // --- rendering ---------------------------------------------------------------------
-
-function panel(title, note) {
-  const section = el("section", "panel");
-  section.appendChild(el("h2", null, title));
-  if (note) section.appendChild(el("p", "panel-note", note));
-  return section;
-}
-
-function tableTwin(columns, rows) {
-  const details = el("details", "table-twin");
-  details.appendChild(el("summary", null, "Show as table"));
-  details.appendChild(dataTable(columns, rows));
-  return details;
-}
-
-function dataTable(columns, rows, onRow) {
-  const wrap = el("div", "table-wrap");
-  wrap.tabIndex = 0;
-  const table = el("table");
-  const head = el("tr");
-  for (const column of columns) head.appendChild(el("th", column.num ? "num" : null, column.label));
-  table.appendChild(el("thead")).appendChild(head);
-  const body = el("tbody");
-  for (const row of rows) {
-    const tr = el("tr");
-    if (onRow) {
-      tr.classList.add("clickable");
-      tr.tabIndex = 0;
-      tr.addEventListener("click", () => onRow(row));
-      tr.addEventListener("keydown", (event) => {
-        if (event.key === "Enter") onRow(row);
-      });
-    }
-    columns.forEach((column) => {
-      const value = column.value(row);
-      tr.appendChild(el("td", column.num ? "num" : null, value));
-    });
-    body.appendChild(tr);
-  }
-  table.appendChild(body);
-  wrap.appendChild(table);
-  return wrap;
-}
 
 function selectCoin(coinId) {
   if (!coinId || coinId === state.coin) return;
