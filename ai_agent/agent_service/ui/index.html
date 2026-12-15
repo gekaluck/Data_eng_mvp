@@ -6,11 +6,16 @@
   <title>Crypto lakehouse</title>
   <!-- Plain HTML/CSS/JS, no build step and no external requests (D049). -->
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="market.css">
 </head>
 <body>
   <div class="page" id="page" data-view="ask">
     <header class="masthead">
-      <h1>Crypto lakehouse</h1>
+      <h1><svg class="market-mark" aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
+        <path fill="#215aea" d="M16 1 31 9 16 17 1 9Z"/>
+        <path fill="#5892ff" d="m1 16 5-2.7 10 5.4 10-5.4 5 2.7-15 8Z"/>
+        <path fill="#183d9f" d="m1 23 5-2.7 10 5.4 10-5.4 5 2.7-15 8Z"/>
+      </svg>Crypto lakehouse</h1>
       <nav class="tabs" aria-label="Views">
         <a href="#ask" data-tab="ask">Ask</a>
         <a href="#market" data-tab="market">Market</a>
@@ -64,23 +69,20 @@
       </section>
 
       <section class="view" id="market" aria-label="Market" hidden>
-        <p class="lede">
-          Fixed views of the Gold tables. They run reviewed queries through the same
-          governed data service as the agent, so no model is involved and nothing is spent.
-        </p>
         <div class="filters">
+          <div>
+            <h2>Market overview</h2>
+            <p class="market-status view-status" role="status"></p>
+          </div>
           <div class="segmented" role="group" aria-label="Window">
             <button type="button" data-window="1" aria-pressed="false">Latest day</button>
             <button type="button" data-window="14" aria-pressed="true">14 days</button>
             <button type="button" data-window="60" aria-pressed="false">60 days</button>
             <button type="button" data-window="180" aria-pressed="false">180 days</button>
           </div>
-          <label class="coin-picker">Coin
-            <select id="coin"><option value="bitcoin">Bitcoin (BTC)</option></select>
-          </label>
         </div>
-        <p class="market-status view-status" role="status"></p>
         <div class="panels"></div>
+        <p class="market-source">Daily Gold snapshots in USD · Fixed queries through MCP · No model calls</p>
       </section>
 
       <section class="view" id="health" aria-label="Data health" hidden>

@@ -98,11 +98,11 @@ export function makeTooltip(container) {
  * domain: [startIso, endIso] - the whole window, so gaps at either edge show too
  * format: value -> string; label: what the line is (for the tooltip and aria)
  */
-export function lineChart(container, { points, domain, format, label, height = 220 }) {
+export function lineChart(container, { points, domain, format, label, height = 220, areaId }) {
   container.replaceChildren();
   container.classList.add("chart");
-  const width = Math.max(container.clientWidth, 280);
-  const margin = { top: 12, right: 72, bottom: 28, left: 64 };
+  const width = Math.max(container.clientWidth, areaId ? 200 : 280);
+  const margin = { top: 12, right: areaId ? 12 : 72, bottom: 28, left: 64 };
   const plotW = width - margin.left - margin.right;
   const plotH = height - margin.top - margin.bottom;
 
@@ -162,7 +162,7 @@ export function lineChart(container, { points, domain, format, label, height = 2
   }
 
   // X ticks: about five dates, always including both window ends.
-  const xTickCount = Math.min(5, span + 1);
+  const xTickCount = Math.min(plotW < 165 ? 2 : plotW < 320 ? 3 : 5, span + 1);
   for (let i = 0; i < xTickCount; i += 1) {
     const day = Math.round(startDay + (span * i) / Math.max(xTickCount - 1, 1));
     svg.appendChild(
@@ -175,6 +175,13 @@ export function lineChart(container, { points, domain, format, label, height = 2
   }
 
   // The line, broken into runs of consecutive days. A lone day becomes a dot.
+  if (areaId) {
+    const gradient = svgEl("linearGradient", { id: areaId, x2: 0, y2: 1 });
+    for (const [offset, opacity] of [[0, 0.2], [1, 0.015]]) {
+      gradient.append(svgEl("stop", { offset, "stop-color": "currentColor", "stop-opacity": opacity }));
+    }
+    svg.appendChild(svgEl("defs")).append(gradient);
+  }
   const runs = [];
   points.forEach((point, index) => {
     if (index === 0 || days[index] - days[index - 1] > 1) runs.push([]);
@@ -191,23 +198,37 @@ export function lineChart(container, { points, domain, format, label, height = 2
     const d = run
       .map((p, i) => `${i ? "L" : "M"}${x(dayNumber(p.date)).toFixed(1)},${y(p.value).toFixed(1)}`)
       .join("");
+    if (areaId) {
+      const baseline = y(yMin);
+      const left = x(dayNumber(run[0].date));
+      svg.append(svgEl("path", { d: `${d}V${baseline}H${left}Z`, fill: `url(#${areaId})` }));
+    }
     svg.appendChild(
       svgEl("path", {
-        d, fill: "none", stroke: COLORS.series, "stroke-width": 2,
+        d, fill: "none", stroke: areaId ? "currentColor" : COLORS.series, "stroke-width": 2,
         "stroke-linejoin": "round", "stroke-linecap": "round",
       })
     );
   }
 
-  // End marker and its value: the one label the line carries.
+  // Market puts the end value in the heading. Hollow dots flag partial coverage.
+  if (areaId) {
+    const radius = Math.max(1.6, Math.min(3, plotW / span / 2));
+    for (const p of points.filter((p) => p.note)) {
+      svg.append(svgEl("circle", {
+        cx: x(dayNumber(p.date)), cy: y(p.value), r: radius,
+        fill: COLORS.surface, stroke: "currentColor", "stroke-width": radius / 2,
+      }));
+    }
+  }
   const last = points[points.length - 1];
   svg.appendChild(
     svgEl("circle", {
       cx: x(dayNumber(last.date)), cy: y(last.value), r: 4,
-      fill: COLORS.series, stroke: COLORS.surface, "stroke-width": 2,
+      fill: areaId ? "currentColor" : COLORS.series, stroke: COLORS.surface, "stroke-width": 2,
     })
   );
-  svg.appendChild(
+  if (!areaId) svg.appendChild(
     svgEl("text", {
       x: x(dayNumber(last.date)) + 8, y: y(last.value), "dominant-baseline": "middle",
       class: "end-label",
