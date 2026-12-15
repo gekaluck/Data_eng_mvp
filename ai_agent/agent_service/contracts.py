@@ -51,11 +51,11 @@ class ResultView(AgentModel):
     """
 
     kind: Literal["table", "line", "bar"]
-    # table: the columns to show, in order (empty means all). line/bar: leave empty.
+    # The table's columns in reading order, for any kind (empty means all, in query order).
     columns: tuple[str, ...]
-    # line: the date column. bar: the label column. table: null.
+    # line: the date column. bar: the label column. Ignored for a table.
     x: str | None
-    # line/bar: the numeric column. table: null.
+    # line/bar: the numeric column. Ignored for a table.
     y: str | None
 
 

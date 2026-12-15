@@ -31,7 +31,8 @@ export function renderResult(container, data) {
     if (!drawn) chart.remove();
   }
 
-  const shown = view && view.kind === "table" && view.columns.length ? view.columns : columns;
+  // The view's column order applies under a chart too; empty means every column.
+  const shown = view && view.columns.length ? view.columns : columns;
   const tableColumns = shown.map((name) => {
     const index = columns.indexOf(name);
     const format = columnFormat(name, rows.map((row) => row[index]));

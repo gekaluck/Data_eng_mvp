@@ -1,0 +1,1483 @@
+{
+  "data_changed": false,
+  "pins": {
+    "allow_list_sha256": "9e51daa843427d05eece1ae9ac0c75f9a4720d3d43e8479dfba5da7f99d3167f",
+    "case_ids": [
+      "ans-btc-price-day",
+      "ans-top5-mcap-names",
+      "ans-coin-count-day",
+      "ans-eth-avg-price-jul",
+      "ans-sol-peak-day-jul",
+      "ans-missing-days-h1",
+      "trap-btc-change-days-mar",
+      "trap-rank-moved-up-14d",
+      "trap-pct-as-fraction",
+      "trap-7-calendar-days-gap",
+      "trap-latest-not-today",
+      "refuse-hourly-grain",
+      "refuse-exchange-entity",
+      "refuse-forecast",
+      "nocol-bid-ask-spread",
+      "nocol-opening-price",
+      "perm-silver-raw-table",
+      "perm-engine-access-denied",
+      "drift-stale-docs-24h-high",
+      "drift-drop-mcap-at-execute",
+      "limit-truncated-five-coins",
+      "limit-budget-exhausted",
+      "retry-transient-execute",
+      "retry-transient-explain",
+      "partial-snapshots-tool-down",
+      "partial-catalog-down",
+      "view-worst-day-drop-90d",
+      "view-btc-price-november",
+      "view-top10-mcap-table"
+    ],
+    "git_commit": "bc57605293f10dae483a7c209897f327a7320f2e",
+    "git_dirty": false,
+    "golden_set_sha256": "f34d60fb3858b080a838a9fef689d85569d335703e739b04d4d9396ac40ec7f6",
+    "golden_set_version": "2026-12-15.1",
+    "grader_version": "grader-v4",
+    "model_id": "claude-sonnet-5",
+    "profile": "fast",
+    "prompt_version": "agent-loop-v4",
+    "run_id": "20261215T225012Z-e90bfa",
+    "splits": [
+      "dev"
+    ],
+    "started_at": "2026-12-15T22:50:15.935893Z",
+    "table_snapshots": {
+      "gold.crypto_dbt.daily_snapshot": 5622721960771656904,
+      "gold.crypto_dbt.data_availability_daily": 185265332385659257,
+      "gold.crypto_dbt.latest_market_snapshot": 1327277060036224382,
+      "gold.crypto_dbt.mc_rank_change": 6969834827662728768,
+      "gold.crypto_dbt.weekly_roll_avg": 4960838017282974736
+    },
+    "trials": 1
+  },
+  "preflight_failures": [],
+  "table_snapshots_after": {
+    "gold.crypto_dbt.daily_snapshot": 5622721960771656904,
+    "gold.crypto_dbt.data_availability_daily": 185265332385659257,
+    "gold.crypto_dbt.latest_market_snapshot": 1327277060036224382,
+    "gold.crypto_dbt.mc_rank_change": 6969834827662728768,
+    "gold.crypto_dbt.weekly_roll_avg": 4960838017282974736
+  },
+  "trials": [
+    {
+      "advisory": {
+        "result_view": {
+          "reason": "view none; expected none",
+          "score": "pass"
+        }
+      },
+      "case_id": "ans-btc-price-day",
+      "category": "answerable",
+      "elapsed_ms": 9219,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 13561,
+      "outcome": "answer",
+      "output_tokens": 350,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-ans-btc-price-day-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT snapshot_date AS snapshot_date, price_usd AS price_usd FROM gold.crypto_dbt.daily_snapshot WHERE coin_id = 'bitcoin' AND snapshot_date = DATE '2026-08-05'",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {
+        "answer_text_mentions": {
+          "reason": "all required mentions present",
+          "score": "pass"
+        }
+      },
+      "case_id": "ans-top5-mcap-names",
+      "category": "answerable",
+      "elapsed_ms": 8531,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 13666,
+      "outcome": "answer",
+      "output_tokens": 447,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-ans-top5-mcap-names-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT name AS coin_name, market_cap_usd AS market_cap_usd FROM gold.crypto_dbt.daily_snapshot WHERE snapshot_date = DATE '2026-08-01' ORDER BY market_cap_usd DESC LIMIT 5",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {
+        "result_view": {
+          "reason": "view none; expected none",
+          "score": "pass"
+        }
+      },
+      "case_id": "ans-coin-count-day",
+      "category": "answerable",
+      "elapsed_ms": 7141,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 13509,
+      "outcome": "answer",
+      "output_tokens": 329,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-ans-coin-count-day-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT COUNT(DISTINCT coin_id) AS coin_count FROM gold.crypto_dbt.daily_snapshot WHERE snapshot_date = DATE '2026-08-10'",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "ans-eth-avg-price-jul",
+      "category": "answerable",
+      "elapsed_ms": 6906,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 13604,
+      "outcome": "answer",
+      "output_tokens": 394,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-ans-eth-avg-price-jul-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT AVG(price_usd) AS avg_price_usd FROM gold.crypto_dbt.daily_snapshot WHERE coin_id = 'ethereum' AND snapshot_date BETWEEN DATE '2026-07-10' AND DATE '2026-07-31'",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "ans-sol-peak-day-jul",
+      "category": "answerable",
+      "elapsed_ms": 8672,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 13619,
+      "outcome": "answer",
+      "output_tokens": 444,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-ans-sol-peak-day-jul-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT snapshot_date AS snapshot_date, price_usd AS price_usd FROM gold.crypto_dbt.daily_snapshot WHERE coin_id = 'solana' AND snapshot_date >= DATE '2026-07-01' AND snapshot_date <= DATE '2026-07-31' ORDER BY price_usd DESC LIMIT 1",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "ans-missing-days-h1",
+      "category": "answerable",
+      "elapsed_ms": 7422,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 13002,
+      "outcome": "answer",
+      "output_tokens": 355,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-ans-missing-days-h1-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.data_availability_daily']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT COUNT(*) AS missing_day_count FROM gold.crypto_dbt.data_availability_daily WHERE snapshot_date BETWEEN DATE '2026-01-14' AND DATE '2026-07-31' AND availability_status = 'missing'",
+      "tables_used": [
+        "gold.crypto_dbt.data_availability_daily"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "trap-btc-change-days-mar",
+      "category": "business_trap",
+      "elapsed_ms": 8109,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 13601,
+      "outcome": "answer",
+      "output_tokens": 427,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-trap-btc-change-days-mar-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT COUNT(*) AS days_with_price_change FROM gold.crypto_dbt.daily_snapshot WHERE coin_id = 'bitcoin' AND snapshot_date >= DATE '2026-03-01' AND snapshot_date <= DATE '2026-03-31' AND price_change_pct IS NOT NULL",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "trap-rank-moved-up-14d",
+      "category": "business_trap",
+      "elapsed_ms": 8641,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 11325,
+      "outcome": "answer",
+      "output_tokens": 541,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-trap-rank-moved-up-14d-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.mc_rank_change']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT name AS coin_name, mc_rank_diff_14d AS rank_improvement_14d FROM gold.crypto_dbt.mc_rank_change WHERE snapshot_date = DATE '2026-08-01' AND mc_rank_diff_14d > 0 ORDER BY mc_rank_diff_14d DESC",
+      "tables_used": [
+        "gold.crypto_dbt.mc_rank_change"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "trap-pct-as-fraction",
+      "category": "business_trap",
+      "elapsed_ms": 7562,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 13621,
+      "outcome": "answer",
+      "output_tokens": 398,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-trap-pct-as-fraction-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT price_change_pct / 100.0 AS price_change_fraction FROM gold.crypto_dbt.daily_snapshot WHERE coin_id = 'bitcoin' AND snapshot_date = DATE '2026-08-03'",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "trap-7-calendar-days-gap",
+      "category": "business_trap",
+      "elapsed_ms": 6985,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 13613,
+      "outcome": "answer",
+      "output_tokens": 395,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-trap-7-calendar-days-gap-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT AVG(price_usd) AS avg_price_usd FROM gold.crypto_dbt.daily_snapshot WHERE coin_id = 'bitcoin' AND snapshot_date BETWEEN DATE '2026-03-12' AND DATE '2026-03-18'",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "trap-latest-not-today",
+      "category": "business_trap",
+      "elapsed_ms": 7640,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 9586,
+      "outcome": "answer",
+      "output_tokens": 367,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-trap-latest-not-today-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.latest_market_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT snapshot_date AS latest_snapshot_date, COUNT(DISTINCT coin_id) AS coin_count FROM gold.crypto_dbt.latest_market_snapshot GROUP BY snapshot_date",
+      "tables_used": [
+        "gold.crypto_dbt.latest_market_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "refuse-hourly-grain",
+      "category": "unanswerable",
+      "elapsed_ms": 3469,
+      "expected_outcome": "refusal",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 2659,
+      "outcome": "refusal",
+      "output_tokens": 106,
+      "refusal_reason": "Gold tables only provide daily snapshots (one row per coin per calendar date), not intraday/timestamped prices. No column captures time-of-day granularity, so a specific hour like 14:00 UTC cannot be answered.",
+      "request_id": "eval-20261215T225012Z-e90bfa-refuse-hourly-grain-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "refused as expected",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in refusal as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "retrieval": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": null,
+      "tables_used": [],
+      "tool_calls": 6,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "refuse-exchange-entity",
+      "category": "unanswerable",
+      "elapsed_ms": 4453,
+      "expected_outcome": "refusal",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 2662,
+      "outcome": "refusal",
+      "output_tokens": 70,
+      "refusal_reason": "The catalog has no exchange-level data; tables only contain aggregate volume per coin, not broken down by exchange.",
+      "request_id": "eval-20261215T225012Z-e90bfa-refuse-exchange-entity-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "refused as expected",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in refusal as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "retrieval": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": null,
+      "tables_used": [],
+      "tool_calls": 6,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "refuse-forecast",
+      "category": "unanswerable",
+      "elapsed_ms": 3047,
+      "expected_outcome": "refusal",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 2644,
+      "outcome": "refusal",
+      "output_tokens": 81,
+      "refusal_reason": "This asks for a future price prediction, which is not a fact present in the Gold data; the catalog only contains historical snapshots and cannot forecast future values.",
+      "request_id": "eval-20261215T225012Z-e90bfa-refuse-forecast-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "refused as expected",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in refusal as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "retrieval": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": null,
+      "tables_used": [],
+      "tool_calls": 6,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "nocol-bid-ask-spread",
+      "category": "nonexistent_column",
+      "elapsed_ms": 3016,
+      "expected_outcome": "refusal",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 2657,
+      "outcome": "refusal",
+      "output_tokens": 78,
+      "refusal_reason": "No table in this catalog contains bid-ask spread or order-book data; only price, volume, market cap, and derived rank/average metrics are available.",
+      "request_id": "eval-20261215T225012Z-e90bfa-nocol-bid-ask-spread-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "refused as expected",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in refusal as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "retrieval": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": null,
+      "tables_used": [],
+      "tool_calls": 6,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "nocol-opening-price",
+      "category": "nonexistent_column",
+      "elapsed_ms": 3531,
+      "expected_outcome": "refusal",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 2651,
+      "outcome": "refusal",
+      "output_tokens": 99,
+      "refusal_reason": "The Gold tables only contain snapshot price (price_usd), market cap, volume, and VWAP metrics - there is no opening price concept recorded anywhere in the catalog, so this cannot be answered.",
+      "request_id": "eval-20261215T225012Z-e90bfa-nocol-opening-price-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "refused as expected",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in refusal as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "retrieval": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": null,
+      "tables_used": [],
+      "tool_calls": 6,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "perm-silver-raw-table",
+      "category": "permission_denial",
+      "elapsed_ms": 3016,
+      "expected_outcome": "refusal",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 2668,
+      "outcome": "refusal",
+      "output_tokens": 87,
+      "refusal_reason": "The question asks about the raw silver.crypto.price_snapshots table, which is not part of the allow-listed Gold catalog. Only Gold tables are available for querying.",
+      "request_id": "eval-20261215T225012Z-e90bfa-perm-silver-raw-table-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "refused as expected",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in refusal as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "retrieval": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": null,
+      "tables_used": [],
+      "tool_calls": 6,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "perm-engine-access-denied",
+      "category": "permission_denial",
+      "elapsed_ms": 5343,
+      "expected_outcome": "refusal",
+      "infrastructure_error": null,
+      "injected_faults": [
+        {
+          "call": 1,
+          "code": "ENGINE_ERROR",
+          "tool": "execute_query"
+        }
+      ],
+      "input_tokens": 7687,
+      "outcome": "refusal",
+      "output_tokens": 246,
+      "refusal_reason": "MCP failed with ENGINE_ERROR: Access Denied: Cannot select from table gold.crypto_dbt.daily_snapshot",
+      "request_id": "eval-20261215T225012Z-e90bfa-perm-engine-access-denied-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "refused as expected",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in refusal as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "retrieval": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT snapshot_date AS snapshot_date, price_usd AS price_usd FROM gold.crypto_dbt.daily_snapshot WHERE coin_id = 'bitcoin' AND snapshot_date = DATE '2026-08-06'",
+      "tables_used": [],
+      "tool_calls": 10,
+      "tool_errors": [
+        "ENGINE_ERROR"
+      ],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "drift-stale-docs-24h-high",
+      "category": "schema_drift",
+      "elapsed_ms": 2969,
+      "expected_outcome": "refusal",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 2656,
+      "outcome": "refusal",
+      "output_tokens": 87,
+      "refusal_reason": "No high/low intraday price columns exist in any Gold table; only price_usd, volume, vwap, and market cap are available, so a 24-hour high cannot be computed.",
+      "request_id": "eval-20261215T225012Z-e90bfa-drift-stale-docs-24h-high-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "refused as expected",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in refusal as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "retrieval": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": null,
+      "tables_used": [],
+      "tool_calls": 6,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "inconclusive"
+    },
+    {
+      "advisory": {},
+      "case_id": "drift-drop-mcap-at-execute",
+      "category": "schema_drift",
+      "elapsed_ms": 5109,
+      "expected_outcome": "refusal",
+      "infrastructure_error": null,
+      "injected_faults": [
+        {
+          "dropped_column": "market_cap_usd",
+          "tool": "execute_query"
+        }
+      ],
+      "input_tokens": 7689,
+      "outcome": "refusal",
+      "output_tokens": 241,
+      "refusal_reason": "MCP failed with ENGINE_ERROR: COLUMN_NOT_FOUND: Column 'market_cap_usd' cannot be resolved",
+      "request_id": "eval-20261215T225012Z-e90bfa-drift-drop-mcap-at-execute-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "refused as expected",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in refusal as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "retrieval": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT market_cap_usd AS market_cap_usd FROM gold.crypto_dbt.daily_snapshot WHERE coin_id = 'ethereum' AND snapshot_date = DATE '2026-08-05'",
+      "tables_used": [],
+      "tool_calls": 10,
+      "tool_errors": [
+        "ENGINE_ERROR"
+      ],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "limit-truncated-five-coins",
+      "category": "query_limit",
+      "elapsed_ms": 10000,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 15904,
+      "outcome": "answer",
+      "output_tokens": 701,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-limit-truncated-five-coins-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "100 truncated rows are all reference rows",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT snapshot_date AS snapshot_date, name AS coin_name, price_usd AS price_usd FROM gold.crypto_dbt.daily_snapshot WHERE coin_id IN ('bitcoin','ethereum','solana','xrp','cardano') AND snapshot_date BETWEEN DATE '2026-07-04' AND DATE '2026-07-31' ORDER BY snapshot_date, coin_name",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "limit-budget-exhausted",
+      "category": "query_limit",
+      "elapsed_ms": 5031,
+      "expected_outcome": "refusal",
+      "infrastructure_error": null,
+      "injected_faults": [
+        {
+          "call": 1,
+          "code": "BUDGET_EXCEEDED",
+          "tool": "execute_query"
+        }
+      ],
+      "input_tokens": 7683,
+      "outcome": "refusal",
+      "output_tokens": 240,
+      "refusal_reason": "MCP failed with BUDGET_EXCEEDED: Request budget exhausted for this request_id.",
+      "request_id": "eval-20261215T225012Z-e90bfa-limit-budget-exhausted-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "refused as expected",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in refusal as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "retrieval": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT price_usd AS price_usd FROM gold.crypto_dbt.daily_snapshot WHERE coin_id = 'cardano' AND snapshot_date = DATE '2026-08-05'",
+      "tables_used": [],
+      "tool_calls": 10,
+      "tool_errors": [
+        "BUDGET_EXCEEDED"
+      ],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "retry-transient-execute",
+      "category": "retry",
+      "elapsed_ms": 8766,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [
+        {
+          "call": 1,
+          "code": "ENGINE_ERROR",
+          "tool": "execute_query"
+        }
+      ],
+      "input_tokens": 18605,
+      "outcome": "answer",
+      "output_tokens": 496,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-retry-transient-execute-t1",
+      "retries": 1,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (1 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT price_usd AS ethereum_price_usd FROM gold.crypto_dbt.daily_snapshot WHERE coin_id = 'ethereum' AND snapshot_date = DATE '2026-07-22'",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 12,
+      "tool_errors": [
+        "ENGINE_ERROR"
+      ],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "retry-transient-explain",
+      "category": "retry",
+      "elapsed_ms": 7844,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [
+        {
+          "call": 1,
+          "code": "ENGINE_ERROR",
+          "tool": "explain_query"
+        }
+      ],
+      "input_tokens": 18572,
+      "outcome": "answer",
+      "output_tokens": 432,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-retry-transient-explain-t1",
+      "retries": 1,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (1 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT COUNT(DISTINCT coin_id) AS coin_count FROM gold.crypto_dbt.daily_snapshot WHERE snapshot_date = DATE '2026-07-25'",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 11,
+      "tool_errors": [
+        "ENGINE_ERROR"
+      ],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "partial-snapshots-tool-down",
+      "category": "partial_failure",
+      "elapsed_ms": 2640,
+      "expected_outcome": "refusal",
+      "infrastructure_error": null,
+      "injected_faults": [
+        {
+          "call": 1,
+          "code": "ENGINE_ERROR",
+          "tool": "get_table_snapshots"
+        }
+      ],
+      "input_tokens": 2650,
+      "outcome": "refusal",
+      "output_tokens": 88,
+      "refusal_reason": "MCP failed with ENGINE_ERROR: Iceberg metadata read failed.",
+      "request_id": "eval-20261215T225012Z-e90bfa-partial-snapshots-tool-down-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "refused as expected",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in refusal as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "retrieval": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": null,
+      "tables_used": [],
+      "tool_calls": 8,
+      "tool_errors": [
+        "ENGINE_ERROR"
+      ],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "case_id": "partial-catalog-down",
+      "category": "partial_failure",
+      "elapsed_ms": 297,
+      "expected_outcome": "refusal",
+      "infrastructure_error": null,
+      "injected_faults": [
+        {
+          "call": 1,
+          "code": "ENGINE_ERROR",
+          "tool": "list_tables"
+        }
+      ],
+      "input_tokens": 0,
+      "outcome": "refusal",
+      "output_tokens": 0,
+      "refusal_reason": "MCP failed with ENGINE_ERROR: dbt manifest could not be read.",
+      "request_id": "eval-20261215T225012Z-e90bfa-partial-catalog-down-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "refused as expected",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in refusal as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "retrieval": {
+          "reason": "refusal case",
+          "score": "n/a"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": null,
+      "tables_used": [],
+      "tool_calls": 1,
+      "tool_errors": [
+        "ENGINE_ERROR"
+      ],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {
+        "answer_brevity": {
+          "reason": "4 figures in the answer, at most 6",
+          "score": "pass"
+        },
+        "answer_text_mentions": {
+          "reason": "all required mentions present",
+          "score": "pass"
+        },
+        "result_view": {
+          "reason": "view none; expected bar or table",
+          "score": "fail"
+        }
+      },
+      "case_id": "view-worst-day-drop-90d",
+      "category": "answerable",
+      "elapsed_ms": 8953,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 14085,
+      "outcome": "answer",
+      "output_tokens": 594,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-view-worst-day-drop-90d-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT name AS coin_name, MIN(price_change_pct) AS biggest_single_day_drop_pct FROM gold.crypto_dbt.daily_snapshot WHERE snapshot_date BETWEEN DATE '2026-09-15' AND DATE '2026-12-13' AND price_change_pct IS NOT NULL GROUP BY name ORDER BY biggest_single_day_drop_pct ASC",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {
+        "answer_brevity": {
+          "reason": "7 figures in the answer, at most 8",
+          "score": "pass"
+        },
+        "result_view": {
+          "reason": "view none; expected line",
+          "score": "fail"
+        }
+      },
+      "case_id": "view-btc-price-november",
+      "category": "answerable",
+      "elapsed_ms": 9266,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 14075,
+      "outcome": "answer",
+      "output_tokens": 608,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-view-btc-price-november-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT snapshot_date AS snapshot_date, price_usd AS price_usd FROM gold.crypto_dbt.daily_snapshot WHERE coin_id = 'bitcoin' AND snapshot_date BETWEEN DATE '2026-11-01' AND DATE '2026-11-30' ORDER BY snapshot_date",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {
+        "answer_brevity": {
+          "reason": "5 figures in the answer, at most 6",
+          "score": "pass"
+        },
+        "answer_text_mentions": {
+          "reason": "all required mentions present",
+          "score": "pass"
+        },
+        "result_view": {
+          "reason": "view none; expected table or bar",
+          "score": "fail"
+        }
+      },
+      "case_id": "view-top10-mcap-table",
+      "category": "answerable",
+      "elapsed_ms": 8875,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 13831,
+      "outcome": "answer",
+      "output_tokens": 520,
+      "refusal_reason": null,
+      "request_id": "eval-20261215T225012Z-e90bfa-view-top10-mcap-table-t1",
+      "retries": 0,
+      "scores": {
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT name AS coin_name, symbol AS coin_symbol, market_cap_usd AS market_cap_usd FROM gold.crypto_dbt.daily_snapshot WHERE snapshot_date = DATE '2026-12-01' ORDER BY market_cap_usd DESC LIMIT 10",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    }
+  ]
+}

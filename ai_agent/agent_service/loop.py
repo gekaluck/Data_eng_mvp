@@ -913,17 +913,14 @@ def check_result_view(view: ResultView, result: ExecutedQuery | None) -> str | N
     if result is None or len(result.rows) < 2:
         return "a view needs at least two result rows"
     columns = list(result.columns)
+    # `columns` orders the table under any view, a chart included.
+    missing = [name for name in view.columns if name not in columns]
+    if missing:
+        return f"unknown columns: {', '.join(missing)}"
+    if len(set(view.columns)) != len(view.columns):
+        return "a column is listed twice"
     if view.kind == "table":
-        if view.x is not None or view.y is not None:
-            return "a table view names columns, not x/y"
-        missing = [name for name in view.columns if name not in columns]
-        if missing:
-            return f"unknown columns: {', '.join(missing)}"
-        if len(set(view.columns)) != len(view.columns):
-            return "a column is listed twice"
         return None
-    if view.columns:
-        return f"a {view.kind} view names x/y, not columns"
     if view.x is None or view.y is None:
         return f"a {view.kind} view needs both x and y"
     for name in (view.x, view.y):

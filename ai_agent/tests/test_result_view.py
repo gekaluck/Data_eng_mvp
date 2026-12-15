@@ -29,6 +29,12 @@ def test_fitting_views_pass():
     assert check_result_view(view("table"), DAILY) is None
     assert check_result_view(view("line", x="snapshot_date", y="price_usd"), DAILY) is None
     assert check_result_view(view("bar", x="symbol", y="price_usd"), DAILY) is None
+    # A chart may also order the table under it; the first paid v4 run sent exactly this.
+    assert check_result_view(
+        view("line", ("snapshot_date", "price_usd"), "snapshot_date", "price_usd"), DAILY
+    ) is None
+    # x/y on a table are ignored, not an error.
+    assert check_result_view(view("table", ("symbol",), "symbol", "price_usd"), DAILY) is None
 
 
 @pytest.mark.parametrize(
@@ -39,7 +45,7 @@ def test_fitting_views_pass():
         (view("line", x="symbol", y="price_usd"), "symbol is not a date column"),
         (view("bar", x="snapshot_date", y="symbol"), "symbol is not numeric"),
         (view("bar", x="symbol"), "a bar view needs both x and y"),
-        (view("line", ("symbol",), "snapshot_date", "price_usd"), "a line view names x/y, not columns"),
+        (view("bar", ("nope",), "symbol", "price_usd"), "unknown columns: nope"),
     ],
 )
 def test_misfitting_views_are_rejected(candidate, reason):
