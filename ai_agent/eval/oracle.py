@@ -15,6 +15,7 @@ from ai_agent.agent_service.contracts import (
     AnswerDecision,
     CriticDecision,
     PlanDecision,
+    ResultView,
     SqlDraft,
 )
 from ai_agent.agent_service.provider import LlmGeneration, LlmUsage
@@ -39,6 +40,21 @@ def reference_tables(sql: str) -> tuple[str, ...]:
 
 def reference_columns(sql: str) -> tuple[str, ...]:
     return tuple(parse_one(sql, read="trino").named_selects)
+
+
+def oracle_view(case: GoldenCase, sql: str | None) -> ResultView | None:
+    """The case's first expected view, laid over the reference columns (D057).
+
+    The loop checks it against the rows like any model's view, so an oracle run proves
+    each expected view can actually be drawn from that case's data.
+    """
+    if not case.expect_view or case.expect_view[0] == "none" or sql is None:
+        return None
+    kind = case.expect_view[0]
+    if kind == "table":
+        return ResultView(kind="table", columns=(), x=None, y=None)
+    columns = reference_columns(sql)
+    return ResultView(kind=kind, columns=(), x=columns[0], y=columns[1])
 
 
 class OracleProvider:
@@ -80,7 +96,11 @@ class OracleProvider:
         elif stage == "critic":
             output = CriticDecision(verdict="pass", reason="Oracle: reference SQL.")
         else:
-            output = AnswerDecision(answer="Oracle answer from the reference result.", caveats=())
+            output = AnswerDecision(
+                answer="Oracle answer from the reference result.",
+                caveats=(),
+                view=oracle_view(case, sql),
+            )
         if not isinstance(output, output_type):
             raise TypeError(f"Oracle produced {type(output).__name__} for {stage}.")
         return LlmGeneration(

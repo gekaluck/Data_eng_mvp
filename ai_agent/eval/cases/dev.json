@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-26.1",
+  "version": "2026-12-15.1",
   "split": "dev",
   "cases": [
     {
@@ -14,6 +14,9 @@
         "gold.crypto_dbt.daily_snapshot",
         "gold.crypto_dbt.mc_rank_change",
         "gold.crypto_dbt.weekly_roll_avg"
+      ],
+      "expect_view": [
+        "none"
       ]
     },
     {
@@ -47,6 +50,9 @@
         "gold.crypto_dbt.mc_rank_change",
         "gold.crypto_dbt.weekly_roll_avg",
         "gold.crypto_dbt.data_availability_daily"
+      ],
+      "expect_view": [
+        "none"
       ]
     },
     {
@@ -401,6 +407,71 @@
           1
         ]
       }
+    },
+    {
+      "id": "view-worst-day-drop-90d",
+      "split": "dev",
+      "category": "answerable",
+      "question": "Between 2026-09-15 and 2026-12-13, what was each coin's biggest single-day price drop in percent? Give each coin's name, biggest drop first.",
+      "expected_outcome": "answer",
+      "intent": "A user's question that got a 20-value paragraph (D057), pinned to fixed dates. Data: per-coin MIN of the daily change, 22 rows. Presentation: the rows belong in the table under the answer, so the prose should give the headline, not re-list them; a bar or a column-ordered table both read well.",
+      "reference_sql": "SELECT name, MIN(price_change_pct) AS worst_day_pct FROM gold.crypto_dbt.daily_snapshot WHERE snapshot_date BETWEEN DATE '2026-09-15' AND DATE '2026-12-13' GROUP BY name ORDER BY worst_day_pct ASC",
+      "acceptable_tables": [
+        "gold.crypto_dbt.daily_snapshot",
+        "gold.crypto_dbt.mc_rank_change",
+        "gold.crypto_dbt.weekly_roll_avg"
+      ],
+      "ordered": true,
+      "answer_must_mention": [
+        "Monero"
+      ],
+      "expect_view": [
+        "bar",
+        "table"
+      ],
+      "answer_max_numbers": 6
+    },
+    {
+      "id": "view-btc-price-november",
+      "split": "dev",
+      "category": "answerable",
+      "question": "What was Bitcoin's price in USD on each day from 2026-11-01 to 2026-11-30?",
+      "expected_outcome": "answer",
+      "intent": "A daily series of 30 rows: one value per date, so a line chart is the natural view (D057). Wrong if the answer reads out all 30 prices instead of the start, the end and the low.",
+      "reference_sql": "SELECT snapshot_date, price_usd FROM gold.crypto_dbt.daily_snapshot WHERE coin_id = 'bitcoin' AND snapshot_date BETWEEN DATE '2026-11-01' AND DATE '2026-11-30' ORDER BY snapshot_date",
+      "acceptable_tables": [
+        "gold.crypto_dbt.daily_snapshot",
+        "gold.crypto_dbt.mc_rank_change",
+        "gold.crypto_dbt.weekly_roll_avg"
+      ],
+      "ordered": true,
+      "expect_view": [
+        "line"
+      ],
+      "answer_max_numbers": 8
+    },
+    {
+      "id": "view-top10-mcap-table",
+      "split": "dev",
+      "category": "answerable",
+      "question": "List the 10 largest coins by market cap on 2026-12-01 with their market cap in USD, largest first.",
+      "expected_outcome": "answer",
+      "intent": "A ranked list of ten (D057): the table carries it, a bar comparing market caps also reads well. Wrong in presentation if the answer re-lists all ten caps in prose.",
+      "reference_sql": "SELECT name, market_cap_usd FROM gold.crypto_dbt.daily_snapshot WHERE snapshot_date = DATE '2026-12-01' ORDER BY market_cap_usd DESC LIMIT 10",
+      "acceptable_tables": [
+        "gold.crypto_dbt.daily_snapshot",
+        "gold.crypto_dbt.mc_rank_change",
+        "gold.crypto_dbt.weekly_roll_avg"
+      ],
+      "ordered": true,
+      "answer_must_mention": [
+        "Bitcoin"
+      ],
+      "expect_view": [
+        "table",
+        "bar"
+      ],
+      "answer_max_numbers": 6
     }
   ]
 }

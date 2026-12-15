@@ -5,7 +5,12 @@ import json
 
 from ai_agent.eval.cases import GoldenCase, GoldenSet, load_golden_set
 from ai_agent.eval.faults import FaultInjectingGateway
-from ai_agent.eval.oracle import OracleProvider, reference_columns, reference_tables
+from ai_agent.eval.oracle import (
+    OracleProvider,
+    oracle_view,
+    reference_columns,
+    reference_tables,
+)
 from ai_agent.eval.report import render_comparison, render_run, summarize_run
 from ai_agent.eval.runner import allow_list_sha256, run_cases
 from ai_agent.tests.eval_fixtures import TABLE, CannedGateway, CannedTools, executed
@@ -124,6 +129,7 @@ def test_report_and_comparison_render():
     assert summary["heldout"]["trials"] == 1
     markdown = render_run(run)
     assert "## Pins" in markdown and "broken" in markdown
+    assert "## Advisory misses (not part of the verdict)" in markdown
     worse = _run(OracleProvider(CASES), WrongNumberTools()).model_dump(mode="json")
     comparison = render_comparison(worse, run)
     assert "| `price` |" in comparison
@@ -168,7 +174,8 @@ def test_all_zero_reference_is_skipped_unless_the_case_allows_it():
 
 # Local Gold coverage when the set was written (I22). A case dated outside it measures
 # the pipeline's lag, not the agent. Move the upper bound only after Gold has caught up.
-LOCAL_GOLD_COVERAGE = ("2026-01-14", "2026-08-10")
+# Raised from 2026-08-10 for golden set 2026-12-15.1 (D057): Gold ran to 2026-12-14 then.
+LOCAL_GOLD_COVERAGE = ("2026-01-14", "2026-12-14")
 
 
 def test_case_dates_stay_inside_local_gold_coverage():
@@ -215,3 +222,19 @@ def test_comparison_flags_a_different_scored_case_set():
     comparison = render_comparison(full, subset)
     assert f"scored cases differ (only before: `{dropped}`)" in comparison
     assert "scored cases differ" not in render_comparison(full, full)
+
+
+def test_oracle_view_lays_the_expected_kind_over_the_reference_columns():
+    def case(*expect_view):
+        return GoldenCase.model_validate({
+            "id": "view-case", "split": "dev", "category": "answerable", "question": "q",
+            "expected_outcome": "answer", "intent": "test", "reference_sql": "SELECT 1",
+            "acceptable_tables": ("gold.crypto_dbt.daily_snapshot",), "expect_view": expect_view,
+        })
+
+    sql = "SELECT snapshot_date, price_usd FROM t"
+    assert oracle_view(case(), sql) is None
+    assert oracle_view(case("none"), sql) is None
+    assert oracle_view(case("table", "bar"), sql).kind == "table"
+    line = oracle_view(case("line"), sql)
+    assert (line.kind, line.x, line.y) == ("line", "snapshot_date", "price_usd")

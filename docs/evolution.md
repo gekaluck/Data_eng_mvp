@@ -470,3 +470,18 @@ wrong once it is later than a day. I had moved the orchestrator off a guessed sl
 November (D047) and left the capture on one. Now the capture has six tries a day and a
 cheap way to know it's already done (D053). The lesson is the same one as D047, one step
 upstream: don't fix a schedule you don't control by picking a better time.
+
+The web UI grew from a chat box into three tabs in a day: Market (D052) and Data health
+(D055) are fixed views that never touch a model, and then answers learned to show their
+rows (D057). What prompted the last one was an answer that was right and hard to read: a
+paragraph of twenty percentages. The rows had been in the envelope since D049, folded away
+under Evidence. The fix that mattered most needed no model at all, just a table where the
+reader was already looking. The model only gets to say how to arrange it, by naming
+columns, and code checks that against the rows before anything is drawn. I wanted a chart
+to be no more able to lie than the table under it.
+
+The same day I closed a bug report as "working as designed" that wasn't. "It breaks after
+I ask something" turned out to mean the page, not the service: the Market tab had given the
+Ask view the id the Ask button already used, so every question wiped the view (I36). I had
+checked the logs, found the requests answered, and stopped there. The user had described
+exactly what they saw, and I didn't go and look at it.

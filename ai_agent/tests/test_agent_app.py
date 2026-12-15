@@ -192,7 +192,7 @@ def test_root_redirects_to_the_bundled_web_ui():
     assert root.headers["location"] == "/ui/"
     assert page.status_code == 200
     assert page.headers["content-type"].startswith("text/html")
-    assert '<script src="app.js"></script>' in page.text
+    assert '<script type="module" src="app.js"></script>' in page.text
     assert script.status_code == 200
     # The page talks only to its own origin; no external URLs or CDNs.
     assert '"/v1/questions"' in script.text
@@ -204,7 +204,8 @@ def test_root_redirects_to_the_bundled_web_ui():
 
 
 @pytest.mark.parametrize(
-    "script_name", ["app.js", "main.js", "market.js", "charts.js", "dom.js", "health.js"]
+    "script_name",
+    ["app.js", "main.js", "market.js", "charts.js", "dom.js", "health.js", "format.js", "results.js"],
 )
 def test_every_ui_script_is_served_local_only_and_never_parses_html(script_name):
     app = create_app(FakeAgent())

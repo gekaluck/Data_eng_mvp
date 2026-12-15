@@ -1,6 +1,7 @@
 """Bounded state machine for one-shot natural-language lakehouse questions."""
 
 import asyncio
+import re
 import sys
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -17,6 +18,7 @@ from ai_agent.agent_service.contracts import (
     CriticDecision,
     ExplorationContext,
     PlanDecision,
+    ResultView,
     SqlDraft,
 )
 from ai_agent.agent_service.mcp_tools import (
@@ -415,8 +417,20 @@ class AgentLoop:
                     caveats.extend(
                         caveat for caveat in answered.caveats if caveat not in caveats
                     )
+                    view = answered.view
+                    if view is not None:
+                        problem = check_result_view(view, result)
+                        if problem is not None:
+                            # A bad view costs the chart, never the answer.
+                            trace.event(
+                                "result_view_rejected",
+                                stage="answer",
+                                metadata={"reason": problem},
+                            )
+                            view = None
                     return AgentResponse(
                         answer=answered.answer,
+                        result_view=view,
                         sql=last_sql,
                         tables_used=tables_used,
                         **_result_evidence(result),
@@ -869,6 +883,66 @@ class AgentLoop:
             request_id=request_id,
             model_id=self._provider.model_id(request.profile),
         )
+
+
+MAX_BAR_ROWS = 30
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
+
+
+def _is_number(value: Any) -> bool:
+    # Decimals arrive over MCP as JSON strings, so numeric strings count.
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int | float):
+        return True
+    if isinstance(value, str):
+        try:
+            float(value)
+        except ValueError:
+            return False
+        return True
+    return False
+
+
+def check_result_view(view: ResultView, result: ExecutedQuery | None) -> str | None:
+    """Why the model's view does not fit the rows it describes, or None when it fits.
+
+    The view only names columns; this checks the names exist and the values have the
+    type the chart needs, so the UI never draws something the result cannot support.
+    """
+    if result is None or len(result.rows) < 2:
+        return "a view needs at least two result rows"
+    columns = list(result.columns)
+    if view.kind == "table":
+        if view.x is not None or view.y is not None:
+            return "a table view names columns, not x/y"
+        missing = [name for name in view.columns if name not in columns]
+        if missing:
+            return f"unknown columns: {', '.join(missing)}"
+        if len(set(view.columns)) != len(view.columns):
+            return "a column is listed twice"
+        return None
+    if view.columns:
+        return f"a {view.kind} view names x/y, not columns"
+    if view.x is None or view.y is None:
+        return f"a {view.kind} view needs both x and y"
+    for name in (view.x, view.y):
+        if name not in columns:
+            return f"unknown column: {name}"
+    xs = [row[columns.index(view.x)] for row in result.rows]
+    ys = [row[columns.index(view.y)] for row in result.rows]
+    if not all(value is None or _is_number(value) for value in ys) or all(
+        value is None for value in ys
+    ):
+        return f"{view.y} is not numeric"
+    if view.kind == "line":
+        if not all(isinstance(value, str) and _ISO_DATE.match(value) for value in xs):
+            return f"{view.x} is not a date column"
+        if len(set(xs)) != len(xs):
+            return f"{view.x} repeats a date; a line has one series"
+    elif len(result.rows) > MAX_BAR_ROWS:
+        return f"a bar view takes at most {MAX_BAR_ROWS} rows"
+    return None
 
 
 def _result_evidence(result: ExecutedQuery | None) -> dict[str, Any]:

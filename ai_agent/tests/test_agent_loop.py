@@ -10,6 +10,7 @@ from ai_agent.agent_service.contracts import (
     AnswerDecision,
     CriticDecision,
     PlanDecision,
+    ResultView,
     SqlDraft,
 )
 from ai_agent.agent_service.loop import AgentLoop
@@ -506,6 +507,25 @@ def test_truncation_is_always_propagated_as_a_terminal_caveat():
     assert result.answer is not None
     assert any("truncated" in caveat for caveat in result.caveats)
     assert result.result_truncated is True
+
+
+def test_a_fitting_view_is_kept_and_a_misfitting_one_dropped():
+    two_rows = (("BTC",), ("ETH",))
+    good = ResultView(kind="table", columns=("symbol",), x=None, y=None)
+    bad = ResultView(kind="line", columns=(), x="symbol", y="symbol")
+    for proposed, expected in ((good, good), (bad, None)):
+        provider = FakeProvider(
+            plan=[plan()],
+            draft=[draft()],
+            answer=[AnswerDecision(answer="Two coins.", caveats=(), view=proposed)],
+        )
+        tools = FakeTools(executions=[executed(rows=two_rows)])
+
+        result = run(AgentLoop(provider, FakeGateway(tools)))
+
+        # A view that does not fit costs the chart, never the answer.
+        assert result.answer == "Two coins."
+        assert result.result_view == expected
 
 
 def test_check_rejects_extra_columns_and_tableless_queries():

@@ -5,7 +5,7 @@
 // data produced is inserted with textContent and never parsed as HTML, so an answer or a
 // cell value can't inject markup into the page (a test enforces this).
 
-"use strict";
+import { renderResult } from "./results.js";
 
 const API_URL = "/v1/questions";
 const HEALTH_URL = "/health";
@@ -128,6 +128,7 @@ function renderEnvelope(container, data, seconds) {
   if (data.answer) {
     container.classList.add("answered");
     container.appendChild(el("p", "answer", data.answer));
+    renderResult(container, data);
   } else {
     container.classList.add("refused");
     container.appendChild(el("p", "refusal-title", "Not answered"));

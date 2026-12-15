@@ -282,14 +282,25 @@ export function lineChart(container, { points, domain, format, label, height = 2
  *
  * items: [{key, label, value, detail?: string}]
  * format: value -> signed string; onSelect(item): optional click/Enter handler
+ * labelWidth: room for the names left of zero (wider for names than for symbols)
  */
-export function divergingBars(container, { items, format, label, onSelect, selectedKey }) {
+export function divergingBars(
+  container,
+  { items, format, label, onSelect, selectedKey, labelWidth = 64 }
+) {
   container.replaceChildren();
   container.classList.add("chart");
   const width = Math.max(container.clientWidth, 280);
   const rowH = 26;
   const barH = 16;
-  const margin = { top: 6, right: 64, bottom: 6, left: 64 };
+  // Names sit on the far side of zero, so when every bar is negative they need the room
+  // on the right instead.
+  const allNegative = items.every((i) => i.value < 0);
+  const margin = {
+    top: 6, bottom: 6,
+    left: allNegative ? 64 : labelWidth,
+    right: allNegative ? Math.max(64, labelWidth) : 64,
+  };
   const height = margin.top + margin.bottom + items.length * rowH;
   const plotW = width - margin.left - margin.right;
 
