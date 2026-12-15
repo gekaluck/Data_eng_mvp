@@ -286,7 +286,7 @@ class TestDagIntegrity:
         # Start just before midnight so get_next() returns this day's capture slot.
         day_start = datetime(2026, 11, 24, tzinfo=timezone.utc)
         capture_slot = croniter(_capture_cron_from_workflow(), day_start - timedelta(seconds=1)).get_next(datetime)
-        assert capture_slot.date() == day_start.date(), "expected the capture to fire once on this UTC day"
+        assert capture_slot.date() == day_start.date(), "expected the capture's first slot to fall on this UTC day"
 
         worst_wait = 0.0
         landed = capture_slot

@@ -7,12 +7,19 @@ name: Daily CoinCap capture
 
 on:
   schedule:
-    # 00:30 UTC daily — after the day has settled. Cron is always UTC.
-    - cron: "30 0 * * *"
+    # Every 4 hours at :17 UTC — six attempts per UTC day (D053). GitHub starts
+    # scheduled runs hours late (14–22h by December 2026), and with one daily slot
+    # a whole UTC day could pass with no run at all: 2026-12-03 did (I35). Only the
+    # first run of a day captures; the rest find today's object in the bucket and
+    # exit before calling CoinCap, so they cost no API credits. :17 avoids the top
+    # of the hour, when GitHub's scheduler is busiest. Cron is always UTC.
+    # dags/coincap_regular_orchestrator.py mirrors this value (CAPTURE_CRON_UTC);
+    # tests/test_dag_integrity.py fails if the two disagree.
+    - cron: "17 */4 * * *"
   workflow_dispatch:
     inputs:
       date:
-        description: "Optional capture date (YYYY-MM-DD, UTC). Blank = today."
+        description: "Optional capture date (YYYY-MM-DD, UTC). Blank = today. Relabels live data; skipped if that date already exists."
         required: false
         default: ""
 

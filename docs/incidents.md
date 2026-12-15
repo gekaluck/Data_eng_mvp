@@ -1014,3 +1014,51 @@ be an advanced function: the shell quietly takes any short flag that prefixes `-
 for the bug to show. A command that does the main thing and then silently stops short is
 easy to read as "working". `-Wait` existed to make the end visible, but it sat on the
 step that never ran.
+
+---
+
+## I35 — Drift carried the capture past a whole UTC day, so 2026-12-03 was never captured
+**Date**: 2026-12-15 · **Status**: fixed (this PR); the day was rebuilt from history (D054)
+
+**Symptom**: Coverage listed **2026-12-03** as never captured, next to 2026-10-11 (I29). The
+runbook filed both as "days GitHub dropped". The capture workflow showed no failure: every
+run in December was green.
+
+**Root cause**: Not a dropped run this time, but drift. The cron is `30 0 * * *`, and the run
+starts (`gh run list --workflow daily-capture.yml`) had grown later every day:
+
+| Run | Started (UTC) | Late by |
+|-----|---------------|---------|
+| 46691380789 | 2026-12-01 16:27 | 16.0h |
+| 46979176346 | 2026-12-02 21:53 | 21.4h |
+| 47242633805 | 2026-12-04 01:20 | 24.8h after the 12-03 slot |
+
+27.5 hours passed between two runs, and no run started during 2026-12-03 UTC. The script
+labels its snapshot with the UTC date *at fetch time* (`datetime.now(timezone.utc).date()`),
+which is right for a live endpoint, so the 01:20 run filed its data as 12-04. Nothing ever
+asked for 12-03. GitHub's run list cannot say whether the 12-03 slot ran 24.8h late or was
+dropped and the 12-04 slot ran 0.8h late. Either way the outcome is the same. Drift
+fell back to 7.7–15.1h by 12-05 → 12-14, but any day it passes 24h, a day goes missing.
+
+I30 and the capture doc had already noted that drift "would only cross a day boundary past
+~23.5h", and drift had been at 9.8h only nine days before. The single daily slot was the
+weak point: one run per day means one chance per day, and GitHub controls the timing.
+
+**Fix**: The workflow now fires every four hours (`17 */4 * * *`, six slots per UTC day),
+and only the first run of a day captures (D053). Before any CoinCap call, the script lists
+today's exact key and exits 0 if it's there, so the other five runs cost no API credits.
+The upload uses `IfNoneMatch="*"`, so a run can never replace a snapshot that is already
+there. The existence check needs `s3:ListBucket` on the writer key. Until the grant is in
+place, the check gets AccessDenied, warns, and captures anyway (fail open). That spends
+credits but never loses a day. `tests/test_capture_daily_snapshot.py` covers the skip, the
+fail-open path and the conditional write.
+
+2026-12-03 itself was rebuilt from `/assets/{id}/history` at reduced fidelity (price and
+market cap only; see D054). 2026-10-11 stays as I29 left it.
+
+**Lesson**: "Late, never early" made drift look harmless, since the date label is taken
+at fetch time. But a scheduler that may start a job anywhere in the next day gives no
+guarantee for any particular day. Fixing the label (a `--date` from the slot) would have
+filed a live 12-04 price under 12-03, which is I10 in another form. Giving every day more
+than one chance, and making the extra chances free, does fix it. Two gaps had been
+written down under one cause. Only the run timestamps told them apart.

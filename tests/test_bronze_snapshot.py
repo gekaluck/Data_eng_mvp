@@ -122,6 +122,12 @@ def test_mislabelled_accepts_a_same_day_cloud_capture():
     assert find_mislabelled_snapshots([healthy]) == []
 
 
+def test_mislabelled_accepts_a_cloud_capture_late_in_its_day():
+    """D053: the capture's first successful run can land at any hour of the day it labels."""
+    healthy = _provenance(date(2026, 12, 3), datetime(2026, 12, 3, 23, 50, tzinfo=timezone.utc))
+    assert find_mislabelled_snapshots([healthy]) == []
+
+
 def test_mislabelled_accepts_a_next_day_scheduled_run():
     """A scheduled local DAG run fires after its logical day ends — ~24h of lag."""
     healthy = _provenance(date(2026, 7, 28), datetime(2026, 7, 29, 0, 5, tzinfo=timezone.utc))

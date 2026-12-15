@@ -2206,6 +2206,148 @@ hand-written SVG in `ui/charts.js`, with no library.
 **Revisit if**: a view needs more than one window of daily rows per coin (the 500-row cap),
 the page grows past a few chart types, or the UI leaves loopback (D049's condition).
 
+---
+
+## D053 — The Capture Tries Every Four Hours and Skips Once the Day Is Captured
+**Date**: 2026-12-15
+**Status**: accepted (amends D026's single daily slot)
+
+**Decision**: `.github/workflows/daily-capture.yml` runs on `17 */4 * * *`, six slots per UTC
+day, instead of `30 0 * * *`. `scripts/capture_daily_snapshot.py` decides whether a run
+does anything:
+
+1. Before any CoinCap call, it lists the exact key for today. If the key exists, it logs
+   and exits 0.
+2. Otherwise it fetches and uploads with `IfNoneMatch="*"` (an S3 conditional write), so
+   an existing snapshot is never replaced. A 412 from that write counts as "already
+   captured" and exits 0.
+3. The check needs **`s3:ListBucket`** on the writer key. Without it, the check gets
+   AccessDenied, logs a warning and captures anyway (fail open). Any other bucket error
+   still fails the run.
+
+The date label is unchanged: the UTC wall-clock date at fetch time (I6, I10).
+
+**Why**:
+
+- **One slot gave one chance a day, and drift used it up.** Drift reached 21.4h on 12-02,
+  and no run started during 2026-12-03 UTC (I35). With six slots, a day is lost only if
+  all six land outside it. Under uniform drift each slot moves together, four hours apart,
+  so several land in every day.
+- **The extra runs have to be free, or the fix becomes a cost problem.** A capture costs
+  about 2 CoinCap credits, against a 500-credit monthly free tier. Six captures a day would
+  be ~372 credits a month. With the check, the day's first run pays and the other five
+  are a bucket listing.
+- **Keep the first snapshot, not the last.** The first run of a day is the one closest to
+  the start of the day it labels. The conditional write makes "first wins" hold even when
+  the check can't run, so a missing grant changes cost, never data.
+- **Fail open on a missing permission.** A capture that refuses to run without the grant
+  would bring back the failure this decision is for. A warning in the log, and the credit
+  meter, make the missing grant visible without losing a day.
+- **`s3:ListBucket`, not `s3:GetObject`.** Listing one exact key answers "does it exist?"
+  and still doesn't let the writer read data. `HeadObject` needs `GetObject`, and without
+  `ListBucket` a missing key returns 403, not 404, so the answer would be ambiguous.
+
+**Consequences**:
+- The orchestrator's mirror (`CAPTURE_CRON_UTC`) follows the new cron. Its hourly poll
+  (D047) already handles a capture landing at any hour.
+- GitHub Actions minutes go from ~31 to ~186 runs a month. Free on a public repo; each run
+  is under a minute.
+- Until `s3:ListBucket` is granted, the worst case is six captures a day, ~372 credits a
+  month. In December 2026 the 12-03 history repair (D054) adds ~40 calls on top, ~412 of 500.
+- A manual dispatch with `--date` for a date that already exists now does nothing, where
+  it used to overwrite. That is safer: `--date` relabels live data (I6), so overwriting a
+  real day with it was never correct.
+- The 60-day inactivity rule still applies. Six scheduled runs a day don't count as repo
+  activity.
+
+**Alternatives considered**:
+- **Label the snapshot with the scheduled slot's date** instead of the fetch date. That
+  would have filed live 12-04 prices under 12-03, the I10 mislabelling in another form.
+- **Run every hour.** Twenty-four chances a day doesn't help: four-hour spacing already
+  covers the day several times over, and hourly runs crowd GitHub's queue for nothing.
+- **Mark "captured" in a GitHub Actions cache or artifact.** Avoids the IAM change, but
+  adds a second source of truth that can disagree with the bucket, the only one that matters.
+- **Move the capture off GitHub Actions** (a cloud scheduler with timing guarantees). It
+  fixes drift at the source, but brings a new service and account for a once-a-day call.
+
+**Revisit if**: a UTC day is missed with six slots in place, the CoinCap credit meter shows
+more than one capture a day after the grant, or GitHub's scheduled runs start being dropped
+in batches rather than drifting.
+
+---
+
+## D054 — One Missed Recent Day Is Repaired From History; Wider Gaps Still Stay
+**Date**: 2026-12-15
+**Status**: accepted (narrows D032 for a single recent day; D032 still holds for the gaps
+it names)
+
+**Decision**: 2026-12-03, the one day the capture missed between two captured days, is
+rebuilt from CoinCap's history endpoints by a one-off script,
+`scripts/repair_day_from_history.py`, using the pure logic in `dags/utils/history_repair.py`.
+It writes one Bronze snapshot in the captured layout. Silver and both Golds are then run by
+hand for that day and the 30 days after it. The script takes the two neighbouring captured days'
+coin list and metadata. For each coin it fetches the 15-minute price and market-cap points
+nearest the instant **halfway between the neighbours' fetch times** (2026-12-03 11:37
+UTC). It checks each price against the neighbours and writes nothing unless every coin passes.
+2026-10-11 stays a gap.
+
+**Why**:
+
+- **One day is cheap, and it sits in the data people now look at.** The Market tab
+  (D052) draws 14/60/180-day lines. A missing day in the middle of the most recent two weeks
+  breaks every one of them, nulls the next day's 1-day change, and the 14- and 30-day
+  rank moves that land on it. Roughly 40 small history calls, each returning a few points,
+  are worth that. D032 rejected an 87-day fill (a year of quota for a hole of three-fifths
+  empty columns) and a 4-day March fill nobody queries. Neither reasoning applies to one
+  recent day.
+- **The midpoint instant, not the daily point.** A captured day is a point-in-time
+  `/assets` price at whatever hour the capture ran. CoinCap's `d1` history point is the
+  price at 00:00 UTC. Dec 2's capture ran at 21:53 UTC, so a `d1` Dec 3 would sit two
+  hours after it. Dec 3 would read almost flat, and Bitcoin's ~10% fall that day would
+  land entirely on Dec 4. The midpoint of the neighbours' fetch times spaces the three
+  observations evenly (14 h and 13.7 h apart). Asking for half an hour of 15-minute points
+  around it keeps every response to a few points, and so to few credits.
+- **Honest about what it is.** Volume, VWAP and 24h change stay null, because history
+  doesn't provide them (D024) and inventing them is the I11 mistake. `fetched_at_utc` is
+  the real repair time, so the provenance audit (D033) shows the day as fetched late. The
+  coverage report lists it as "repaired from history", not as captured.
+- **Metadata from a neighbour.** Silver upserts each coin's `symbol`, `name`,
+  `max_supply` from every day it processes. A repaired day with null metadata would
+  overwrite good values until the next capture. They are copied from the day after, and
+  `supply` is that day's market cap divided by price.
+- **Bronze only, processed by hand.** The writer key for the capture bucket lives only in
+  GitHub, and the capture bucket's meaning is "what the capture fetched". So the repair
+  writes local Bronze, and the orchestrator, which only retries captured dates, never
+  touches it. If Bronze were ever rebuilt from the capture bucket, the day would have to be
+  repaired again. Silver keeps it either way (D028).
+
+**Alternatives considered**:
+
+- **Restore the retired history backfill DAGs (D050).** They wrote separate history tables
+  and merged them into Silver through a two-stage plan, which is much more machinery for
+  one day. It also covers every coin Silver has ever seen (25 rows on the July repairs, I17).
+- **Use the `d1` points.** Cheaper to reason about, but wrong in time, as above.
+- **A free exchange API (D032's alternative).** One exchange's prices next to CoinCap's
+  aggregate: a provenance change, not a repair.
+- **Leave it.** D032's default, and still right for anything wider or older.
+
+**Consequences**:
+
+- The 2026-12-03 repair took 41 successful calls: two per coin (40), plus one discarded
+  `d1` probe on Bitcoin that settled the `d1` question. Four more requests were refused
+  with the per-minute 429 and returned no data. Every price came out within 18% of its
+  neighbours' mean; Zcash moved most, at 715 between 780 and 957. CoinCap's responses
+  carry rate-limit headers but no credit count, so the credit cost was not measured.
+- The prevention lives elsewhere: the capture's scheduling drift is what missed the day
+  (I35). Its fix (D053) makes a repair rarely needed.
+- The runbook's "Repair a day the capture missed" is the procedure. It needs both
+  neighbours in Bronze, a person deciding the credits are worth it, and a manual Silver +
+  Gold run, because the orchestrator won't schedule a date that isn't in the capture.
+
+**Revisit if**: repairs become routine (then the capture is still broken, so fix that
+instead), a gap is wider than a day or two, or CoinCap's history endpoints change what they
+return.
+
 ## D055 — The Web UI Gets a Data Health Page; Known Gaps Are Listed in Code
 **Date**: 2026-12-15
 **Status**: accepted (builds on D052)
