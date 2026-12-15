@@ -2205,3 +2205,71 @@ hand-written SVG in `ui/charts.js`, with no library.
 
 **Revisit if**: a view needs more than one window of daily rows per coin (the 500-row cap),
 the page grows past a few chart types, or the UI leaves loopback (D049's condition).
+
+## D055 — The Web UI Gets a Data Health Page; Known Gaps Are Listed in Code
+**Date**: 2026-12-15
+**Status**: accepted (builds on D052)
+
+**Decision**: The web UI gains a third tab, **Data health**. It answers three questions:
+how fresh is the data, which days are thin or missing, and do we know why. Its data comes
+from `GET /v1/views/health` (`ai_agent/agent_service/health.py`), two fixed queries over
+Gold's `data_availability_daily` through MCP `execute_query`, with no model, under one
+`ui-view-health-…` request id. The page shows four tiles (latest data and its lag, the
+latest day's row counts, days with data, and what needs a look), a calendar with one
+square per day and one row per month, a table of every stretch without full detail, and
+the latest day's row count in each Silver and Gold table.
+
+- **Runs, not days.** The coverage table has one row per calendar day (336 today) and
+  would pass the 500-row cap in 2027. The query groups consecutive days in the same state
+  into runs (gaps and islands, 16 today) and the page expands them back into days.
+- **Five states.** *Full detail*; *price and market cap only* (an available day without
+  volume, i.e. rebuilt from price history, D024); *partial* (a layer short of rows);
+  *missing*; and *not processed yet* (the newest missing stretch, ending on the day the
+  table was last built). Freshness compares the latest date with data to today's UTC date:
+  0–1 days is current, because the capture runs once a UTC day and can start hours late;
+  2 is behind; 3 or more is stale.
+- **Known gaps are a short list in `health.py`.** The coverage table can say a day is
+  missing but not why; the reasons live in this log. So `KNOWN_GAPS` lists the three
+  understood stretches (2026-03-15 → 03-18 and 04-08 → 07-03, D032; 2026-10-11, I29), each
+  with its reference. A missing stretch that matches none of them shows in red as "no reason
+  recorded". Partial days always count as needing a look.
+- **Colour means how much data, and red means act.** Filled blue is data (a lighter blue
+  for price-only days), an empty outline is a known gap, amber is partial and red is
+  unexplained. The fills pass the dataviz validator's colour-blind and normal-vision
+  checks; the amber is the reserved warning colour and is under 3:1 by design. Every
+  state is also named in the legend, the hover readout and the table.
+
+**Why**:
+
+- **An admin needs to see a new hole without reading SQL.** Before this, a missed capture
+  surfaced when a chart looked odd or the coverage report was run by hand. On this page a
+  new gap is the only red square.
+- **A calendar, not a strip.** At a year across one row, a single missing day is under
+  3px wide. One row per month keeps every day about 20px and pointable, and keyboard
+  arrows step through days.
+- **Gaps we chose to keep shouldn't look like alarms.** Painting the 87-day pause red
+  would make the page permanently alarming and teach the reader to ignore it.
+
+**Alternatives considered**:
+
+- **Record the reason in the data** (a seed table of known gaps joined in dbt). It keeps
+  the explanation next to the coverage and lets the agent cite it too. It is the better home
+  if the list grows or the agent needs it; for three entries it is a model change, a seed,
+  a test and a rebuild to say what the docs already say.
+- **One row per day from SQL.** Simpler, but it breaks at the row cap in a few months.
+- **Show Bronze and the capture bucket too.** That would catch a capture that arrived but
+  never reached Silver. The MCP allow-list stops at Gold on purpose; widening it is its own
+  decision. `scripts/coverage_report.py` remains the tool for that.
+- **Agent activity from the trace logs** (questions per day, refusals). Useful, but a
+  different audience from data health; left for later.
+
+**Consequences**:
+
+- A new permanent gap needs a `KNOWN_GAPS` entry with its decision or incident, or the
+  page keeps flagging it. That is the intended pressure.
+- Opening the tab needs MCP and Trino up, like the other two tabs.
+- The coverage table is rebuilt only when dbt runs, so "not processed yet" covers days the
+  pipeline hasn't reached; the freshness tile is what says how late that is.
+
+**Revisit if**: `KNOWN_GAPS` grows past a handful or the agent needs the reasons (move them
+into a dbt seed), the admin view needs Bronze, or the UI leaves loopback (D049).

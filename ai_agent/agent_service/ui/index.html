@@ -14,6 +14,7 @@
       <nav class="tabs" aria-label="Views">
         <a href="#ask" data-tab="ask">Ask</a>
         <a href="#market" data-tab="market">Market</a>
+        <a href="#health" data-tab="health">Data health</a>
       </nav>
       <p class="coverage">
         Daily snapshots have gaps, notably 8 April to 3 July 2026, so a question about
@@ -78,8 +79,20 @@
             <select id="coin"><option value="bitcoin">Bitcoin (BTC)</option></select>
           </label>
         </div>
-        <p class="market-status" role="status"></p>
+        <p class="market-status view-status" role="status"></p>
         <div class="panels"></div>
+      </section>
+
+      <section class="view" id="health" aria-label="Data health" hidden>
+        <p class="lede">
+          How fresh the Gold data is, and which days are thin or missing and why. Read
+          from the coverage table through the same governed data service; no model involved.
+        </p>
+        <div class="filters">
+          <button type="button" class="refresh" data-refresh>Refresh</button>
+        </div>
+        <p class="view-status" role="status"></p>
+        <div class="panels panels-single"></div>
       </section>
     </main>
   </div>

@@ -90,6 +90,7 @@ python -m ai_agent.agent_service
 Open `http://127.0.0.1:8010/` for the local web UI: ask a question and see the answer or
 refusal with its SQL, rows and caveats (D049). Its **Market** tab shows the latest
 snapshot and 14/60/180-day moves from fixed queries through MCP, with no model (D052).
+Its **Data health** tab shows freshness and which days are thin or missing, and why (D055).
 The agent endpoint is
 `POST http://127.0.0.1:8010/v1/questions`; it connects only to the MCP
 endpoint at `http://127.0.0.1:8000/mcp`. `fast` pins `claude-sonnet-5` with low effort and a

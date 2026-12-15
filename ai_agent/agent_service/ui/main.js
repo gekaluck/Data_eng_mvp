@@ -1,10 +1,15 @@
-// Tab routing for the web UI: #ask (default) and #market. Each view keeps its own
+// Tab routing for the web UI: #ask (default), #market and #health. Each view keeps its own
 // state while hidden, so switching back to Ask keeps the conversation on screen.
 
+import { showHealth } from "./health.js";
 import { showMarket } from "./market.js";
 
 const page = document.getElementById("page");
-const views = { ask: document.getElementById("ask"), market: document.getElementById("market") };
+const views = {
+  ask: document.getElementById("ask"),
+  market: document.getElementById("market"),
+  health: document.getElementById("health"),
+};
 
 function route() {
   const name = location.hash.slice(1) in views ? location.hash.slice(1) : "ask";
@@ -15,6 +20,7 @@ function route() {
     else tab.removeAttribute("aria-current");
   }
   if (name === "market") showMarket();
+  if (name === "health") showHealth();
 }
 
 window.addEventListener("hashchange", route);

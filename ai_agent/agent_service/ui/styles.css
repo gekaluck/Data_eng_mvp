@@ -199,6 +199,7 @@ th {
 }
 tbody tr:nth-child(even) { background: #f6f8fa; }
 th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.wrap { white-space: normal; min-width: 16rem; }
 td.null { color: var(--muted); font-style: italic; }
 
 .caveats { margin: 0; padding-left: 1.25rem; font-size: 0.875rem; }
@@ -295,8 +296,9 @@ textarea {
 .view > .lede { margin-top: 0; }
 
 /* The Market view gets more width for charts and the eight-column table. */
-.page[data-view="market"] { max-width: 68rem; }
-.page[data-view="market"] .masthead > *:not(.tabs) { max-width: 46rem; }
+.page[data-view="market"], .page[data-view="health"] { max-width: 68rem; }
+.page[data-view="market"] .masthead > *:not(.tabs),
+.page[data-view="health"] .masthead > *:not(.tabs) { max-width: 46rem; }
 
 /* --- market: one filter row above everything it scopes --- */
 
@@ -327,8 +329,8 @@ textarea {
   font-size: 0.875rem;
 }
 
-.market-status { margin: 0 0 1rem; font-size: 0.875rem; color: var(--muted); }
-.market-status[data-state="error"] { color: var(--refused); font-weight: 600; }
+.view-status { margin: 0 0 1rem; font-size: 0.875rem; color: var(--muted); }
+.view-status[data-state="error"] { color: var(--refused); font-weight: 600; }
 
 .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding-bottom: 2rem; transition: opacity 120ms; }
 .panels.refreshing { opacity: 0.5; }
@@ -384,7 +386,41 @@ tr.clickable { cursor: pointer; }
 tr.clickable:hover, tr.clickable:focus { background: var(--answered-wash); outline: none; }
 
 
+/* --- data health --- */
+
+.refresh {
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.refresh:hover { border-color: var(--muted); }
+
+.panels-single { grid-template-columns: 1fr; }
+.tiles-four { grid-template-columns: repeat(4, 1fr); }
+
+/* Status marks: the icon carries the status colour, the words stay in ink. */
+.status-line { display: flex; gap: 0.375rem; align-items: baseline; color: var(--ink); }
+.status-icon { flex: none; width: 1rem; font-weight: 700; text-align: center; }
+.status-icon.good { color: #006c10; }
+.status-icon.warning { color: var(--refused); }
+.status-icon.critical { color: #c62828; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0 0 0.625rem; padding: 0; list-style: none; font-size: 0.8125rem; }
+.legend li { display: inline-flex; align-items: center; gap: 0.375rem; }
+.swatch { display: inline-block; width: 0.875rem; height: 0.875rem; border-radius: 3px; box-sizing: border-box; }
+
+.calendar { outline-offset: 4px; }
+.calendar.scrolls { overflow-x: auto; padding-bottom: 0.25rem; }
+.calendar .cal-axis { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.calendar .cal-ring { fill: none; stroke: var(--ink); stroke-width: 2; pointer-events: none; }
+.calendar .chart-tip { white-space: normal; width: max-content; max-width: 20rem; }
+
 @media (max-width: 48rem) {
   .panels { grid-template-columns: 1fr; }
-  .tiles { grid-template-columns: 1fr; }
+  .tiles, .tiles-four { grid-template-columns: 1fr; }
 }

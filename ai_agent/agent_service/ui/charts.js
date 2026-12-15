@@ -65,7 +65,7 @@ function niceTicks(min, max, count = 4) {
 }
 
 // A positioned readout box inside the chart's container.
-function makeTooltip(container) {
+export function makeTooltip(container) {
   const tip = document.createElement("div");
   tip.className = "chart-tip";
   tip.hidden = true;
