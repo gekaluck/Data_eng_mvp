@@ -282,14 +282,18 @@ export function lineChart(container, { points, domain, format, label, height = 2
  *
  * items: [{key, label, value, detail?: string}]
  * format: value -> signed string; onSelect(item): optional click/Enter handler
+ * labelWidth: room for the names left of zero (wider for names than for symbols)
  */
-export function divergingBars(container, { items, format, label, onSelect, selectedKey }) {
+export function divergingBars(
+  container,
+  { items, format, label, onSelect, selectedKey, labelWidth = 64 }
+) {
   container.replaceChildren();
   container.classList.add("chart");
   const width = Math.max(container.clientWidth, 280);
   const rowH = 26;
   const barH = 16;
-  const margin = { top: 6, right: 64, bottom: 6, left: 64 };
+  const margin = { top: 6, right: 64, bottom: 6, left: labelWidth };
   const height = margin.top + margin.bottom + items.length * rowH;
   const plotW = width - margin.left - margin.right;
 

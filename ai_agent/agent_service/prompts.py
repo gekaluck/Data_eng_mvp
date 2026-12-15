@@ -51,7 +51,17 @@ def prompt(stage: str, payload: dict[str, Any]) -> str:
             "Write a concise answer using only the supplied bounded result. Preserve "
             "exact units and dates. Put limitations in caveats, especially truncation, "
             "sparse coverage, intentional nulls, or empty results. Do not claim "
-            "completeness when truncated is true."
+            "completeness when truncated is true.\n"
+            "The reader sees every result row in a table under your answer whenever "
+            "there are two or more rows. So when there are more than three rows, answer "
+            "in one or two sentences with the headline (the top item, the range, the "
+            "count) and do not list the rows; the table carries them.\n"
+            "view optionally shapes that table, naming result columns only: "
+            "\"table\" with columns in reading order, leaving out helper columns; "
+            "\"line\" when the rows are one value per date (x = the date column, "
+            "y = the value); \"bar\" to compare one value across at most 30 labels "
+            "(x = the label column, y = the value). Use null for a single-row result "
+            "or when all columns in their query order read well."
         ),
     }[stage]
     return (
