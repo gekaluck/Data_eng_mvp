@@ -67,8 +67,9 @@ SNAPSHOT_SCHEMA = pa.schema(
 )
 
 # How long after the start of its partition date a snapshot may legitimately be
-# fetched. The cloud capture runs at 00:30 UTC on the day it labels (~0.5h), and a
-# scheduled local DAG run fires just after its logical day ends (~24h). 36h leaves
+# fetched. The cloud capture fetches during the UTC day it labels (<24h, however late
+# GitHub starts it: D053), and a scheduled local DAG run fires just after its logical
+# day ends (~24h). 36h leaves
 # room for both plus cron drift, while still catching both known incidents: I10's
 # 07-22 object was fetched ~50h late and I17's 07-18 object ~68h late.
 DEFAULT_MAX_FETCH_LAG_HOURS = 36

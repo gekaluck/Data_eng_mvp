@@ -42,7 +42,11 @@ GUARD_TASK_ID = "check_downstream_dags_ready"
 # at most an hour later, however late GitHub was. The same-UTC-day constraint
 # (the capture labels its partition from the wall clock at fetch time) no longer
 # needs a buffer: whichever hourly run sees the file processes it under its own label.
-CAPTURE_CRON_UTC = "30 0 * * *"
+#
+# The capture itself now fires every four hours and skips once the day is captured
+# (D053), because drift reached 14–22h and one daily slot let 2026-12-03 pass with no
+# run at all (I35). The earliest slot is 00:17, so the poll still follows it.
+CAPTURE_CRON_UTC = "17 */4 * * *"
 ORCHESTRATOR_CRON_UTC = "15 * * * *"
 
 # Every DAG this orchestrator triggers. The guard task checks all of them up front so

@@ -2140,3 +2140,71 @@ current with nothing to choose by hand.
 
 **Revisit if**: the hourly Trino queries show up in Trino's load, a date gets stuck in the
 retry loop and needs a skip list, or the stack moves off the laptop.
+
+---
+
+## D053 — The Capture Tries Every Four Hours and Skips Once the Day Is Captured
+**Date**: 2026-12-15
+**Status**: accepted (amends D026's single daily slot)
+
+**Decision**: `.github/workflows/daily-capture.yml` runs on `17 */4 * * *`, six slots per UTC
+day, instead of `30 0 * * *`. `scripts/capture_daily_snapshot.py` decides whether a run
+does anything:
+
+1. Before any CoinCap call, it lists the exact key for today. If the key exists, it logs
+   and exits 0.
+2. Otherwise it fetches and uploads with `IfNoneMatch="*"` (an S3 conditional write), so
+   an existing snapshot is never replaced. A 412 from that write counts as "already
+   captured" and exits 0.
+3. The check needs **`s3:ListBucket`** on the writer key. Without it, the check gets
+   AccessDenied, logs a warning and captures anyway (fail open). Any other bucket error
+   still fails the run.
+
+The date label is unchanged: the UTC wall-clock date at fetch time (I6, I10).
+
+**Why**:
+
+- **One slot gave one chance a day, and drift used it up.** Drift reached 21.4h on 12-02,
+  and no run started during 2026-12-03 UTC (I35). With six slots, a day is lost only if
+  all six land outside it. Under uniform drift each slot moves together, four hours apart,
+  so several land in every day.
+- **The extra runs have to be free, or the fix becomes a cost problem.** A capture costs
+  about 2 CoinCap credits, against a 500-credit monthly free tier. Six captures a day would
+  be ~372 credits a month. With the check, the day's first run pays and the other five
+  are a bucket listing.
+- **Keep the first snapshot, not the last.** The first run of a day is the one closest to
+  the start of the day it labels. The conditional write makes "first wins" hold even when
+  the check can't run, so a missing grant changes cost, never data.
+- **Fail open on a missing permission.** A capture that refuses to run without the grant
+  would bring back the failure this decision is for. A warning in the log, and the credit
+  meter, make the missing grant visible without losing a day.
+- **`s3:ListBucket`, not `s3:GetObject`.** Listing one exact key answers "does it exist?"
+  and still doesn't let the writer read data. `HeadObject` needs `GetObject`, and without
+  `ListBucket` a missing key returns 403, not 404, so the answer would be ambiguous.
+
+**Consequences**:
+- The orchestrator's mirror (`CAPTURE_CRON_UTC`) follows the new cron. Its hourly poll
+  (D047) already handles a capture landing at any hour.
+- GitHub Actions minutes go from ~31 to ~186 runs a month. Free on a public repo; each run
+  is under a minute.
+- Until `s3:ListBucket` is granted, the worst case is six captures a day, ~372 credits a
+  month. In December 2026 the 12-03 history repair (D054) adds ~40 calls on top, ~412 of 500.
+- A manual dispatch with `--date` for a date that already exists now does nothing, where
+  it used to overwrite. That is safer: `--date` relabels live data (I6), so overwriting a
+  real day with it was never correct.
+- The 60-day inactivity rule still applies. Six scheduled runs a day don't count as repo
+  activity.
+
+**Alternatives considered**:
+- **Label the snapshot with the scheduled slot's date** instead of the fetch date. That
+  would have filed live 12-04 prices under 12-03, the I10 mislabelling in another form.
+- **Run every hour.** Twenty-four chances a day doesn't help: four-hour spacing already
+  covers the day several times over, and hourly runs crowd GitHub's queue for nothing.
+- **Mark "captured" in a GitHub Actions cache or artifact.** Avoids the IAM change, but
+  adds a second source of truth that can disagree with the bucket, the only one that matters.
+- **Move the capture off GitHub Actions** (a cloud scheduler with timing guarantees). It
+  fixes drift at the source, but brings a new service and account for a once-a-day call.
+
+**Revisit if**: a UTC day is missed with six slots in place, the CoinCap credit meter shows
+more than one capture a day after the grant, or GitHub's scheduled runs start being dropped
+in batches rather than drifting.
