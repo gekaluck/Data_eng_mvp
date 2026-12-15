@@ -975,3 +975,42 @@ tests now use a loopback base URL.
 Any local HTTP service a browser can reach needs its own `Host` check, and a guard
 written for one frontend should be checked on every sibling. Adding a browser UI was what
 made the risk obvious, but the exposure was the same before it.
+
+---
+
+## I34 — `stack.ps1` never passed `-d` or `-v` to docker, so `up` ran attached and skipped the catch-up
+**Date**: 2026-12-15 · **Status**: fixed (this PR); the bug dates from 2026-07-08
+
+**Symptom**: Running `.\scripts\stack.ps1 up` to try the agent UI printed `Attaching to
+airflow-init-1, …`, then streamed every container's logs and never returned. The catch-up
+run that D051 starts after `up` never started, and neither did `-Wait`'s coverage report.
+Pressing Ctrl-C in that tab, the natural way to get the prompt back, would have stopped
+every container.
+
+**Root cause**: `Invoke-Docker` was an *advanced* PowerShell function. Its
+`[Parameter(ValueFromRemainingArguments)]` attribute turns that on, and with it come
+PowerShell's common parameters, which can be abbreviated. So `Invoke-Docker compose up -d`
+bound `-d` to `-Debug`, and docker got `compose up`. A five-line check confirmed it: the
+function received `[compose up]` with `Debug` bound. The same thing turned `down -v` into
+`-Verbose`, so `stack.ps1 down -Volumes` has never deleted a volume, despite the README.
+The Superset `up -d` also ran attached. `-T` and `-f` were unaffected, because no common
+parameter starts with those letters. The wrapper has had this shape since the script was
+written on 2026-07-08. Until D051 the only cost was a tab that stayed attached, which
+looked like normal compose output. D051 put the catch-up *after* `compose up`, and that
+made the bug matter.
+
+The damage was smaller than it looked: the containers do run, and the hourly orchestrator
+poll (D047) runs inside them. The catch-up arrives at the next `:15` instead of right away.
+
+**Fix**: `Invoke-Docker` is now a plain function with no `param()` block, so every word
+reaches docker through `$args`. The calls also use long flags (`--detach`, `--volumes`,
+`--follow`) as a second guard. `tests/test_stack_script.py` takes the real function out of
+the script and runs it in PowerShell against a stub `docker`, then checks that each flag
+arrives. Run against the old script, the same check prints `compose up` and `compose down`.
+
+**Lesson**: In PowerShell, a wrapper that forwards arguments to a native program must not
+be an advanced function: the shell quietly takes any short flag that prefixes `-Debug`,
+`-Verbose` or another common parameter. It also took the script to have an *after* step
+for the bug to show. A command that does the main thing and then silently stops short is
+easy to read as "working". `-Wait` existed to make the end visible, but it sat on the
+step that never ran.
