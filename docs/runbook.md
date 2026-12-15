@@ -34,10 +34,12 @@ it with:
 .\scripts\stack.ps1 coverage
 ```
 
-`never captured` in that report lists days the capture missed. 2026-10-11 was a run
-GitHub dropped (I29). 2026-12-03 was drift carrying the only daily run past the whole
-day (I35), which the six-slot schedule now prevents (D053). No run can fill them from
-`/assets`. A layer missing dates while a run is going is normal.
+`never captured (permanent gaps)` in that report lists days the capture missed
+(2026-10-11, a run GitHub dropped: I29). No run can fill them. `never captured, repaired
+from history` lists missed days rebuilt by hand from CoinCap history (2026-12-03, D054).
+They are in every layer at lower fidelity. 12-03 was missed because drift carried the only
+daily run past the whole day (I35), which the six-slot schedule now prevents (D053). A
+layer missing dates while a run is going is normal.
 If a layer is still missing dates after a run **finished**, see "The same date is retried
 every hour" below.
 
@@ -138,6 +140,49 @@ history tables they wrote (`silver.crypto.asset_market_cap_history`,
 `total_market_cap_history`) and the dates already merged into `price_snapshots` are still
 there.
 
+### Repair a day the capture missed
+
+Use this only for **one recent day** missing between two captured days, and only when
+someone has decided the day is worth some CoinCap credits (D054). Wider gaps stay gaps
+(D032). The script runs in the scheduler container, which has the CoinCap key and the
+MinIO connection, and needs both neighbouring days in Bronze.
+
+1. **Measure the cost on one coin.** Nothing is written, and every response is cached
+   in the container under `/tmp/history-repair-<date>`, so the coin isn't fetched twice:
+
+   ```powershell
+   Get-Content scripts\repair_day_from_history.py | docker exec -i data_eng_mvp-airflow-scheduler-1 python - --date 2026-12-03 --coins bitcoin
+   ```
+
+   CoinCap's responses carry no credit count. Check usage on the CoinCap dashboard if it
+   matters this month.
+2. **Fetch the rest (dry run)**: the same command without `--coins`. That is two calls per
+   coin, one every 20 s, so about 15 minutes. Each coin prints its repaired price next to
+   its two neighbours' captured prices, and a price more than 35% from their mean stops
+   the run. CoinCap still returned the occasional per-minute 429 at that spacing
+   ("identical immediate retries will fail"). Wait a minute and run it again: cached
+   coins aren't fetched again.
+3. **Write it**: the same command with `--write`. It refuses to overwrite a Bronze day that
+   exists.
+4. **Process it by hand.** The orchestrator only retries dates it finds in the capture
+   bucket, so it will never pick this day up. Trigger Silver for the day, then both Golds
+   and the dbt tests for the day **and** every later date within 30 days. Their 1-day,
+   7-day, 14-day and 30-day figures read it (I32):
+
+   ```powershell
+   docker exec data_eng_mvp-airflow-scheduler-1 airflow dags trigger silver_coincap_assets --conf '{\"dates\": \"2026-12-03\"}'
+   # when Silver has succeeded, with DATES = 2026-12-03 plus each later captured date to +30 days:
+   docker exec data_eng_mvp-airflow-scheduler-1 airflow dags trigger gold_coincap_assets --conf '{\"dates\": \"<DATES>\"}'
+   docker exec data_eng_mvp-airflow-scheduler-1 airflow dags trigger gold_dbt_coincap_assets --conf '{\"dates\": \"<DATES>\"}'
+   # when both Golds have succeeded:
+   docker exec data_eng_mvp-airflow-scheduler-1 airflow dags trigger gold_dbt_coincap_tests --conf '{\"dates\": \"<DATES>\"}'
+   ```
+
+What a repaired day looks like: price and market cap are the 15-minute history points
+nearest the instant halfway between the neighbouring captures. Volume, VWAP and the 24h
+change are null. `scripts/audit_bronze_provenance.py` lists it as fetched late, which is
+true; the null 24h change tells it apart from a mislabelled live fetch (I10).
+
 ## Key Validation Queries
 
 ### Silver date coverage
@@ -228,6 +273,8 @@ offered again (I29), and they still help with diagnosis. Check, in order:
   A UTC day in which **no run started** is lost to `/assets`: GitHub dropped the schedule
   (I29) or drift carried every slot past it (I35). Compare start times, not run counts.
   Since D053 there are six slots a day, so this should take several dropped runs in a row.
+  A single recent day can still be rebuilt at lower fidelity: see "Repair a day the
+  capture missed" (D054).
 
 To recover, run the window once. The sync re-copies it and hands Silver and both Golds
 exactly the dates it found, gaps included:

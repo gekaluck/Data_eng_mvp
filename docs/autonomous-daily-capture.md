@@ -196,7 +196,9 @@ Use it for relabeling around the UTC midnight boundary or re-running a failed jo
 to fill a historical gap. It also never overwrites: if that date's object already exists,
 the run skips (D053). To redo a day on purpose, delete the object first. Real history needs `/assets/{id}/history`, which is what
 the history backfill used: a different endpoint, per-coin, thinner payload, and expensive
-in credits (D024). That backfill was retired in D050, following D032.
+in credits (D024). That backfill was retired in D050, following D032. One missed day
+can still be rebuilt from history with `scripts/repair_day_from_history.py` (D054; runbook
+"Repair a day the capture missed").
 
 Bronze stores no fetch timestamp, so a mislabeled partition is indistinguishable from a
 real one after the fact. If you produce one while testing, delete the object before the

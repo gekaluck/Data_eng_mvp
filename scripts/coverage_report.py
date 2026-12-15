@@ -77,8 +77,14 @@ def main() -> int:
     span = {first + timedelta(days=n) for n in range((newest - first).days + 1)}
     print(f"Capture: {len(captured)} dates, {first} -> {newest}")
     never_captured = span - captured
-    if never_captured:
-        print(f"  never captured (permanent gaps): {_fmt_dates(never_captured)}")
+    # A day the capture missed but Bronze holds was rebuilt from CoinCap history
+    # (scripts/repair_day_from_history.py, D054). It is processed like any day, at lower
+    # fidelity, and the orchestrator never retries it because it isn't in the capture.
+    repaired = never_captured & bronze
+    if never_captured - repaired:
+        print(f"  never captured (permanent gaps): {_fmt_dates(never_captured - repaired)}")
+    if repaired:
+        print(f"  never captured, repaired from history: {_fmt_dates(repaired)}")
     print()
 
     all_current = True
