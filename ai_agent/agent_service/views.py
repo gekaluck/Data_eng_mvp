@@ -31,6 +31,7 @@ COIN_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
 _SNAPSHOT = "gold.crypto_dbt.daily_snapshot"
 _RANK_CHANGE = "gold.crypto_dbt.mc_rank_change"
+_WEEKLY = "gold.crypto_dbt.weekly_roll_avg"
 _ANCHOR = f"anchor AS (SELECT max(snapshot_date) AS d FROM {_SNAPSHOT})"
 # The coins in the latest snapshot. Repaired July days hold 25 coins and the top-20 set
 # drifts over time, so window-wide aggregates are restricted to this one set; otherwise
@@ -96,15 +97,17 @@ def _window_filter(days: int) -> str:
 
 
 def latest_sql() -> str:
-    """The 20 coins on the latest snapshot date, with 14/30-day rank movement."""
+    """Latest coins, rank movement and the stored rolling volume for the same date."""
     return f"""WITH {_ANCHOR}
 SELECT s.snapshot_date, s.coin_id, s.coin_rank, s.symbol, s.name, s.price_usd,
        s.price_change_pct, s.market_cap_usd, s.volume_usd_24hr,
-       r.mc_rank_diff_14d, r.mc_rank_diff_30d
+       r.mc_rank_diff_14d, r.mc_rank_diff_30d, w.wkly_roll_avg_volume
 FROM {_SNAPSHOT} s
 JOIN anchor a ON s.snapshot_date = a.d
 LEFT JOIN {_RANK_CHANGE} r
   ON r.coin_id = s.coin_id AND r.snapshot_date = s.snapshot_date
+LEFT JOIN {_WEEKLY} w
+  ON w.coin_id = s.coin_id AND w.snapshot_date = s.snapshot_date
 ORDER BY s.coin_rank"""
 
 
@@ -151,12 +154,15 @@ ORDER BY s.snapshot_date"""
 
 
 def coin_trend_sql(coin_id: str, days: int) -> str:
-    """One coin's daily price and market cap inside the window."""
+    """Keep Gold's rolling price even at the window edge and after coverage gaps."""
     coin_id = validate_coin_id(coin_id)
     days = validate_window(days)
     return f"""WITH {_ANCHOR}
-SELECT s.snapshot_date, s.symbol, s.name, s.price_usd, s.market_cap_usd
+SELECT s.snapshot_date, s.symbol, s.name, s.price_usd, s.market_cap_usd,
+       w.wkly_roll_avg_price
 FROM {_SNAPSHOT} s CROSS JOIN anchor a
+LEFT JOIN {_WEEKLY} w
+  ON w.coin_id = s.coin_id AND w.snapshot_date = s.snapshot_date
 WHERE s.coin_id = '{coin_id}'
   AND {_window_filter(days)}
 ORDER BY s.snapshot_date"""
