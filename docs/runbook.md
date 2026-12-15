@@ -752,7 +752,8 @@ First checks:
 - **"Data through" is older than expected**: the views read whatever Gold has. Check
   ingestion and the orchestrator, not the UI.
 - **A shaded span or "19 of 20 coins"**: real gaps in the data (D032, D052). This is not
-  a rendering bug. Note that 2026-10-11 and 2026-12-03 have no capture.
+  a rendering bug. 2026-10-11 has no capture, so it shows as a shaded span. 2026-12-03
+  was rebuilt from CoinCap history (D054), so it draws like any day but has no volume.
 - Each load shows up in `ai_agent/runtime/query-audit.jsonl` under a `ui-view-market-…` or
   `ui-view-coin-…` request id.
 
