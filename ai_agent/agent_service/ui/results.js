@@ -89,12 +89,17 @@ function isNumeric(value) {
 }
 
 // The column name decides the unit, as the Gold models name them: *_pct, *_usd,
-// price, market cap, volume. Anything else numeric is a plain number.
-function columnFormat(name, values) {
+// price, market cap, volume. A rank or a count is never money, even when its name
+// mentions price or volume (price_change_rank, volume_row_count). Anything else numeric
+// is a plain number.
+const RANK_OR_COUNT = /(^|_)(rank|count)(_|$)/i;
+
+export function columnFormat(name, values) {
   const present = values.filter((value) => value !== null && value !== undefined);
   const numeric = present.length > 0 && present.every(isNumeric);
   let format;
   if (!numeric) format = (value) => (value === null || value === undefined ? "n/a" : String(value));
+  else if (RANK_OR_COUNT.test(name)) format = (value) => plainNumber(toNumber(value));
   else if (/pct|percent/i.test(name)) format = (value) => pct(toNumber(value));
   else if (/usd|price|market_cap|volume/i.test(name)) {
     format = (value, options) => money(toNumber(value), options);
