@@ -2518,7 +2518,7 @@ three rows it answers in one or two sentences with the headline and does not lis
 - The eval's coverage-date bound moved to 2026-12-14, so cases may use dates after August.
 - The first paid run caught the check being too strict: the model sent `columns` with every
   chart, and the first version allowed them only on a table, so all three views were dropped.
-  `columns` is now the table order under any view (eval README, Results).
+  `columns` is now the table order under any view (I39).
 
 **Revisit if**: questions need two series on one chart (compare two coins), the model's views
 are dropped often (`result_view_rejected` in traces), or answer brevity hurts the
