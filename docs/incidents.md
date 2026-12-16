@@ -1116,3 +1116,29 @@ occupied the bottom of the viewport while the page scrolled the answer into view
 The composer now follows the answer in normal flow. The same fixture showed all
 three rows and the SQL disclosure. Check a populated answer at laptop height as
 well as the empty form.
+
+## I39 — The chart check dropped every chart the model asked for
+**Date**: 2026-12-15 · **Status**: fixed (PR #45)
+
+**Symptom**: The first paid dev run on `agent-loop-v4` (`ai_agent/eval/reports/v4-dev-fast.md`)
+passed every conclusive case, but `advisory: result_view` was 0 of 3. No answer under the
+three chart cases showed a chart, only the plain table. The run report holds no traces, so the
+miss looked like the model choosing not to ask.
+
+**Root cause**: The model had asked. Replaying the three questions with a trace sink showed a
+bar for the worst-drop ranking, a line for November's Bitcoin prices and a bar for market caps,
+each followed by `result_view_rejected` with "a bar view names x/y, not columns". The model
+sent `columns` with every chart as well, to order the table under it. The first
+`check_result_view` (D057, PR #44) accepted `columns` only on `kind="table"` and rejected the
+whole view otherwise. That restriction protected nothing: a column order is harmless under a
+chart. The unit tests encoded the same assumption, and the oracle's views left `columns` empty,
+so the free oracle run passed 3 of 3 and could not catch it. PR #44 merged before the fix was
+pushed to its branch, so `main` dropped every chart from the merge until #45.
+
+**Fix**: `columns` is the table's reading order under any view; `x`/`y` are required for a line
+or bar and ignored on a table. The prompt says so, and the tests now include a chart that sends
+`columns`. A replay of the three questions kept all three views.
+
+**Lesson**: A validator written before seeing real model output encodes a guess about its shape.
+Reject only what would make the result wrong, not what is merely unexpected. And an oracle that
+builds its inputs the way the validator expects can only confirm the validator, never test it.

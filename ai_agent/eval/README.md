@@ -137,9 +137,17 @@ newer runs.
 
 Golden set `2026-12-15.1` adds three presentation cases and marks two single-value cases as
 controls (D057), with grader-v4 and prompt `agent-loop-v4`. Its oracle run passes all 29 dev
-cases with `advisory: result_view` at 100%. No paid run has been made on it yet; the
-results above are the last ones on `2026-11-26.1`, and `compare` will refuse to set the two
-side by side.
+cases with `advisory: result_view` at 100%.
+
+The first paid dev run on it (`reports/v4-dev-fast.md`, fast ×1, about $0.65) passed every
+conclusive trial (28 of 29; `drift-stale-docs-24h-high` was inconclusive, as above), with
+`answer_brevity` and `answer_text_mentions` at 100%: the short answers kept the names the
+cases require. But `result_view` was 0 of 3. Replaying those questions showed the model *had*
+asked for sensible views (bar, line, bar), and the loop had dropped every one: it also
+filled `columns` on its charts, and `check_result_view` then allowed column order on tables
+only. That rule was stricter than it needed to be, so `columns` now orders the table under
+any view. A replay of the three questions after the fix kept all three views. The full run
+has not been repeated on the fixed check.
 
 ## Files
 
