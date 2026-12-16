@@ -836,6 +836,23 @@ First checks:
   D056), so they draw like any day but have no volume.
 - Each load shows up in `ai_agent/runtime/query-audit.jsonl` under a `ui-view-market-…` or
   `ui-view-coin-…` request id.
+- **A stablecoin is missing from the legend**. Check its `coin_id` in the latest rows
+  against `stableIds` in `ai_agent/agent_service/ui/market-data.js` (D058). The list is
+  maintained manually. The share switch uses the latest snapshot for every window.
+  Check the reporting count before comparing volume with cap.
+- **The strip below market cap turns amber** when some tracked coins are missing.
+  Blue marks full coverage. Expand the chart's table for the count. The cap
+  comparison starts on the first complete date.
+  To check the browser calculations locally with Node 22.7 or later, run
+  `node --test ai_agent/tests/market-data.test.mjs` from the repo root.
+- **No coin chart on first load**. Open a price or volume bar or a latest snapshot
+  row. The drawer uses the selected window. Latest day includes the volume comparison. Choose 14,
+  60 or 180 days for prices. Press Escape to return to the same row (D059).
+- **The average appears immediately after a gap** because Market reads the stored
+  value from `weekly_roll_avg` for each coin and date (D060). Expand the price table
+  to compare both series. Gold uses up to seven snapshots including that date.
+  Gaps can extend the span and missing volume readings are skipped. **Vol vs. avg**
+  shows `n/a` if either value is missing or the average is zero.
 
 ### The Data health tab shows red, or a date you didn't expect
 
@@ -864,6 +881,9 @@ First checks:
   of coins. The "Why" column says which table. Rerun the Gold DAGs for that date.
 - **Dashed outlines at the end**: days the coverage table hasn't reached yet. It is rebuilt
   only when dbt runs, so these clear on the next pipeline run.
+- **Checking one day**. Select its calendar cell or use the previous and next buttons
+  to read the date and explanation below the grid. The row counts always refer to
+  the latest available day.
 - Each load shows up in `ai_agent/runtime/query-audit.jsonl` under a `ui-view-health-…`
   request id.
 

@@ -1,7 +1,9 @@
 """Tests for the loopback FastAPI agent frontend."""
 
 import asyncio
+import json
 import re
+from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -205,7 +207,10 @@ def test_root_redirects_to_the_bundled_web_ui():
 
 @pytest.mark.parametrize(
     "script_name",
-    ["app.js", "main.js", "market.js", "charts.js", "dom.js", "health.js", "format.js", "results.js"],
+    [
+        "app.js", "main.js", "market.js", "market-data.js", "charts.js",
+        "dom.js", "health.js", "format.js", "results.js",
+    ],
 )
 def test_every_ui_script_is_served_local_only_and_never_parses_html(script_name):
     app = create_app(FakeAgent())
@@ -232,6 +237,15 @@ def test_ui_page_ids_are_unique():
     ids = re.findall(r'\bid="([^"]+)"', page.text)
     assert ids
     assert sorted(ids) == sorted(set(ids)), [i for i in set(ids) if ids.count(i) > 1]
+
+
+def test_ask_guide_matches_gold_allow_list():
+    """The public table guide must stay in sync with what the agent can read."""
+    config = Path(__file__).resolve().parents[2] / "config" / "ai-agent" / "allowed-tables.json"
+    allowed = json.loads(config.read_text(encoding="utf-8"))["tables"]
+    page = asyncio.run(request(create_app(FakeAgent()), "GET", "/ui/"))
+    guide = re.findall(r"<dt><code>([^<]+)</code></dt>", page.text)
+    assert sorted(guide) == sorted(name.split(".")[-1] for name in allowed)
 
 
 async def _ui_requests(app):

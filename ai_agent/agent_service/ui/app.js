@@ -36,7 +36,7 @@ async function checkHealth() {
   try {
     const response = await fetch(HEALTH_URL, { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    serviceStatus.textContent = "Agent service is running.";
+    serviceStatus.textContent = "Service online";
     serviceStatus.dataset.state = "ok";
   } catch {
     serviceStatus.textContent =
@@ -108,8 +108,10 @@ async function ask(question) {
   } finally {
     clearInterval(timer);
     setBusy(false);
-    entry.scrollIntoView({ block: "nearest" });
-    questionInput.focus();
+    if (!form.closest(".view").hidden) {
+      entry.scrollIntoView({ block: "nearest" });
+      questionInput.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -325,10 +327,10 @@ questionInput.addEventListener("keydown", (event) => {
 
 for (const button of document.querySelectorAll(".example")) {
   button.addEventListener("click", () => {
-    questionInput.value = button.textContent;
+    questionInput.value = button.querySelector("span").textContent;
     questionInput.focus();
   });
 }
 
 checkHealth();
-questionInput.focus();
+if (!location.hash || location.hash === "#ask") questionInput.focus({ preventScroll: true });

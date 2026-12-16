@@ -2523,3 +2523,47 @@ three rows it answers in one or two sentences with the headline and does not lis
 **Revisit if**: questions need two series on one chart (compare two coins), the model's views
 are dropped often (`result_view_rejected` in traces), or answer brevity hurts the
 `answer_must_mention` checks in a paid run.
+
+## D058 — Market groups known stablecoins in the browser
+**Date** 2026-12-15 · Accepted
+
+The Market tab uses a short list of CoinCap IDs in `ui/market-data.js` to mark
+stablecoins and group their share of the latest snapshot. The legend names the members.
+An unrecognized coin stays in Other coins unless it has its own segment. The label
+has no effect on Gold, the agent or the coins included in the trends.
+
+Gold has no stablecoin flag. A dollar price would miss a depeg and pick up unrelated
+assets, and symbols can be reused. A shared classification in Gold would be useful
+if other consumers need the same labels or the list starts changing frequently.
+
+The cap and 24h volume breakdowns use reported values only and display the count.
+Missing comparisons and coins seen only once in a multi-day window are excluded
+from breadth. Each chart has a table. CSS draws the ring and ranked bars alongside
+the existing SVG lines, keeping the local page free of new dependencies and queries.
+
+## D059 — A selected coin opens in a separate panel (updates D052)
+**Date** 2026-12-15 · Accepted
+
+The time window applies to the whole market. Opening a price bar, a volume bar or
+a snapshot row shows one asset in a native dialog. Only that dialog has a coin
+selector. It requests the coin trend on demand for multi-day windows. A single
+day uses the snapshot already loaded.
+
+An inline coin picker beside market totals made it look like the totals were filtered
+too. A separate page would lose the place in the rankings. Closing the dialog brings
+focus back to the original row. Revisit this layout if comparing several coins at
+once becomes a goal.
+
+## D060 — Market uses Gold's stored snapshot averages
+**Date** 2026-12-15 · Accepted
+
+The latest snapshot and coin trend queries left join `weekly_roll_avg` on coin ID
+and snapshot date. This keeps all daily rows when an average is missing and adds
+no requests. Market compares 24h volume with the stored volume average and draws
+the stored price average as a dashed line. Both price series break at missing dates.
+
+Computing the average in the browser would drop earlier observations at the left
+edge of each window. Requiring seven consecutive days would hide values that Gold
+already supplies after gaps. The label says "7-snapshot avg" because the window
+contains up to seven observations including the current one. Missing volumes are
+skipped. Revisit if Gold publishes observation counts or a calendar-week metric.

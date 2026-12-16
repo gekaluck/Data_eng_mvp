@@ -42,8 +42,13 @@ def executed(columns, rows):
 
 
 LATEST = executed(
-    ("snapshot_date", "coin_id", "coin_rank", "symbol", "name", "price_usd"),
-    (("2026-12-14", "bitcoin", 1, "BTC", "Bitcoin", 46839.06),),
+    ("snapshot_date", "coin_id", "coin_rank", "symbol", "name", "price_usd",
+     "volume_usd_24hr", "wkly_roll_avg_volume"),
+    (("2026-12-14", "bitcoin", 1, "BTC", "Bitcoin", 46839.06, 125.0, 100.0),),
+)
+COIN_TREND = executed(
+    ("snapshot_date", "price_usd", "wkly_roll_avg_price"),
+    (("2026-12-11", 41000.0, None), ("2026-12-14", 46839.06, 43999.0)),
 )
 CHANGE = executed(("coin_id", "change_pct"), (("bitcoin", -22.9),))
 TREND = executed(("snapshot_date", "market_cap_usd", "coins"), (("2026-12-14", 1.6e12, 20),))
@@ -63,6 +68,8 @@ class FakeTools:
             return CHANGE
         if "sum(s.market_cap_usd)" in sql:
             return TREND
+        if "wkly_roll_avg_price" in sql:
+            return COIN_TREND
         return LATEST
 
 
@@ -120,6 +127,15 @@ def test_coin_id_is_the_only_interpolated_value():
     assert "s.coin_id = 'binance-coin'" in coin_trend_sql("binance-coin", 60)
 
 
+def test_rolling_values_are_optional_and_match_the_snapshot_and_coin():
+    for sql in (latest_sql(), coin_trend_sql("bitcoin", 180)):
+        assert "LEFT JOIN gold.crypto_dbt.weekly_roll_avg w" in sql
+        assert "w.coin_id = s.coin_id AND w.snapshot_date = s.snapshot_date" in sql
+        assert "avg(" not in sql.lower()
+    assert "w.wkly_roll_avg_volume" in latest_sql()
+    assert "w.wkly_roll_avg_price" in coin_trend_sql("bitcoin", 14)
+
+
 # --- running the views ----------------------------------------------------------------
 
 
@@ -147,6 +163,7 @@ def test_latest_day_window_skips_the_window_queries():
     assert len(tools.calls) == 1
     assert view.change is None and view.market_trend is None
     assert view.window_start == view.anchor_date
+    assert view.latest.rows[0][view.latest.columns.index("wkly_roll_avg_volume")] == 100.0
 
 
 # --- HTTP -----------------------------------------------------------------------------
@@ -176,6 +193,19 @@ def test_market_endpoint_returns_the_view():
     payload = response.json()
     assert payload["window_days"] == 14
     assert payload["latest"]["rows"][0][3] == "BTC"
+
+
+def test_coin_endpoint_preserves_nulls_and_gold_average_after_a_gap_in_one_call():
+    tools = FakeTools()
+    app = create_app(NoAgent(), views=MarketViews(FakeGateway(tools)))
+
+    response = get(app, "/v1/views/coin?coin=bitcoin&window=14")
+
+    assert response.status_code == 200
+    assert len(tools.calls) == 1
+    trend = response.json()["trend"]
+    assert trend["columns"][-1] == "wkly_roll_avg_price"
+    assert trend["rows"] == [["2026-12-11", 41000.0, None], ["2026-12-14", 46839.06, 43999.0]]
 
 
 @pytest.mark.parametrize(

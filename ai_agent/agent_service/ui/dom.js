@@ -57,7 +57,9 @@ export function dataTable(columns, rows, onRow) {
     }
     columns.forEach((column) => {
       const value = column.value(row);
-      tr.appendChild(el("td", cellClass(column), value));
+      const cell = el("td", cellClass(column));
+      if (value != null) cell.append(value);
+      tr.appendChild(cell);
     });
     body.appendChild(tr);
   }
