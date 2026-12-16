@@ -2604,8 +2604,9 @@ saved copy is shown until the data changes.
   Restricting it to quoting pre-formatted facts makes that checkable by plain string
   comparison, the same idea as D057's chart check: the model chooses what to say and code
   decides whether its figures are real.
-- **Automatic only where it is cheap and expected.** One Sonnet call of about a thousand
-  input tokens, at most once per data day for the latest day. Longer windows behind a
+- **Automatic only where it is cheap and expected.** One Sonnet call, at most once per
+  data day for the latest day. The first live call took 978 input and 244 output tokens
+  (about $0.004) and passed the check, quoting every figure as given. Longer windows behind a
   button keep a reader who flips between windows from paying for overviews nobody reads,
   and the button makes the model call a visible step, which suits a learning project.
 
@@ -2619,7 +2620,7 @@ saved copy is shown until the data changes.
 - **Key the cache on the Iceberg snapshot id.** Needs an extra metadata query, and changes
   on runs that rewrite a table without changing any shown figure. The facts hash needs
   neither.
-- **Write on every page load.** A few seconds and a cent per load, and different wording
+- **Write on every page load.** A few seconds and a model call per load, and different wording
   for the same numbers each time.
 
 **Revisit if**: rejections are frequent in practice (the saved files show the text and the

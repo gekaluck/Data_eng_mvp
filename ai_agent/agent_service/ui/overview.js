@@ -62,7 +62,7 @@ function block(section, days, automatic) {
       write(false);
     } else {
       show(action(`Write the ${days}-day overview`, () => write(false)),
-        el("p", "panel-note", "One model call, about a cent. It's saved for this data, so it's written once."));
+        el("p", "panel-note", "One model call, under a cent. It's saved for this data, so it's written once."));
     }
   }
 

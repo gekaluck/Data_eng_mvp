@@ -812,7 +812,7 @@ First checks:
 
 The **Market** tab (`http://127.0.0.1:8010/ui/#market`) runs fixed queries through MCP, with
 no model (D052). The one exception is the Overview panel (D061): the first open after new
-data makes one Sonnet call, about a cent, for the latest day's overview, and longer windows
+data makes one Sonnet call, under a cent, for the latest day's overview, and longer windows
 make one only when you click "Write the N-day overview". It needs the same two processes
 as Ask. You can call its data directly:
 
