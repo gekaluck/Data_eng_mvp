@@ -842,6 +842,10 @@ First checks:
   against `stableIds` in `ai_agent/agent_service/ui/market-data.js` (D058). The list is
   maintained manually. The share switch uses the latest snapshot for every window.
   Check the reporting count before comparing volume with cap.
+- **A coin shows an initial instead of its logo.** Check the exact Gold `coin_id`
+  against `assets` in `market-data.js`, then check that its lowercase SVG filename
+  loads under `/ui/coins/`. For a new listing, add the color, icon, test case and
+  [artwork attribution](../ai_agent/agent_service/ui/coins/README.md) together.
 - **The Overview panel says "The overview wasn't shown: it quoted figures that aren't on
   this page"**: the model wrote a number that isn't one of the facts, so `check_overview`
   rejected it. The saved file `ai_agent/runtime/overviews/market-<N>d-<key>.json` has the
