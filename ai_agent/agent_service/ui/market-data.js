@@ -8,6 +8,15 @@ export function isStable(coin) {
   return stableIds.has(coin.coin_id);
 }
 
+// Filter only the snapshot rows. Charts and comparisons keep the full universe.
+export function matchingCoins(latest, query, stableOnly) {
+  const term = query.trim().toLowerCase();
+  return latest.filter((coin) =>
+    (!stableOnly || isStable(coin)) &&
+    [coin.name, coin.symbol, coin.coin_id].some((s) => s?.toLowerCase().includes(term))
+  );
+}
+
 // The local artwork and chart accents belong to individual coins, not share groups.
 const assets = {
   bitcoin: { icon: "btc", color: "#ed8611" },

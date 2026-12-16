@@ -33,11 +33,11 @@ const FRESHNESS = {
 };
 
 const LAYERS = [
-  ["Silver price snapshots", "silver"],
-  ["Silver rows with 24h volume", "with_volume"],
-  ["Gold daily snapshot", "daily_snapshot"],
-  ["Gold rank change", "rank_change"],
-  ["Gold weekly average", "weekly_average"],
+  ["Silver", "Price snapshots", "silver"],
+  ["Silver", "With 24h volume", "with_volume"],
+  ["Gold", "Daily snapshot", "daily_snapshot"],
+  ["Gold", "Rank change", "rank_change"],
+  ["Gold", "Weekly average", "weekly_average"],
 ];
 
 const state = { view: null, loading: false, selectedDate: null };
@@ -185,15 +185,21 @@ function renderTiles(view) {
   return tiles;
 }
 
+function stateLabel(spec) {
+  const label = el("span", "coverage-state");
+  const swatch = el("span", "swatch");
+  swatch.style.background = spec.fill;
+  if (spec.stroke) swatch.style.border = `1px ${spec.dash ? "dashed" : "solid"} ${spec.stroke}`;
+  label.append(swatch, spec.label);
+  return label;
+}
+
 function legend(present) {
   const list = el("ul", "legend");
   for (const [key, spec] of Object.entries(STATES)) {
     if (!present.has(key)) continue;
     const item = el("li");
-    const swatch = el("span", "swatch");
-    swatch.style.background = spec.fill;
-    if (spec.stroke) swatch.style.border = `1px ${spec.dash ? "dashed" : "solid"} ${spec.stroke}`;
-    item.append(swatch, document.createTextNode(spec.label));
+    item.append(stateLabel(spec));
     list.appendChild(item);
   }
   return list;
@@ -362,7 +368,7 @@ function renderNotes(view) {
       [
         { label: "Dates", value: (r) => dateRange(r.start, r.end) },
         { label: "Days", value: (r) => r.days, num: true },
-        { label: "State", value: (r) => `${needsLook(r) ? "! " : ""}${STATES[stateOf(r)].label}` },
+        { label: "State", value: (r) => stateLabel(STATES[stateOf(r)]) },
         { label: "Why", wrap: true, value: (r) => (r.ref ? `${r.note} (${r.ref})` : r.note || r.reason || "") },
       ],
       notable
@@ -382,8 +388,9 @@ function renderLayers(day) {
   section.appendChild(
     dataTable(
       [
-        { label: "Table", value: (r) => r[0] },
-        { label: "Rows", value: (r) => day[r[1]], num: true },
+        { label: "Layer", value: ([layer]) => el("span", `layer ${layer.toLowerCase()}`, layer) },
+        { label: "Measure", value: ([, label]) => label },
+        { label: "Rows", value: ([, , key]) => el("strong", null, day[key]), num: true },
       ],
       LAYERS
     )

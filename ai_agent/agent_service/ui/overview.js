@@ -79,8 +79,8 @@ function block(section, days, automatic) {
 }
 
 export function writtenOverview(market) {
-  const section = panel("Overview",
-    "Written by Claude from the figures on this page. Every figure it quotes is checked against them; one that quotes anything else isn't shown.");
+  const section = panel("Market commentary",
+    "Claude writes from the figures on this page. Each quoted number is checked before the summary appears.");
   section.classList.add("written-overview");
   block(section, 1, true);
   if (market.window_days > 1) block(section, market.window_days, false);

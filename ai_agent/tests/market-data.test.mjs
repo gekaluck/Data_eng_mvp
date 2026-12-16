@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { seriesRuns } from "../agent_service/ui/charts.js";
 import {
-  assetColor, assetIcon, breakdown, capComparison, changeLabel, changes, isStable, volumeChange,
+  assetColor, assetIcon, breakdown, capComparison, changeLabel, changes, isStable, matchingCoins, volumeChange,
 } from "../agent_service/ui/market-data.js";
 
 test("the average breaks for missing values and dates without breaking valid prices", () => {
@@ -70,6 +70,22 @@ test("every mapped coin has a local SVG and a distinct accent", () => {
     assert.match(svg, /^<svg\s/);
     assert.doesNotMatch(svg, /<script|<foreignObject|\son\w+=|href="(?!#)|url\((?!#)/i);
   }
+});
+
+test("snapshot search combines with stablecoin filtering and leaves the market intact", () => {
+  const rows = [
+    { coin_id: "solana", name: "Solana", symbol: "SOL" },
+    { coin_id: "tether", name: "Tether USDt", symbol: "USDT" },
+    { coin_id: "usd-coin", name: "USDC", symbol: "USDC" },
+    { coin_id: "unrelated", name: "Other", symbol: "USDT" },
+  ];
+  assert.deepEqual(matchingCoins(rows, " soL ", false), [rows[0]]);
+  assert.deepEqual(matchingCoins(rows, "tether", false), [rows[1]]);
+  assert.deepEqual(matchingCoins(rows, "usd-coin", false), [rows[2]]);
+  assert.deepEqual(matchingCoins(rows, "USDT", true), [rows[1]]);
+  assert.deepEqual(matchingCoins(rows, "", true), [rows[1], rows[2]]);
+  assert.deepEqual(matchingCoins(rows, "sol", true), []);
+  assert.equal(matchingCoins(rows, "", false).length, 4);
 });
 
 test("stable labels use coin IDs, independent of ticker, price and peg", () => {
