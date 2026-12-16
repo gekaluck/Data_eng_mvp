@@ -2638,3 +2638,14 @@ The browser maps Gold coin IDs to colors and local SVG filenames. Tickers can be
 reused, and a remote icon service would add a network dependency to every visit.
 An unfamiliar ID gets a repeatable hue and an initial. Revisit the manual mapping
 if the tracked set changes frequently or another client needs the same artwork.
+
+## D063 — Search narrows the latest rows only (extends D059)
+**Date** 2026-12-16 · Accepted
+
+Find coin focuses the latest snapshot search. It matches name, symbol or Gold
+coin ID and combines with the stablecoin filter. The counts show how many rows
+remain. Selecting a result opens the same drawer as the rankings.
+
+A page-wide filter would change the meaning of market share and breadth as
+someone typed. Keeping the search local also avoids extra queries. Revisit if
+the page gains an explicit comparison mode for a selected set of coins.

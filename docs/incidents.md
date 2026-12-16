@@ -1163,3 +1163,12 @@ ranks, counts and the units that must stay.
 **Lesson**: Inferring a unit from a name needs the whole naming scheme in mind, including the
 names that mention a measure without being one. Test it against the real column list
 (`dbt/models/gold/schema.yml`), not just the obvious names.
+
+## I41 — A filtered mobile snapshot wrapped coin names one letter at a time
+
+**2026-12-16** · Fixed in review
+
+At 375px, searching for Solana left one result. The sticky name column shrank
+to the smallest width allowed by `overflow-wrap: anywhere`, so the name ran
+vertically down the screen. The label now reserves 5.5rem and the figures scroll
+beside it. Check the one-row and empty states as well as the full table on mobile.

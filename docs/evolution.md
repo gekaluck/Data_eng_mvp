@@ -507,3 +507,8 @@ The share ring made sense with four groups, but carrying the same colors into
 the rankings made Solana and XRP look identical. Each coin now keeps its own
 accent as it moves through the rankings. A local logo beside the name carries
 through from the table to the open drawer (D062).
+
+Finding one coin used to mean scanning two full rankings before reaching the
+snapshot. Find coin now brings the search field into focus. Searching or showing
+only stablecoins narrows those rows and leaves the charts in their market context.
+The trend and share charts sit together above the written commentary.

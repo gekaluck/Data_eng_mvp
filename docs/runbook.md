@@ -811,7 +811,7 @@ First checks:
 ### The Market tab shows an error or looks wrong
 
 The **Market** tab (`http://127.0.0.1:8010/ui/#market`) runs fixed queries through MCP, with
-no model (D052). The one exception is the Overview panel (D061): the first open after new
+no model (D052). The one exception is Market commentary (D061). The first open after new
 data makes one Sonnet call, under a cent, for the latest day's overview, and longer windows
 make one only when you click "Write the N-day overview". It needs the same two processes
 as Ask. You can call its data directly:
@@ -846,7 +846,14 @@ First checks:
   against `assets` in `market-data.js`, then check that its lowercase SVG filename
   loads under `/ui/coins/`. For a new listing, add the color, icon, test case and
   [artwork attribution](../ai_agent/agent_service/ui/coins/README.md) together.
-- **The Overview panel says "The overview wasn't shown: it quoted figures that aren't on
+- **Check the latest coin list** with `node ai_agent/tests/check-market-assets.mjs`
+  from the same checkout as the running agent. Pass its port as an argument if it
+  differs from 8010. This reads the latest Market rows and fetches their local
+  SVGs. It flags missing icons and repeated IDs, icons or colors. No model is called.
+- **A coin is missing from the snapshot table.** Clear both the search field and
+  the Stablecoins toggle. Find coin jumps to those controls. They filter only the
+  table and leave market totals, rankings and the share ring unchanged.
+- **Market commentary says "The overview wasn't shown: it quoted figures that aren't on
   this page"**: the model wrote a number that isn't one of the facts, so `check_overview`
   rejected it. The saved file `ai_agent/runtime/overviews/market-<N>d-<key>.json` has the
   text, the facts and the reason. "Try again" writes a new one (one more call). A saved
