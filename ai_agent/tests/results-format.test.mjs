@@ -1,0 +1,27 @@
+// Run with node --test ai_agent/tests/results-format.test.mjs (Node 22.7+).
+import assert from "node:assert/strict";
+import test from "node:test";
+import { columnFormat } from "../agent_service/ui/results.js";
+
+const shown = (name, values) => values.map(columnFormat(name, values));
+
+test("ranks and counts are plain numbers even when the name mentions price or volume", () => {
+  assert.deepEqual(shown("price_change_rank", [1, 2]), ["1", "2"]);
+  assert.deepEqual(shown("volume_row_count", [1500, 20]), ["1,500", "20"]);
+  assert.deepEqual(shown("coin_rank", [3]), ["3"]);
+  assert.deepEqual(shown("mc_rank_diff_14d", [-2, 5]), ["-2", "5"]);
+  assert.deepEqual(shown("expected_asset_count", ["20"]), ["20"]);
+});
+
+test("money and percentages keep their units", () => {
+  assert.deepEqual(shown("price_usd", [64123.8]), ["$64,124"]);
+  assert.deepEqual(shown("market_cap_usd", [1.22e12]), ["$1.22T"]);
+  assert.deepEqual(shown("volume_usd_24hr", [4.5e10]), ["$45.0B"]);
+  assert.deepEqual(shown("price_change_pct", [-26]), ["\u221226.0%"]);
+  // A coverage percentage is a real percent, not a count.
+  assert.deepEqual(shown("volume_coverage_pct", [95]), ["+95.0%"]);
+});
+
+test("words containing rank or count are not mistaken for them", () => {
+  assert.deepEqual(shown("discount_price_usd", [2]), ["$2.00"]);
+});
