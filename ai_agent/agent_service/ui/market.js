@@ -3,6 +3,7 @@ import { lineChart, shortDate } from "./charts.js";
 import { dataTable, el, fetchJson, panel, records, tableTwin } from "./dom.js";
 import { money } from "./format.js";
 import { assetColor, breakdown, capComparison, changeLabel, changes, isStable, volumeChange } from "./market-data.js";
+import { writtenOverview } from "./overview.js";
 
 const root = document.getElementById("market");
 const panels = root.querySelector(".panels");
@@ -98,7 +99,7 @@ function render(market, latest) {
   }
   select.onchange = () => pick(latest.find((c) => c.coin_id === select.value));
 
-  panels.append(summary(market, latest, moves, cap, volume, trend));
+  panels.append(summary(market, latest, moves, cap, volume, trend), writtenOverview(market));
   const overview = el("div", "overview");
   const rankings = el("div", "rankings");
   if (showTrend) overview.append(marketTrend(market, trend, latest.length));

@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from ai_agent.agent_service.contracts import AgentRequest, AgentResponse
+from ai_agent.agent_service.contracts import FAST_MODEL_ID, AgentRequest, AgentResponse
 from ai_agent.agent_service.health import HealthView, HealthViews
 from ai_agent.agent_service.loop import AgentLoop, _sole_leaf
 from ai_agent.agent_service.mcp_tools import (
@@ -21,7 +21,8 @@ from ai_agent.agent_service.mcp_tools import (
     McpHttpGateway,
     ToolCallError,
 )
-from ai_agent.agent_service.provider import AnthropicStructuredLlm
+from ai_agent.agent_service.overview import MarketOverview, MarketOverviews
+from ai_agent.agent_service.provider import AnthropicStructuredLlm, ProviderError
 from ai_agent.agent_service.tracing import JsonlAgentTrace
 from ai_agent.agent_service.views import (
     CoinTrendView,
@@ -75,7 +76,10 @@ def build_agent_loop() -> AgentLoop:
 
 
 def create_app(
-    agent: Any | None = None, views: Any | None = None, health_views: Any | None = None
+    agent: Any | None = None,
+    views: Any | None = None,
+    health_views: Any | None = None,
+    overviews: Any | None = None,
 ) -> FastAPI:
     """Create an injectable FastAPI app; one POST always reaches a terminal envelope."""
     service = agent if agent is not None else build_agent_loop()
@@ -84,6 +88,12 @@ def create_app(
     # Fixed Data health queries (D055), over the same gateway settings.
     data_health = (
         health_views if health_views is not None else HealthViews(McpHttpGateway.from_env())
+    )
+    # The Market page's written overview (D061). The provider is built on the first write.
+    market_overviews = (
+        overviews
+        if overviews is not None
+        else MarketOverviews(market_views, AnthropicStructuredLlm.from_env, FAST_MODEL_ID)
     )
     app = FastAPI(
         title="Crypto Lakehouse Agent",
@@ -132,6 +142,21 @@ def create_app(
     ) -> CoinTrendView:
         return await _run_view(lambda: market_views.coin_trend(coin, window))
 
+    @app.get("/v1/views/overview", response_model=MarketOverview)
+    async def read_overview(
+        window: int = Query(1, description="Days, counted back from the latest snapshot"),
+    ) -> MarketOverview:
+        # Never calls the model: the saved overview for the current data, or not_written.
+        return await _run_view(lambda: market_overviews.read(window))
+
+    @app.post("/v1/views/overview", response_model=MarketOverview)
+    async def write_overview(
+        window: int = Query(1, description="Days, counted back from the latest snapshot"),
+        retry: bool = Query(False, description="Replace a saved rejection"),
+    ) -> MarketOverview:
+        # One model call at most, and none when this data already has a saved overview.
+        return await _run_view(lambda: market_overviews.write(window, retry=retry))
+
     @app.get("/v1/views/health", response_model=HealthView)
     async def health_view() -> HealthView:
         return await _run_view(data_health.health)
@@ -159,6 +184,9 @@ async def _run_view(load):
         leaf = _sole_leaf(exc)
         if isinstance(leaf, ToolCallError):
             detail = f"The data service refused or failed ({leaf.code}): {leaf.message}"
+        elif isinstance(leaf, ProviderError):
+            logger.warning("Model call for a UI view failed: %s", leaf)
+            detail = "The model couldn't write this overview. Try again later."
         else:
             logger.exception("UI view failed")
             detail = (

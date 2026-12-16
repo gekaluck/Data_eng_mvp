@@ -2567,3 +2567,62 @@ edge of each window. Requiring seven consecutive days would hide values that Gol
 already supplies after gaps. The label says "7-snapshot avg" because the window
 contains up to seven observations including the current one. Missing volumes are
 skipped. Revisit if Gold publishes observation counts or a calendar-week metric.
+
+## D061 — Market opens with a short written overview, checked against the page's own figures
+**Date**: 2026-12-15
+**Status**: accepted (prompt `market-overview-v1`, model `claude-sonnet-5`)
+
+**Decision**: The Market tab has an Overview panel under the metric tiles. Claude writes two
+to four sentences about what stands out. The latest day's overview is written automatically
+the first time the page is opened after new data. A 14-, 60- or 180-day overview is written
+only when the reader clicks "Write the N-day overview". Every overview is saved, and the
+saved copy is shown until the data changes.
+
+- **The model sees facts, not rows.** `market_facts` in `overview.py` reduces the window's
+  `MarketView` to the page's own figures, already formatted the way the page shows them:
+  total cap and volume, breadth, the top three gains and losses, the cap change since the
+  first fully reported day, the days with data, and the biggest 14-day rank moves. The
+  model runs no SQL and gets no tools.
+- **Every figure is checked.** `check_overview` extracts each number, money amount,
+  percentage and date from the text and requires it to appear among the facts, ignoring
+  only the sign (prose can say "fell"). "$1.57T" passes; "1.57 trillion", "$1.6T" and a
+  count the model computed itself do not. An overview that fails is saved as `rejected`,
+  its text stays in the saved file and never reaches the page, and the panel offers
+  "Try again".
+- **The cache key is the facts.** A file per window under `ai_agent/runtime/overviews/`
+  (gitignored), named by a hash of the facts, the prompt version and the model. Any data
+  change that moves a shown figure gets a new overview; a reload or a pipeline run that
+  changes nothing visible reuses the old one. Reading never calls the model or needs an
+  API key; only `POST /v1/views/overview` writes, and it reuses a saved overview for the
+  same facts.
+- **One write at a time.** A lock means two tabs opening the page together pay for one
+  overview. A provider failure is not saved, so the next open tries again.
+
+**Why**:
+
+- **The reader wanted a summary, but a summary is where a model invents numbers.**
+  Restricting it to quoting pre-formatted facts makes that checkable by plain string
+  comparison, the same idea as D057's chart check: the model chooses what to say and code
+  decides whether its figures are real.
+- **Automatic only where it is cheap and expected.** One Sonnet call, at most once per
+  data day for the latest day. The first live call took 978 input and 244 output tokens
+  (about $0.004) and passed the check, quoting every figure as given. Longer windows behind a
+  button keep a reader who flips between windows from paying for overviews nobody reads,
+  and the button makes the model call a visible step, which suits a learning project.
+
+**Alternatives considered**:
+
+- **Write it at the end of the Gold build.** That would make the pipeline depend on the
+  Anthropic API, so a model outage could fail a data run, and it would spend money on
+  days nobody opens the page.
+- **Store it in a Gold table.** Model prose next to tested figures would look as
+  trustworthy as they are. Gold stays deterministic.
+- **Key the cache on the Iceberg snapshot id.** Needs an extra metadata query, and changes
+  on runs that rewrite a table without changing any shown figure. The facts hash needs
+  neither.
+- **Write on every page load.** A few seconds and a model call per load, and different wording
+  for the same numbers each time.
+
+**Revisit if**: rejections are frequent in practice (the saved files show the text and the
+reason), the page's figures change shape (update `market_facts` with them), or the UI is
+ever exposed beyond loopback (an automatic model call per visitor needs a budget).
