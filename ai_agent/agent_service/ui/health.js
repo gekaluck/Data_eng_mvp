@@ -1,9 +1,8 @@
 // Data health page (D055): how fresh the data is and which days are thin or missing.
 //
 // The server sends runs of consecutive days in one state (see health.py); this file
-// expands them back into days and draws one square per day, one row per month. A
-// month-per-row calendar keeps every single day big enough to point at, which a
-// year-long strip would not: one missing day would be under 3px wide.
+// expands them into one cell per day, one row per month. Narrow layouts keep all
+// month labels visible and let the reader step a day at a time.
 //
 // Colour encodes how much data a day has. Filled blue is data (lighter blue: price and
 // market cap only), an empty outline is a gap we know about, and the status colours
@@ -41,10 +40,11 @@ const LAYERS = [
   ["Gold weekly average", "weekly_average"],
 ];
 
-const state = { view: null, loading: false };
+const state = { view: null, loading: false, selectedDate: null };
 const root = document.getElementById("health");
 const panels = root.querySelector(".panels");
 const statusLine = root.querySelector(".view-status");
+const refresh = root.querySelector("[data-refresh]");
 
 // --- dates -------------------------------------------------------------------------
 
@@ -94,7 +94,9 @@ function expandDays(view) {
 // --- data --------------------------------------------------------------------------
 
 async function load() {
+  if (state.loading) return;
   state.loading = true;
+  refresh.disabled = true;
   panels.classList.add("refreshing");
   statusLine.textContent = "Loading…";
   delete statusLine.dataset.state;
@@ -103,13 +105,14 @@ async function load() {
     render();
     const view = state.view;
     statusLine.textContent = view.built_through
-      ? `Coverage table built through ${longDate(view.built_through)}. Dates are UTC capture dates.`
+      ? `Coverage through ${longDate(view.built_through)} · UTC capture dates`
       : "The coverage table is empty.";
   } catch (error) {
     statusLine.textContent = `Couldn't load the data health view. ${error.message}`;
     statusLine.dataset.state = "error";
   } finally {
     state.loading = false;
+    refresh.disabled = false;
     panels.classList.remove("refreshing");
   }
 }
@@ -121,9 +124,11 @@ function render() {
   panels.replaceChildren();
   panels.appendChild(renderTiles(view));
   if (!view.runs.length) return;
-  panels.appendChild(renderCalendar(view));
+  const coverage = el("div", "coverage-layout");
+  coverage.append(renderCalendar(view));
+  if (view.latest_day) coverage.append(renderLayers(view.latest_day));
+  panels.append(coverage);
   panels.appendChild(renderNotes(view));
-  if (view.latest_day) panels.appendChild(renderLayers(view.latest_day));
 }
 
 function statusMark(tone, icon, text) {
@@ -143,10 +148,10 @@ function freshnessText(view) {
 }
 
 function renderTiles(view) {
-  const tiles = el("div", "tiles tiles-four");
+  const tiles = el("div", "metrics");
   const tile = (label, value, ...below) => {
-    const box = el("div", "tile");
-    box.append(el("p", "tile-label", label), el("p", "tile-value", value), ...below);
+    const box = el("div", "metric");
+    box.append(el("div", "metric-label", label), el("strong", null, value), ...below);
     tiles.appendChild(box);
   };
 
@@ -158,10 +163,10 @@ function renderTiles(view) {
   if (day) {
     const gold = [day.daily_snapshot, day.rank_change, day.weekly_average];
     const whole = day.silver >= day.expected_coins && gold.every((n) => n === day.silver);
-    tile("Latest day", `${day.silver} of ${day.expected_coins} coins`,
+    tile("Coins in Silver", `${day.silver} of ${day.expected_coins}`,
       whole
-        ? statusMark("good", "✓", "In Silver and all three Gold tables")
-        : statusMark("warning", "!", "A layer is short; see the table below"));
+        ? statusMark("good", "✓", "All three Gold counts match")
+        : statusMark("warning", "!", "Check the latest row counts"));
   }
 
   const totals = view.totals;
@@ -173,10 +178,10 @@ function renderTiles(view) {
   }
 
   const flagged = view.runs.filter(needsLook);
-  tile("Needs a look", flagged.length === 1 ? "1 stretch" : flagged.length ? `${flagged.length} stretches` : "Nothing",
+  tile("Needs attention", plural(flagged.reduce((sum, run) => sum + run.days, 0), "day"),
     flagged.length
       ? statusMark("critical", "!", "Partial or unexplained days below")
-      : statusMark("good", "✓", "Every gap has a recorded reason"));
+      : statusMark("good", "✓", "No unexplained gaps"));
   return tiles;
 }
 
@@ -204,25 +209,33 @@ function svgEl(tag, attrs = {}, text) {
 function renderCalendar(view) {
   const section = panel(
     "Coverage by day",
-    "One square per capture date, one row per month. Hover a day, or focus the calendar and use the arrow keys."
+    "Select a day or use the arrow keys to inspect its coverage."
   );
   const days = expandDays(view);
   section.appendChild(legend(new Set([...days.values()].map(stateOf))));
   const chart = el("div", "chart calendar");
-  section.appendChild(chart);
-  requestAnimationFrame(() => drawCalendar(chart, view, days));
+  const controls = el("div", "day-controls");
+  const readout = el("div", "day-readout");
+  readout.setAttribute("role", "status");
+  const previous = el("button", null, "‹");
+  const next = el("button", null, "›");
+  previous.setAttribute("aria-label", "Previous day");
+  next.setAttribute("aria-label", "Next day");
+  controls.append(previous, readout, next);
+  section.append(chart, controls);
+  requestAnimationFrame(() => drawCalendar(chart, view, days, readout, previous, next));
   return section;
 }
 
-function drawCalendar(container, view, days) {
+function drawCalendar(container, view, days, readout, previous, next) {
   container.replaceChildren();
   const width = container.clientWidth;
   const narrow = width < 520;
   const labelW = narrow ? 48 : 64;
-  // Squares never shrink below 13px; on a phone the calendar scrolls sideways instead.
-  const pitch = Math.max(13, Math.min(22, Math.floor((width - labelW) / 31)));
-  container.classList.toggle("scrolls", labelW + 31 * pitch > width);
-  const cell = pitch - 3; // a 3px surface gap keeps neighbouring days apart
+  if (!width || !days.size) return;
+  const pitch = Math.min(22, (width - labelW) / 31);
+  const rowHeight = Math.max(19, pitch);
+  const cell = pitch - (pitch < 13 ? 1.5 : 3);
   const top = 18;
 
   const first = new Date(`${view.first_date}T00:00:00Z`);
@@ -231,7 +244,7 @@ function drawCalendar(container, view, days) {
   for (let y = first.getUTCFullYear(), m = first.getUTCMonth(); y < last.getUTCFullYear() || (y === last.getUTCFullYear() && m <= last.getUTCMonth()); m === 11 ? (y += 1, m = 0) : (m += 1)) {
     months.push([y, m]);
   }
-  const height = top + months.length * pitch;
+  const height = top + months.length * rowHeight;
   const svg = svgEl("svg", {
     width: labelW + 31 * pitch,
     height,
@@ -251,9 +264,9 @@ function drawCalendar(container, view, days) {
 
   const order = [];
   months.forEach(([year, month], row) => {
-    const y = top + row * pitch;
+    const y = top + row * rowHeight;
     const name = new Date(Date.UTC(year, month, 1)).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
-    svg.appendChild(svgEl("text", { x: 0, y: y + cell - 2, class: "cal-axis" }, narrow ? `${name} ’${String(year).slice(2)}` : `${name} ${year}`));
+    svg.appendChild(svgEl("text", { x: 0, y: y + rowHeight - 5, class: "cal-axis" }, narrow ? `${name} ’${String(year).slice(2)}` : `${name} ${year}`));
     const inMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
     for (let d = 1; d <= inMonth; d += 1) {
       const iso = isoFromDay(Math.round(Date.UTC(year, month, d) / DAY_MS));
@@ -264,8 +277,8 @@ function drawCalendar(container, view, days) {
         x: labelW + (d - 1) * pitch + (spec.stroke ? 0.5 : 0),
         y: y + (spec.stroke ? 0.5 : 0),
         width: cell - (spec.stroke ? 1 : 0),
-        height: cell - (spec.stroke ? 1 : 0),
-        rx: 3,
+        height: rowHeight - 3 - (spec.stroke ? 1 : 0),
+        rx: narrow ? 1.5 : 3,
         fill: spec.fill,
         "data-date": iso,
       });
@@ -276,12 +289,12 @@ function drawCalendar(container, view, days) {
     }
   });
 
-  const ring = svgEl("rect", { width: cell + 4, height: cell + 4, rx: 4, class: "cal-ring", visibility: "hidden" });
+  const ring = svgEl("rect", { width: cell + 4, height: rowHeight + 1, rx: 4, class: "cal-ring", visibility: "hidden" });
   svg.appendChild(ring);
   container.appendChild(svg);
   const tip = makeTooltip(container);
 
-  function show(iso) {
+  function show(iso, hover = false) {
     const rect = svg.querySelector(`rect[data-date="${iso}"]`);
     if (!rect) return;
     const run = days.get(iso);
@@ -292,33 +305,46 @@ function drawCalendar(container, view, days) {
     ring.setAttribute("visibility", "visible");
     const rows = [{ text: longDate(iso), strong: true }, { text: STATES[stateOf(run)].label }];
     if (run.note) rows.push({ text: run.ref ? `${run.note} (${run.ref})` : run.note });
-    tip.show(rows, x, y);
-  }
-
-  function hide() {
-    ring.setAttribute("visibility", "hidden");
-    tip.hide();
+    if (hover) tip.show(rows, x, y);
+    else {
+      tip.hide();
+      readout.textContent = rows.map((r) => r.text).join(" · ");
+      previous.disabled = active === 0;
+      next.disabled = active === order.length - 1;
+    }
   }
 
   svg.addEventListener("mouseover", (event) => {
     const iso = event.target.getAttribute?.("data-date");
-    if (iso) show(iso);
+    if (iso && !narrow) show(iso, true);
   });
-  svg.addEventListener("mouseleave", hide);
+  svg.addEventListener("mouseleave", () => show(order[active]));
 
   // Keyboard: left/right step a day, up/down a week, Home/End jump to the ends.
-  let active = order.length - 1;
+  let active = days.has(state.selectedDate) ? order.indexOf(state.selectedDate) : order.length - 1;
+  function selectDay(index) {
+    active = Math.min(Math.max(index, 0), order.length - 1);
+    state.selectedDate = order[active];
+    show(state.selectedDate);
+  }
+  previous.onclick = () => selectDay(active - 1);
+  next.onclick = () => selectDay(active + 1);
+  svg.addEventListener("click", (event) => {
+    const index = order.indexOf(event.target.getAttribute("data-date"));
+    if (index < 0) return;
+    selectDay(index);
+  });
+  show(order[active]);
   container.tabIndex = 0;
   container.onfocus = () => show(order[active]);
-  container.onblur = hide;
+  container.onblur = () => show(order[active]);
   container.onkeydown = (event) => {
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
-    if (step) active = Math.min(Math.max(active + step, 0), order.length - 1);
-    else if (event.key === "Home") active = 0;
-    else if (event.key === "End") active = order.length - 1;
+    if (step) selectDay(active + step);
+    else if (event.key === "Home") selectDay(0);
+    else if (event.key === "End") selectDay(order.length - 1);
     else return;
     event.preventDefault();
-    show(order[active]);
   };
 }
 
@@ -350,8 +376,8 @@ function renderNotes(view) {
 
 function renderLayers(day) {
   const section = panel(
-    `Latest day by table, ${longDate(day.snapshot_date)}`,
-    `Each layer should hold the same coins as Silver, which expects at least ${day.expected_coins}.`
+    "Latest row counts",
+    `${longDate(day.snapshot_date)} · At least ${day.expected_coins} coins expected`
   );
   section.appendChild(
     dataTable(
@@ -367,7 +393,7 @@ function renderLayers(day) {
 
 // --- wiring ------------------------------------------------------------------------
 
-root.querySelector("[data-refresh]").addEventListener("click", () => load());
+refresh.addEventListener("click", load);
 
 let lastWidth = 0;
 new ResizeObserver(() => {
