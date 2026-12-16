@@ -1142,3 +1142,24 @@ or bar and ignored on a table. The prompt says so, and the tests now include a c
 **Lesson**: A validator written before seeing real model output encodes a guess about its shape.
 Reject only what would make the result wrong, not what is merely unexpected. And an oracle that
 builds its inputs the way the validator expects can only confirm the validator, never test it.
+
+## I40 — Ranks and counts under an answer were formatted as money
+**Date**: 2026-12-15 · **Status**: fixed
+
+**Symptom**: Found in review of #44 (D057), not by a user. A result column named
+`price_change_rank` would show ranks 1, 2, 3 as `$1.00`, `$2.00`, `$3.00` in the table under
+an answer and in its chart labels, and `volume_row_count` would show a row count in dollars.
+
+**Root cause**: `columnFormat` in `ui/results.js` picks a unit from the column name, and the
+money rule matched `usd|price|market_cap|volume` anywhere in it. Gold names many ranks and
+counts after the measure they rank or count (`price_change_rank`, `volume_row_count`,
+`mc_rank_diff_14d`), so a substring test reads them as that measure. The unit tests used only
+`price_usd`-style names.
+
+**Fix**: A name with a `rank` or `count` segment is a plain number, tested before the percent
+and money rules. `columnFormat` is exported and `ai_agent/tests/results-format.test.mjs` covers
+ranks, counts and the units that must stay.
+
+**Lesson**: Inferring a unit from a name needs the whole naming scheme in mind, including the
+names that mention a measure without being one. Test it against the real column list
+(`dbt/models/gold/schema.yml`), not just the obvious names.

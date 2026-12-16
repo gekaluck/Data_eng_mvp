@@ -857,7 +857,8 @@ First checks:
   Blue marks full coverage. Expand the chart's table for the count. The cap
   comparison starts on the first complete date.
   To check the browser calculations locally with Node 22.7 or later, run
-  `node --test ai_agent/tests/market-data.test.mjs` from the repo root.
+  `node --test ai_agent/tests/market-data.test.mjs ai_agent/tests/results-format.test.mjs`
+  from the repo root. The second file covers the units in tables under answers (I40).
 - **No coin chart on first load**. Open a price or volume bar or a latest snapshot
   row. The drawer uses the selected window. Latest day includes the volume comparison. Choose 14,
   60 or 180 days for prices. Press Escape to return to the same row (D059).
