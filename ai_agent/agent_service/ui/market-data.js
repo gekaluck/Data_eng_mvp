@@ -8,22 +8,54 @@ export function isStable(coin) {
   return stableIds.has(coin.coin_id);
 }
 
-// Keep asset identity separate from the direction of a price move.
-const palette = {
-  bitcoin: "#ed8611",
-  ethereum: "#7956d7",
-  stable: "#07857a",
-  other: "#8397b6",
+// The local artwork and chart accents belong to individual coins, not share groups.
+const assets = {
+  bitcoin: { icon: "btc", color: "#ed8611" },
+  ethereum: { icon: "eth", color: "#7956d7" },
+  tether: { icon: "usdt", color: "#13987c" },
+  "binance-coin": { icon: "bnb", color: "#d49b00" },
+  xrp: { icon: "xrp", color: "#232932" },
+  "usd-coin": { icon: "usdc", color: "#2775ca" },
+  solana: { icon: "sol", color: "#9353ef" },
+  tron: { icon: "trx", color: "#e32836" },
+  dogecoin: { icon: "doge", color: "#b38b32" },
+  hyperliquid: { icon: "hype", color: "#008d89" },
+  cardano: { icon: "ada", color: "#2359ac" },
+  "bitcoin-cash": { icon: "bch", color: "#40a766" },
+  "unus-sed-leo": { icon: "leo", color: "#a46d0e" },
+  chainlink: { icon: "link", color: "#3452e6" },
+  monero: { icon: "xmr", color: "#ec5b12" },
+  zcash: { icon: "zec", color: "#ce861e" },
+  "wrapped-bitcoin": { icon: "wbtc", color: "#625d74" },
+  "lido-finance-wsteth": { icon: "wsteth", color: "#0084b8" },
+  steth: { icon: "steth", color: "#149fda" },
+  weth: { icon: "weth", color: "#d93d83" },
+  "wrapped-eeth": { icon: "weeth", color: "#6344bd" },
+  "ethena-usde": { icon: "usde", color: "#464e5d" },
+  usds: { icon: "usds", color: "#da572b" },
+  "multi-collateral-dai": { icon: "dai", color: "#eea02f" },
+  stellar: { icon: "xlm", color: "#374255" },
+  "canton-network": { icon: "cc", color: "#4c5166" },
+  sui: { icon: "sui", color: "#248bd4" },
+  avalanche: { icon: "avax", color: "#d14242" },
 };
+
+export function assetIcon({ coin_id }) {
+  return Object.hasOwn(assets, coin_id) ? assets[coin_id].icon : null;
+}
+
+export function assetColor({ coin_id }) {
+  if (Object.hasOwn(assets, coin_id)) return assets[coin_id].color;
+  // New arrivals keep their hue across ranking changes and time windows.
+  let hue = 0;
+  for (const char of coin_id) hue = (31 * hue + char.charCodeAt(0)) % 360;
+  return `hsl(${hue} 60% 42%)`;
+}
 
 function assetGroup(coin) {
   if (isStable(coin)) return "stable";
   if (coin.coin_id === "bitcoin" || coin.coin_id === "ethereum") return coin.coin_id;
   return "other";
-}
-
-export function assetColor(coin) {
-  return palette[assetGroup(coin)];
 }
 
 export function volumeChange(coin) {
@@ -57,10 +89,10 @@ export function changes(market, latest) {
 
 export function breakdown(latest, field) {
   const groups = {
-    bitcoin: { label: "Bitcoin", color: palette.bitcoin },
-    ethereum: { label: "Ethereum", color: palette.ethereum },
-    stable: { label: "Stablecoins", color: palette.stable },
-    other: { label: "Other coins", color: palette.other },
+    bitcoin: { label: "Bitcoin", color: assets.bitcoin.color },
+    ethereum: { label: "Ethereum", color: assets.ethereum.color },
+    stable: { label: "Stablecoins", color: "#07857a" },
+    other: { label: "Other coins", color: "#8397b6" },
   };
   let total = 0;
   let count = 0;

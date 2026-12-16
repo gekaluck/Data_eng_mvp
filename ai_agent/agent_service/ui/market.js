@@ -2,7 +2,7 @@
 import { lineChart, shortDate } from "./charts.js";
 import { dataTable, el, fetchJson, panel, records, tableTwin } from "./dom.js";
 import { money } from "./format.js";
-import { assetColor, breakdown, capComparison, changeLabel, changes, isStable, volumeChange } from "./market-data.js";
+import { assetColor, assetIcon, breakdown, capComparison, changeLabel, changes, isStable, volumeChange } from "./market-data.js";
 import { writtenOverview } from "./overview.js";
 
 const root = document.getElementById("market");
@@ -27,8 +27,26 @@ function rankMove(value) {
 }
 
 function coinName(coin) {
-  const name = el("span", "asset-name", coin.name === coin.symbol ? coin.name : `${coin.name} (${coin.symbol})`);
+  const displayName = coin.name || coin.symbol || coin.coin_id;
+  const name = el("span", "asset-name");
   name.style.setProperty("--asset", assetColor(coin));
+  const fallback = el("span", "coin-logo monogram", (coin.symbol || displayName).slice(0, 1).toUpperCase());
+  fallback.setAttribute("aria-hidden", "true");
+  const icon = assetIcon(coin);
+  if (icon) {
+    const logo = el("img", "coin-logo");
+    logo.alt = "";
+    logo.onerror = () => logo.replaceWith(fallback);
+    logo.src = `./coins/${icon}.svg`;
+    name.append(logo);
+  } else {
+    name.append(fallback);
+  }
+  const label = el("span", "coin-label", displayName);
+  if (coin.symbol && displayName.split(" ").at(-1).toUpperCase() !== coin.symbol.toUpperCase()) {
+    label.append(" ", el("span", "ticker", coin.symbol));
+  }
+  name.append(label);
   if (isStable(coin)) name.append(el("span", "stable-tag", "Stablecoin"));
   return name;
 }
@@ -359,7 +377,7 @@ function symbol(coin) {
     marker.setAttribute("aria-label", "Stablecoin");
     marker.setAttribute("role", "img");
     marker.title = "Stablecoin";
-    label.append(marker);
+    label.prepend(marker);
   }
   return label;
 }
@@ -373,7 +391,7 @@ function volumeLeaders(latest, pick) {
     return section;
   }
   const key = el("div", "chart-key");
-  key.append(el("span", "stable", "Stablecoin"), document.createTextNode("Colors match market share"));
+  key.append(el("span", "stable", "Stablecoin"));
   const list = el("div", "volume-list");
   section.append(key, list);
   for (const coin of rows) {
