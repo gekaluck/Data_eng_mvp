@@ -214,6 +214,13 @@ call moved from local Airflow to the cloud.
   drawer and loads only its trend for a multi-day window (D059). The drawer plots
   price and its stored moving average on one USD axis. The strip below the market
   cap chart marks dates with full or partial coin coverage.
+- The Market tab's **Overview** panel is the one place the page calls a model (D061).
+  `GET /v1/views/overview` returns the saved overview for the current figures (or
+  `not_written`) without calling it; `POST` writes one with a single Sonnet call over a
+  small set of pre-formatted facts from the same views (`overview.py`). Every figure in
+  the text must be one of those facts, or the overview is saved as rejected and not
+  shown. Overviews are saved under `ai_agent/runtime/overviews/`, keyed by a hash of the
+  facts. The latest day writes itself on first open; longer windows wait for a click.
 - The **Data health** tab reads `GET /v1/views/health` (`health.py`): the coverage table's
   days grouped into runs of one state, the latest day's row count per table, and the lag
   behind today's UTC date. Missing stretches are matched against a short list of known

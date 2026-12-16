@@ -183,3 +183,15 @@ html:has(.coin-detail[open]) { overflow: hidden; }
   .share-legend { width: 100%; }
   .ring { width: 60%; padding: 7%; }
 }
+
+/* Written overview (D061): prose at reading width, one block per window. */
+.written-overview .written-block + .written-block { border-top: 1px solid var(--rule); margin-top: 0.875rem; padding-top: 0.875rem; }
+.written-overview h3 { margin: 0 0 0.375rem; font-size: 0.875rem; font-weight: 600; color: var(--muted); }
+.written-text { margin: 0 0 0.375rem; max-width: 72ch; font-size: 1rem; line-height: 1.6; }
+.written-body .panel-note { margin-bottom: 0.375rem; }
+.write-overview {
+  border: 1px solid var(--blue); border-radius: 7px; background: white; color: var(--blue);
+  padding: 0.4rem 0.875rem; margin-bottom: 0.375rem; font: 600 0.875rem/1.4 var(--ui); cursor: pointer;
+}
+.write-overview:hover { background: #eaf1ff; }
+.write-overview:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }

@@ -811,8 +811,10 @@ First checks:
 ### The Market tab shows an error or looks wrong
 
 The **Market** tab (`http://127.0.0.1:8010/ui/#market`) runs fixed queries through MCP, with
-no model, so it costs nothing to open (D052). It needs the same two processes as Ask. You
-can call its data directly:
+no model (D052). The one exception is the Overview panel (D061): the first open after new
+data makes one Sonnet call, about a cent, for the latest day's overview, and longer windows
+make one only when you click "Write the N-day overview". It needs the same two processes
+as Ask. You can call its data directly:
 
 ```powershell
 Invoke-RestMethod "http://127.0.0.1:8010/v1/views/market?window=14" | Select-Object anchor_date, window_start, request_id
@@ -840,6 +842,17 @@ First checks:
   against `stableIds` in `ai_agent/agent_service/ui/market-data.js` (D058). The list is
   maintained manually. The share switch uses the latest snapshot for every window.
   Check the reporting count before comparing volume with cap.
+- **The Overview panel says "The overview wasn't shown: it quoted figures that aren't on
+  this page"**: the model wrote a number that isn't one of the facts, so `check_overview`
+  rejected it. The saved file `ai_agent/runtime/overviews/market-<N>d-<key>.json` has the
+  text, the facts and the reason. "Try again" writes a new one (one more call). A saved
+  rejection is reused until then, so reloading costs nothing.
+- **"Couldn't write the overview. The model couldn't write this overview"** (HTTP 503): the
+  Claude call failed (key, network, or a refusal). Nothing is saved, so the next open
+  retries. The service log has the provider error. Reading saved overviews works without a
+  key; writing a new one needs `ANTHROPIC_API_KEY` like Ask does.
+- **An overview is from an older day**: it never is for the figures on screen, because the
+  key is a hash of them. Check the "for data through" date under the text.
 - **The strip below market cap turns amber** when some tracked coins are missing.
   Blue marks full coverage. Expand the chart's table for the count. The cap
   comparison starts on the first complete date.
