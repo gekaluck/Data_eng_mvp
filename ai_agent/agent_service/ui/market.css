@@ -45,14 +45,23 @@
 .some-coins, .chart-key .partial::before { fill: #cb801d; background: #cb801d; }
 .chart-key .complete::before, .chart-key .partial::before { height: 4px; width: 14px; }
 .chart-key .missing::before { background: #e4e8ef; }
-.asset-name::before, .symbol:not(:has(.stable-mark))::before {
+.symbol:not(:has(.stable-mark))::before {
   content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
   background: var(--asset); flex: none;
 }
-.asset-name::before { margin-right: 0.5rem; }
-.stable::before, .stable-mark { background: var(--stable); transform: rotate(45deg) scale(.82); }
+.asset-name { display: inline-flex; align-items: center; gap: 0.55rem; vertical-align: middle; }
+.coin-logo { flex: none; width: 23px; height: 23px; border-radius: 50%; background: #f0f3f9; }
+.coin-logo[src$="/sol.svg"] { background: #12131b; }
+.coin-logo[src$="/wbtc.svg"], .coin-logo[src$="/doge.svg"] { background: var(--asset); }
+.coin-logo.monogram {
+  display: grid; place-items: center; background: var(--asset); color: white; font-weight: 700;
+}
+.coin-label { font-weight: 600; }
+.ticker { margin-left: 0.2em; color: var(--muted); font-size: 0.85em; font-weight: 500; }
+.coin-body .asset-name { flex-wrap: wrap; }
+.coin-body .coin-logo { width: 36px; height: 36px; }
+.stable::before, .stable-mark { background: var(--asset, var(--stable)); transform: rotate(45deg) scale(.82); }
 .stable-tag {
-  margin-left: 0.5rem;
   background: #e1f6f1;
   border-radius: 5px;
   padding: 2px 6px;

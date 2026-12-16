@@ -2626,3 +2626,15 @@ saved copy is shown until the data changes.
 **Revisit if**: rejections are frequent in practice (the saved files show the text and the
 reason), the page's figures change shape (update `market_facts` with them), or the UI is
 ever exposed beyond loopback (an automatic model call per visitor needs a budget).
+
+## D062 — Individual coin colors and local logos (extends D058)
+**Date** 2026-12-16 · Accepted
+
+The share ring keeps four groups so small slices stay readable. Individual coins
+get their own accents in the rankings, volume bars and detail chart. Gain and loss
+colors still show direction. The diamond and text label identify stablecoins.
+
+The browser maps Gold coin IDs to colors and local SVG filenames. Tickers can be
+reused, and a remote icon service would add a network dependency to every visit.
+An unfamiliar ID gets a repeatable hue and an initial. Revisit the manual mapping
+if the tracked set changes frequently or another client needs the same artwork.
