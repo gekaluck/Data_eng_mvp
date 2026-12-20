@@ -285,7 +285,7 @@ def test_a_model_failure_is_a_503_that_names_the_model(tmp_path):
     response = asyncio.run(request(app, "POST", "/v1/views/overview?window=1"))
 
     assert response.status_code == 503
-    assert response.json()["detail"] == "The model couldn't write this overview. Try again later."
+    assert response.json()["detail"] == "The model call failed. Try again later."
 
 
 def test_a_model_outage_503_says_what_to_fix(tmp_path):

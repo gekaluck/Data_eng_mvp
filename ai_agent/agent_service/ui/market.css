@@ -1,4 +1,29 @@
 #market .filters { column-gap: 0.875rem; }
+/* The window picker and Find coin follow the reader down the page on wide screens, right
+   under the sticky masthead (D065). Below 54rem the toolbar wraps to two rows, which is
+   too much to pin, so only the masthead sticks there. */
+@media (min-width: 54.01rem) {
+  #market .filters {
+    position: sticky;
+    top: var(--masthead-pinned-h, 4rem);
+    z-index: 15;
+    /* Same resting position as before; only 0.875rem of air above it once pinned. */
+    margin-top: -0.875rem;
+    padding: 0.875rem 0 0.75rem;
+    margin-bottom: 0.5rem;
+    background: var(--paper);
+    /* Full-bleed backdrop, the same trick the masthead uses. */
+    box-shadow: 0 0 0 100vmax var(--paper);
+    clip-path: inset(0 -100vmax);
+  }
+  /* A hairline once content scrolls underneath, so the toolbar reads as a bar. */
+  /* Widened with a clipped shadow, not with left/right offsets: a shadow paints without
+     adding to the page's scroll width (offsets caused a horizontal scrollbar). */
+  #market .filters.stuck::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+    background: var(--rule); box-shadow: 0 0 0 100vmax var(--rule); clip-path: inset(0 -100vmax);
+  }
+}
 .find-coin, .snapshot-tools button, .snapshot-tools input {
   font: 500 0.875rem/1.4 var(--ui); color: var(--ink);
   border: 1px solid var(--rule); border-radius: 9px; padding: 0.55rem 0.8rem; background: white;

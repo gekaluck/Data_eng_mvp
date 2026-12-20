@@ -191,7 +191,7 @@ async def _run_view(load):
             detail = (
                 leaf.outage.message
                 if leaf.outage
-                else "The model couldn't write this overview. Try again later."
+                else "The model call failed. Try again later."
             )
         else:
             logger.exception("UI view failed")

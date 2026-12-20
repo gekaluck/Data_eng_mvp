@@ -63,7 +63,7 @@ function setBusy(value) {
   askButton.textContent = value ? "Asking" : "Ask";
 }
 
-async function ask(question) {
+async function ask(question, profile = selectedProfile()) {
   if (busy) return;
   const trimmed = question.trim();
   if (!trimmed) return;
@@ -71,8 +71,13 @@ async function ask(question) {
   empty.hidden = true;
   setBusy(true);
 
-  const profile = selectedProfile();
   const requestId = newRequestId();
+  // Retry re-asks the same question in the same mode; the failed entry makes way for it.
+  const retry = () => {
+    if (busy) return;
+    entry.remove();
+    ask(trimmed, profile);
+  };
   const entry = entryTemplate.content.firstElementChild.cloneNode(true);
   entry.querySelector(".question").textContent = trimmed;
   const reply = entry.querySelector(".reply");
@@ -95,15 +100,16 @@ async function ask(question) {
     const seconds = (performance.now() - started) / 1000;
     reply.replaceChildren();
     if (response.ok && payload) {
-      renderEnvelope(reply, payload, seconds);
+      renderEnvelope(reply, payload, seconds, retry);
     } else {
-      renderError(reply, describeHttpError(response.status, payload));
+      renderError(reply, describeHttpError(response.status, payload), retry);
     }
   } catch {
     reply.replaceChildren();
     renderError(
       reply,
-      "Couldn't reach the agent service. Check that python -m ai_agent.agent_service is still running."
+      "Couldn't reach the agent service. Check that python -m ai_agent.agent_service is still running.",
+      retry
     );
   } finally {
     clearInterval(timer);
@@ -126,11 +132,25 @@ function describeHttpError(status, payload) {
 
 // --- rendering one terminal envelope -----------------------------------------------
 
-function renderEnvelope(container, data, seconds) {
+// A service failure is an outage, not a verdict on the question, so it gets its own
+// heading and a retry instead of "Not answered" (D065).
+const FAILURE_TITLES = {
+  model: "The model service failed",
+  data: "The data service is unreachable",
+  agent: "The agent hit an error",
+};
+
+function renderEnvelope(container, data, seconds, retry) {
   if (data.answer) {
     container.classList.add("answered");
     container.appendChild(el("p", "answer", data.answer));
     renderResult(container, data);
+  } else if (data.service_failure) {
+    const failure = data.service_failure;
+    renderError(container, failure.message, retry, {
+      title: FAILURE_TITLES[failure.service] || "Something went wrong",
+      raw: data.refusal_reason,
+    });
   } else {
     container.classList.add("refused");
     container.appendChild(el("p", "refusal-title", "Not answered"));
@@ -143,10 +163,21 @@ function renderEnvelope(container, data, seconds) {
   if (evidence) container.appendChild(evidence);
 }
 
-function renderError(container, message) {
+function renderError(container, message, retry, { title = "Something went wrong", raw } = {}) {
   container.classList.add("failed");
-  container.appendChild(el("p", "refusal-title", "Something went wrong"));
+  container.appendChild(el("p", "refusal-title", title));
   container.appendChild(el("p", "refusal-reason", message));
+  if (raw && raw !== message) {
+    // The unedited error is still one click away, for debugging and bug reports.
+    const details = el("details", "raw-error");
+    details.appendChild(el("summary", null, "Technical details"));
+    details.appendChild(el("pre", "sql", raw));
+    container.appendChild(details);
+  }
+  const again = el("button", "retry-question", "Try again");
+  again.type = "button";
+  again.addEventListener("click", retry);
+  container.appendChild(again);
 }
 
 function renderMeta(data, seconds) {

@@ -9,8 +9,9 @@
 // are kept for what needs a look: amber for a partial day, red for an unexplained gap.
 // Every state is also named in the legend, the readout and the table below.
 
-import { makeTooltip, shortDate } from "./charts.js";
+import { makeTooltip } from "./charts.js";
 import { dataTable, el, fetchJson, panel } from "./dom.js";
+import { dateRange, longDate, shortDate } from "./format.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const DAY_MS = 86_400_000;
@@ -50,16 +51,6 @@ const refresh = root.querySelector("[data-refresh]");
 
 const dayNumber = (iso) => Math.round(Date.parse(`${iso}T00:00:00Z`) / DAY_MS);
 const isoFromDay = (day) => new Date(day * DAY_MS).toISOString().slice(0, 10);
-
-function longDate(iso) {
-  return `${shortDate(iso)} ${iso.slice(0, 4)}`;
-}
-
-function dateRange(start, end) {
-  if (start === end) return longDate(start);
-  if (start.slice(0, 4) === end.slice(0, 4)) return `${shortDate(start)} – ${longDate(end)}`;
-  return `${longDate(start)} – ${longDate(end)}`;
-}
 
 function plural(count, word) {
   return `${count} ${word}${count === 1 ? "" : "s"}`;

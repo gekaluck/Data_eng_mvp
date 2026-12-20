@@ -1,8 +1,8 @@
 // The written overview on the Market page (D061). The server saves one per set of
 // figures, so reading is free. The latest day is written on its own the first time new
 // data is opened; a longer window is written only when the reader asks for it.
-import { shortDate } from "./charts.js";
 import { el, fetchJson, panel } from "./dom.js";
+import { shortDate } from "./format.js";
 
 function windowTitle(days) {
   return days === 1 ? "Latest day" : `Last ${days} days`;
