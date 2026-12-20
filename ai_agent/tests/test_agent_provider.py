@@ -179,9 +179,13 @@ def write_sign_in(directory, token="sk-ant-oat01-test-token"):
     (directory / "configs" / "default.json").write_text(
         json.dumps({"authentication": {"type": "user_oauth"}}), encoding="utf-8"
     )
-    (directory / "credentials" / "default.json").write_text(
+    secret = directory / "credentials" / "default.json"
+    secret.write_text(
         json.dumps({"access_token": token, "expires_at": 4_102_444_800}), encoding="utf-8"
     )
+    # On Linux and macOS the SDK refuses a credentials file others can read, as
+    # `ant auth login` never writes one. Windows skips that check.
+    secret.chmod(0o600)
 
 
 def auth_headers_sent(provider):
