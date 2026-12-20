@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from ai_agent.agent_service.contracts import (
     FAST_MODEL_ID,
     THOROUGH_MODEL_ID,
+    ServiceFailure,
 )
 from ai_agent.mcp_server.budget import BudgetProfile
 
@@ -17,7 +18,66 @@ OutputT = TypeVar("OutputT", bound=BaseModel)
 
 
 class ProviderError(Exception):
-    """The hosted model could not return a usable structured decision."""
+    """The hosted model could not return a usable structured decision.
+
+    `outage` is set only when the API call itself failed (HTTP error, network, timeout).
+    A response that arrived but was unusable (a refusal stop, invalid JSON) leaves it None:
+    the service was up, so that is an ordinary refusal, not an outage.
+    """
+
+    def __init__(self, message: str, *, outage: ServiceFailure | None = None) -> None:
+        super().__init__(message)
+        self.outage = outage
+
+
+def describe_api_failure(exc: BaseException) -> ServiceFailure:
+    """Turn an Anthropic SDK exception into one sentence a person can act on.
+
+    Duck-typed on `status_code` and the class name, so the SDK is not imported here (it is
+    loaded only when a real key is configured) and tests can use plain stand-ins.
+    """
+    status = getattr(exc, "status_code", None)
+    names = {cls.__name__ for cls in type(exc).__mro__}
+
+    def failure(message: str, retryable: bool) -> ServiceFailure:
+        return ServiceFailure(service="model", message=message, retryable=retryable)
+
+    if status == 401:
+        return failure(
+            "The Anthropic API rejected the API key (HTTP 401). Check ANTHROPIC_API_KEY "
+            "and restart the agent service.",
+            False,
+        )
+    if status == 403:
+        return failure(
+            "The API key isn't allowed to use this model (HTTP 403).", False
+        )
+    if status == 429:
+        return failure(
+            "The Anthropic API is rate-limiting requests (HTTP 429). Wait a minute, "
+            "then try again.",
+            True,
+        )
+    if status == 529 or "OverloadedError" in names:
+        return failure(
+            "The Anthropic API is overloaded right now. Try again in a minute.", True
+        )
+    if isinstance(status, int) and status >= 500:
+        return failure(
+            f"The Anthropic API had a server error (HTTP {status}). Try again shortly.",
+            True,
+        )
+    if isinstance(status, int):
+        return failure(f"The Anthropic API rejected the request (HTTP {status}).", False)
+    if "APITimeoutError" in names or isinstance(exc, TimeoutError):
+        return failure("The Anthropic API didn't respond in time. Try again.", True)
+    if "APIConnectionError" in names or isinstance(exc, OSError):
+        return failure(
+            "Couldn't reach the Anthropic API. Check the network connection.", True
+        )
+    return failure(
+        f"The model call failed unexpectedly ({type(exc).__name__}). Try again.", True
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,7 +171,10 @@ class AnthropicStructuredLlm:
                 },
             )
         except Exception as exc:
-            raise ProviderError(f"Claude {stage} request failed: {exc}") from exc
+            raise ProviderError(
+                f"Claude {stage} request failed: {exc}",
+                outage=describe_api_failure(exc),
+            ) from exc
 
         stop_reason = getattr(response, "stop_reason", None)
         if stop_reason in {"refusal", "max_tokens"}:

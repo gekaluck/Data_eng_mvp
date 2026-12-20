@@ -6,6 +6,7 @@ import json
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from ai_agent.agent_service.contracts import ServiceFailure
 from ai_agent.agent_service.app import create_app
 from ai_agent.agent_service.overview import (
     MarketOverviews,
@@ -285,3 +286,17 @@ def test_a_model_failure_is_a_503_that_names_the_model(tmp_path):
 
     assert response.status_code == 503
     assert response.json()["detail"] == "The model couldn't write this overview. Try again later."
+
+
+def test_a_model_outage_503_says_what_to_fix(tmp_path):
+    outage = ServiceFailure(service="model", message="The key was rejected.", retryable=False)
+    provider = FakeProvider(
+        error=ProviderError("Claude overview request failed: 401 {...}", outage=outage)
+    )
+    app = create_app(object(), views=object(), health_views=object(),
+                     overviews=overviews(tmp_path, provider))
+
+    response = asyncio.run(request(app, "POST", "/v1/views/overview?window=1"))
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "The key was rejected."
