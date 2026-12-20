@@ -821,7 +821,8 @@ Start MCP and the agent exactly as in the previous entry, then open
 `http://127.0.0.1:8010/` in a browser on the same machine (it redirects to `/ui/`). Type a
 question, choose **Fast** or **Thorough**, and press Enter. An example question only fills
 the box; nothing is sent, and nothing is spent, until you press Ask. Each reply shows the
-answer, or "Not answered" with the agent's reason, and an **Evidence** panel with the
+answer, or "Not answered" with the agent's reason (an outage shows as "The model service
+failed" or "The data service is unreachable" instead), and an **Evidence** panel with the
 checks passed, SQL, Trino stats, returned rows (nulls shown as `null`) and caveats. An
 answer with two or more rows also shows them formatted in a table right under it, and
 sometimes a line or bar chart the model asked for (D057).
@@ -836,8 +837,14 @@ First checks:
 - **"Can't reach the agent service"** under the title, or "Something went wrong" after
   asking: the agent process isn't running or is on another port. Check Terminal 2, then
   `Invoke-RestMethod http://127.0.0.1:8010/health`.
-- **Every question is "Not answered" with an MCP `ENGINE_ERROR`**: the UI is fine. The agent
-  can't reach MCP or Trino; follow the previous entry's checks.
+- **"The model service failed"** under a question: the Anthropic API call failed, and the
+  message says how (rejected key, rate limit, overload, network). For a 401, fix
+  `ANTHROPIC_API_KEY` and restart Terminal 2. Otherwise wait and press **Try again**. The
+  raw error is under **Technical details** and in the trace for that `request_id` (D065).
+- **"The data service is unreachable"**: the agent couldn't reach the MCP server. Check
+  Terminal 1 is running and `AI_MCP_URL` points at it, then press **Try again**.
+- **Every question is "Not answered" with an MCP `ENGINE_ERROR`**: MCP answered, but
+  Trino failed. Follow the previous entry's checks.
 - **`Invalid host header` (HTTP 400)**: the page was opened through a hostname that isn't
   `127.0.0.1`, `localhost` or `[::1]`, such as a LAN name or a proxy. That is the
   DNS-rebinding guard working (D049). Use the loopback address. Don't widen the check
@@ -904,10 +911,15 @@ First checks:
   rejected it. The saved file `ai_agent/runtime/overviews/market-<N>d-<key>.json` has the
   text, the facts and the reason. "Try again" writes a new one (one more call). A saved
   rejection is reused until then, so reloading costs nothing.
-- **"Couldn't write the overview. The model couldn't write this overview"** (HTTP 503): the
-  Claude call failed (key, network, or a refusal). Nothing is saved, so the next open
-  retries. The service log has the provider error. Reading saved overviews works without a
+- **"Couldn't write the overview."** followed by a reason (HTTP 503): the Claude call
+  failed. When the API call itself failed, the reason says how ("rejected the API key
+  (HTTP 401)", rate limit, overload, network). Otherwise it reads "The model call failed"
+  (for example a refusal stop). Nothing is saved, so the next open retries. The service log has the provider error. Reading saved overviews works without a
   key; writing a new one needs `ANTHROPIC_API_KEY` like Ask does.
+- **Reload or a shared link opens a different window or coin than expected**: the address
+  carries both, as `#market?window=60&coin=bitcoin` (D065). The window must be 1, 14, 60
+  or 180, or the page keeps the one it shows. A `coin` that isn't in the latest snapshot
+  is dropped from the address. The plain **Market** tab link keeps the current window.
 - **An overview is from an older day**: it never is for the figures on screen, because the
   key is a hash of them. Check the "for data through" date under the text.
 - **The strip below market cap turns amber** when some tracked coins are missing.
