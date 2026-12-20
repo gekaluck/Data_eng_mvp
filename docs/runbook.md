@@ -465,6 +465,52 @@ AccessDenied and the run captures anyway, so the day is safe but each run costs 
 - A run that **fails** on the listing with anything other than AccessDenied (`NoSuchBucket`,
   a bad endpoint) is a real misconfiguration. Those don't fail open.
 
+### Set up, check or republish the Gold export (D062)
+
+`export_gold` is the orchestrator's last task. It copies Gold to `gold-export/` in the
+capture bucket after the dbt Gold tests pass.
+
+**Set it up once.** Create a third IAM user (no console access) with only this inline
+policy. It can't read, list or delete anything:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::<bucket>/gold-export/*"
+    }
+  ]
+}
+```
+
+Put its key in `.env` as `GOLD_EXPORT_S3_ACCESS_KEY_ID` / `GOLD_EXPORT_S3_SECRET_ACCESS_KEY`.
+Then recreate the Airflow containers (`docker compose up -d`), because the connection is
+built from `.env` only when a container is created.
+
+**First checks by symptom:**
+
+- **The task is skipped.** Its log says why: the key or `CAPTURE_S3_BUCKET` is empty, or
+  the containers predate the key. Skipping is the designed behaviour without a key.
+- **AccessDenied.** The key isn't the export writer's, or the policy's resource lacks the
+  `gold-export/*` suffix.
+- **"Gold table … is empty" or "dbt artifact … is missing".** Gold or the dbt docs step
+  failed upstream. Fix that first. `latest.json` still points at the previous good run.
+- **"does not know how to store Trino type".** A Gold column changed type. Add the type to
+  `arrow_type` in `dags/utils/gold_export.py`, with a test.
+
+**Republish by hand.** For example, after a failed export: the next hourly run skips when
+there's no new data, so it won't retry on its own.
+
+```powershell
+docker compose exec -w /opt/airflow/dags airflow-scheduler python -m utils.gold_export
+```
+
+It prints the run stamp and row counts, or `Skipped: …`. In the bucket, `latest.json`
+names the newest complete run.
+
 ### Bronze succeeded but Silver is waiting
 
 Check:

@@ -19,10 +19,12 @@ from pendulum import datetime, duration
 
 from utils.capture_sync import MAX_SYNC_DATES, sync_captured_to_bronze
 from utils.downstream_guard import assert_downstream_dags_ready
+from utils.gold_export import export_gold_to_s3
 
 SYNC_TASK_ID = "sync_captured_snapshots"
 PLAN_TASK_ID = "plan_target_dates"
 GUARD_TASK_ID = "check_downstream_dags_ready"
+EXPORT_TASK_ID = "export_gold"
 
 # This schedule is only meaningful *relative to the capture's*, so both are stated here.
 # `.github/workflows/daily-capture.yml` owns the capture cron — GitHub reads that file and
@@ -228,6 +230,17 @@ def coincap_regular_orchestrator():
     # so they must wait for the Spark branch as well. Left parallel, a slower Spark
     # Gold would make the comparison test fail on a date it simply had not built yet.
     trigger_spark_gold >> trigger_dbt_gold_tests
+
+    @task(task_id=EXPORT_TASK_ID)
+    def export_gold() -> dict:
+        """Publish Gold to S3 for the hosted agent UI, once it has passed its tests.
+
+        Skips when no export key is configured (D062). Runs only after a run that
+        built Gold, so the copy is never older than the last tested Gold.
+        """
+        return export_gold_to_s3()
+
+    trigger_dbt_gold_tests >> export_gold()
 
 
 coincap_regular_orchestrator()

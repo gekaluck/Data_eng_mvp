@@ -70,6 +70,11 @@ lands (D027).
               (static page served by the same app:
                Ask tab -> agent; Market and Data health
                tabs -> fixed view queries via MCP, no model)
+
+  After the dbt Gold tests pass (optional, D062):
+  Gold + dbt artifacts --> export_gold --> S3 capture bucket, gold-export/
+  (Parquet per table; latest.json points at the newest complete run;
+   read by the planned hosted copy of the agent UI)
 ```
 
 Everything from Bronze down runs over **an explicit list of dates**, not a fixed "today", so a
@@ -279,9 +284,19 @@ Expand Evidence for an answer's actual sources. The fixed views read four tables
 - Reuses the Bronze Pydantic contract and object-key layout, so captured objects are
   byte-compatible with what the local Bronze DAG writes
 - Since D027 this is the **only** scheduled CoinCap call in the system
-- The only cloud dependency in the project; everything downstream stays local
+- The only cloud dependency for *input*; every transform stays local. The one thing that
+  goes back up is the optional Gold export (below)
 - Writes with a scoped IAM key that can put objects and list keys but not read them; the
   local sync reads with a separate one
+
+### Gold Export - the orchestrator's `export_gold` task (optional)
+- Runs last, after the dbt Gold tests pass, and copies the five allow-listed Gold tables
+  as Parquet plus the dbt manifest and catalog to `gold-export/runs/<UTC stamp>/` in the
+  capture bucket. `gold-export/latest.json` is written last and points at that run (D062)
+- Exists so a hosted copy of the agent UI can answer while this PC is off; that host is
+  not built yet
+- Skips when its write-only key isn't configured; once configured, a failure fails the run
+- Logic is pure and unit-tested in `dags/utils/gold_export.py`
 - See `docs/autonomous-daily-capture.md`
 
 ### Capture Sync - the orchestrator's `sync_captured_snapshots` task
@@ -417,5 +432,5 @@ If this later moves to AWS, the rough mapping is:
 | PySpark (local) | EMR Serverless      |
 | Airflow (local) | MWAA or self-hosted |
 
-This is context only. The one piece already in the cloud is the daily capture (D026);
-nothing else in the project requires cloud access.
+This is context only. The pieces already in the cloud are the daily capture (D026) and
+the optional Gold export (D062); nothing else in the project requires cloud access.
