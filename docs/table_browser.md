@@ -35,10 +35,10 @@ The runtime exposes:
    make build
    ```
 
-2. Start the notebook service:
+2. Start the notebook service. It is opt-in, so `up` doesn't start it (D067):
 
-   ```bash
-   make lab
+   ```powershell
+   .\scripts\stack.ps1 lab    # or: make lab
    ```
 
 3. Open JupyterLab:

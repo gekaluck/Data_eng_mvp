@@ -1208,3 +1208,22 @@ D062/D063 and can't be changed. This is the same failure CLAUDE.md records for D
 
 **Lesson**: a D or I number is only reserved once it is on `main`. Re-check the highest
 number against `origin/main` just before merging, not only when the branch starts.
+
+## I44 — `stack.ps1 down` never stopped Superset
+
+**2026-12-20** · Found while measuring container memory, fixed in the same branch (D067)
+
+Superset and its database were up for five days, including across stack restarts.
+`stack.ps1 down` runs `docker compose down`, and Compose leaves a service with a profile
+out of `down` and `logs` unless that profile is named on the command line, even while the
+container is running. `docker compose --dry-run down` listed every service except
+`superset`, `superset-db` and `superset-init`. `compose ps` does list profiled containers,
+so the status output looked normal and hid the gap. With Trino stopped, Superset kept
+running against nothing, and `restart: unless-stopped` brought it back after reboots.
+
+**Fix**: `stack.ps1` and the Makefile name `--profile serving --profile tools` on every
+stop and log command. A dry run with the profiles removes all four profiled containers.
+The opt-in services also use `restart: "no"` now (D067).
+
+**Lesson**: a Compose profile changes what `down` and `logs` reach, not only what `up`
+starts. Check a stop command with `--dry-run` after adding a profile.

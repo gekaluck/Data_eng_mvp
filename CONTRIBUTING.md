@@ -57,6 +57,7 @@ notebooks reference secrets via `${ENV:...}` / `os.environ[...]`, never inline l
 ```powershell
 .\scripts\stack.ps1 up            # start (creates .env from template on first run)
 .\scripts\stack.ps1 status        # container status + service URLs
+.\scripts\stack.ps1 lab           # opt-in JupyterLab (Superset: stack.ps1 superset)
 .\scripts\stack.ps1 down          # stop (add -Volumes to wipe local data)
 
 make test                         # full pytest suite inside the scheduler container

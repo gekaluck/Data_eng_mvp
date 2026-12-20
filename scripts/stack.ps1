@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("up", "down", "restart", "status", "logs", "superset", "coverage")]
+    [ValidateSet("up", "down", "restart", "status", "logs", "superset", "lab", "coverage")]
     [string]$Command = "up",
 
     [switch]$Rebuild,
@@ -13,6 +13,12 @@ param(
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
+
+# Jupyter ("tools") and Superset ("serving") are opt-in profiles (D067): `up` never starts
+# them. Every command that stops or inspects the stack names both profiles, because Compose
+# leaves a running profiled service out of `down` and `logs` unless its profile is named
+# (`ps` lists it either way); a bare `compose down` left Superset running on its own (I44).
+$OptInProfiles = @("--profile", "serving", "--profile", "tools")
 
 function Assert-CommandExists {
     param([string]$Name)
@@ -142,8 +148,8 @@ function Show-ServiceUrls {
     Write-Host "  Airflow:     http://localhost:8080"
     Write-Host "  MinIO:       http://localhost:9001"
     Write-Host "  Trino:       http://localhost:8081"
-    Write-Host "  JupyterLab:  http://localhost:8888"
-    Write-Host "  Superset:    http://localhost:8088 (when the serving profile is running)"
+    Write-Host "  JupyterLab:  http://localhost:8888 (opt-in: .\scripts\stack.ps1 lab)"
+    Write-Host "  Superset:    http://localhost:8088 (opt-in: .\scripts\stack.ps1 superset)"
     Write-Host ""
     Write-Host "Useful commands:"
     Write-Host "  .\scripts\stack.ps1 coverage   (how far each layer has caught up)"
@@ -246,15 +252,25 @@ function Start-Superset {
     Write-Host "Superset: http://localhost:8088"
 }
 
+function Start-Lab {
+    Assert-EnvFileReady -EnvPath ".env"
+
+    Write-Host "Starting JupyterLab (tools profile)..."
+    Invoke-Docker compose --profile tools up --detach jupyter-lab
+    Write-Host ""
+    Write-Host "JupyterLab: http://localhost:8888 (token: JUPYTER_TOKEN from .env)"
+}
+
 function Stop-Stack {
+    # Names the opt-in profiles so Jupyter and Superset stop too (I44).
     if ($Volumes) {
         Write-Host "Stopping services and deleting Docker volumes..."
-        Invoke-Docker compose down --volumes
+        Invoke-Docker compose @OptInProfiles down --volumes
         return
     }
 
     Write-Host "Stopping services. Docker volumes are preserved."
-    Invoke-Docker compose down
+    Invoke-Docker compose @OptInProfiles down
 }
 
 function Restart-Stack {
@@ -263,12 +279,12 @@ function Restart-Stack {
 }
 
 function Show-Status {
-    Invoke-Docker compose ps
+    Invoke-Docker compose @OptInProfiles ps
     Show-ServiceUrls
 }
 
 function Show-Logs {
-    Invoke-Docker compose logs --follow
+    Invoke-Docker compose @OptInProfiles logs --follow
 }
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -289,6 +305,7 @@ try {
         "status" { Show-Status }
         "logs" { Show-Logs }
         "superset" { Start-Superset }
+        "lab" { Start-Lab }
         "coverage" { Show-Coverage }
     }
 }

@@ -226,9 +226,12 @@ services:
 
   # -------------------------------------------------------------------------
   # JupyterLab - interactive SQL/table browsing over the local Iceberg catalogs
+  # Optional "tools" profile: a plain `up` skips it (D067).
+  # Start with: .\scripts\stack.ps1 lab  (or: docker compose --profile tools up -d jupyter-lab)
   # -------------------------------------------------------------------------
   jupyter-lab:
     <<: *airflow-common
+    profiles: ["tools"]
     user: "${AIRFLOW_UID:-50000}:0"
     working_dir: /opt/airflow
     command: >
@@ -248,7 +251,9 @@ services:
       timeout: 10s
       retries: 5
       start_period: 30s
-    restart: unless-stopped
+    # Opt-in services don't come back on their own after a reboot or a Docker Desktop
+    # restart; start them again when you need them (D067).
+    restart: "no"
     depends_on:
       minio:
         condition: service_healthy
@@ -293,7 +298,8 @@ services:
 
   # -------------------------------------------------------------------------
   # Superset - optional serving/BI profile over the curated dbt Gold schema
-  # Start with: docker compose --profile serving up -d superset
+  # Start with: .\scripts\stack.ps1 superset  (or: docker compose --profile serving up -d superset)
+  # Like jupyter-lab, these use restart: "no" and stay down after a reboot (D067).
   # -------------------------------------------------------------------------
   superset-db:
     image: postgres:16
@@ -309,7 +315,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    restart: unless-stopped
+    restart: "no"
 
   superset-init:
     build:
@@ -364,7 +370,7 @@ services:
         condition: service_completed_successfully
       trino:
         condition: service_healthy
-    restart: unless-stopped
+    restart: "no"
 
 # ---------------------------------------------------------------------------
 # Named volumes (persist data across restarts)
