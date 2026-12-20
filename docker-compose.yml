@@ -56,6 +56,9 @@ x-airflow-common: &airflow-common
     # value is percent-encoded. JSON sidesteps the encoding problem entirely.
     AIRFLOW_CONN_CAPTURE_S3: '{"conn_type": "aws", "login": "${CAPTURE_S3_ACCESS_KEY_ID:-}", "password": "${CAPTURE_S3_SECRET_ACCESS_KEY:-}", "extra": {"region_name": "${CAPTURE_S3_REGION:-us-east-1}"}}'
     CAPTURE_S3_BUCKET: ${CAPTURE_S3_BUCKET:-}
+    # Write-only key for the Gold export to <bucket>/gold-export/ (D062). Empty login
+    # means "not configured": the orchestrator's export_gold task skips.
+    AIRFLOW_CONN_GOLD_EXPORT_S3: '{"conn_type": "aws", "login": "${GOLD_EXPORT_S3_ACCESS_KEY_ID:-}", "password": "${GOLD_EXPORT_S3_SECRET_ACCESS_KEY:-}", "extra": {"region_name": "${CAPTURE_S3_REGION:-us-east-1}"}}'
 
   volumes:
     - ./dags:/opt/airflow/dags

@@ -2626,3 +2626,55 @@ saved copy is shown until the data changes.
 **Revisit if**: rejections are frequent in practice (the saved files show the text and the
 reason), the page's figures change shape (update `market_facts` with them), or the UI is
 ever exposed beyond loopback (an automatic model call per visitor needs a budget).
+
+## D062 — Gold is published to S3 after each tested run, for a hosted read-only copy of the agent UI
+**Date**: 2026-12-20
+**Status**: accepted (phase 1 of the hosted UI; the host and query engine are not decided yet)
+
+**Decision**: The agent UI will get a hosted copy that answers while this PC is off. The
+pipeline stays local (D026): only its output goes to the cloud. A new last task in
+`coincap_regular_orchestrator`, `export_gold`, runs after the dbt Gold tests pass and
+copies the five allow-listed Gold tables plus the dbt `manifest.json` and `catalog.json`
+into the capture bucket:
+
+- `gold-export/runs/<UTC stamp>/` holds one Parquet file per table, the two dbt artifacts,
+  and `export.json` (row counts, column types, newest `snapshot_date` per table).
+- `gold-export/latest.json` points at the newest complete run. It is written last, so a
+  reader that follows it never sees a half-written export; an empty table or a missing
+  artifact stops the run before the pointer moves.
+- Parquet column types come from Trino's own result description. A type the exporter does
+  not know fails the export instead of becoming a string.
+- It uses a third key, write-only to `gold-export/*` (the capture key writes Bronze's
+  prefix, the sync key reads it). Without that key the task **skips** and logs why; with
+  it, any failure fails the run.
+
+**Why**:
+
+- **Hosting the whole stack costs money; hosting its output costs nothing.** An always-on
+  VM for Spark, Trino, Airflow and Superset is about €21 a month at Hetzner and about $100
+  at AWS on demand; AWS's managed equivalents need a rewrite and MWAA alone is about $200.
+  Gold is about 0.7 MB a run (5,035 rows in the three daily tables on 2026-12-20).
+- **The cloud copy is only as fresh as the last local run, and that is acceptable.** The
+  Data health page already shows the newest date, so a stale copy says so.
+- **Exactly the allow-list.** A test keeps `GOLD_TABLES` equal to
+  `config/ai-agent/allowed-tables.json`, so the hosted agent can never read a table the
+  local one can't.
+- **Opt-in.** The local pipeline must keep working for someone with no cloud account.
+
+**Alternatives considered**:
+
+- **Run the whole project on a VM, or rebuild it on AWS services**: priced above; rejected
+  on cost, and the rebuild would reverse D026.
+- **A tunnel to the local stack** (Cloudflare Tunnel, Tailscale): free, but offline
+  whenever the PC is.
+- **Copy the Iceberg files**: the cloud reader would need the Postgres JDBC catalog too.
+  Plain Parquet needs nothing.
+- **Overwrite one fixed folder**: a reader could see some tables from one run and some
+  from the next. Run folders plus a pointer avoid that without a delete permission.
+- **Fail the run when the key is missing**: every local run would fail until the cloud
+  side exists.
+
+**Revisit if**: a failed export needs automatic retrying (today the next run that builds
+Gold exports again, or the manual command in the runbook does), the hosted reader needs
+history rather than the latest run, or old run folders cost anything (add an S3 lifecycle
+rule on `gold-export/runs/`).

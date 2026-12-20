@@ -196,7 +196,13 @@ class TestDagIntegrity:
             "trigger_gold_assets",
             "trigger_gold_dbt_assets",
             "trigger_gold_dbt_tests",
+            "export_gold",
         }
+
+    def test_gold_export_waits_for_the_gold_tests(self, dagbag):
+        """Only Gold that passed its tests is published (D062)."""
+        dag = dagbag.dags["coincap_regular_orchestrator"]
+        assert dag.get_task("export_gold").upstream_task_ids == {"trigger_gold_dbt_tests"}
 
     def test_every_trigger_task_has_an_execution_timeout(self, dagbag):
         """An untimed `wait_for_completion=True` waits forever.
