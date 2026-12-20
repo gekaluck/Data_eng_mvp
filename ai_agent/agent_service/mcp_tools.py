@@ -38,12 +38,16 @@ class ToolCallError(Exception):
         *,
         retryable: bool = False,
         hint: str | None = None,
+        unreachable: bool = False,
     ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.retryable = retryable
         self.hint = hint
+        # True when the MCP server never answered (transport failure), as opposed to
+        # answering with an error. The UI shows the first as an outage, not a refusal.
+        self.unreachable = unreachable
 
 
 class AgentTools(Protocol):
@@ -201,6 +205,7 @@ class McpToolSession:
                 "ENGINE_ERROR",
                 f"MCP tool {name} could not be reached: {exc}",
                 retryable=True,
+                unreachable=True,
             ) from exc
         payload = result.structuredContent
         if result.isError:

@@ -8,6 +8,8 @@
 // - Every chart has a hover/focus readout and a table twin (built by the caller), so a
 //   tooltip never gates a value. All text goes in with textContent.
 
+import { shortDate } from "./format.js";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 const DAY_MS = 86_400_000;
 
@@ -39,13 +41,6 @@ export function isoFromDay(day) {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }
 
-export function shortDate(isoDate) {
-  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
 
 // Round, readable tick values covering [min, max].
 function niceTicks(min, max, count = 4) {

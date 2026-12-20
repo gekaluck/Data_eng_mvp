@@ -513,6 +513,16 @@ snapshot. Find coin now brings the search field into focus. Searching or showing
 only stablecoins narrows those rows and leaves the charts in their market context.
 The trend and share charts sit together above the written commentary.
 
+Reviewing all three tabs side by side turned up problems no single tab showed. With a
+wrong API key, Ask said "Not answered" and printed a 401 payload, as if the agent had
+weighed the question and declined (I42). An outage and a refusal now arrive as different
+things, without touching the raw text the eval grader depends on (D065). The same pass
+pinned the masthead, and Market's window picker on wide screens, so the 2,679px Market
+page no longer sends the reader back to the top to change the window. The address now
+remembers the window and the open coin. One date used to appear in three formats across
+the tabs; now there is one. Merging the work behind it also showed that a decision number
+is only reserved once it reaches `main`: two parallel PRs had both written D062 (I43).
+
 A key expiring forced a smaller lesson. The agent's Console key had an end date, the one
 before it had already lapsed, and each expiry meant editing `.env` and restarting the agent.
 The SDK can now sign in the way the Console's `ant auth login` does and renew its own token,

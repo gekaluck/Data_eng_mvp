@@ -11,6 +11,7 @@ from ai_agent.agent_service.contracts import PlanDecision
 from ai_agent.agent_service.provider import (
     AnthropicStructuredLlm,
     ProviderError,
+    describe_api_failure,
 )
 
 
@@ -251,6 +252,86 @@ def test_installed_sdk_accepts_adaptive_thinking_and_output_config():
 
     assert "thinking" in parameters
     assert "output_config" in parameters
+
+
+class StatusError(Exception):
+    """Stands in for anthropic.APIStatusError, which carries the HTTP status."""
+
+    def __init__(self, status_code):
+        super().__init__(f"Error code: {status_code} - {{'type': 'error'}}")
+        self.status_code = status_code
+
+
+class APIConnectionError(Exception):
+    pass
+
+
+class APITimeoutError(APIConnectionError):
+    pass
+
+
+@pytest.mark.parametrize(
+    ("error", "fragment", "retryable"),
+    [
+        (StatusError(401), "rejected the credential", False),
+        (StatusError(403), "isn't allowed", False),
+        (StatusError(429), "rate-limiting", True),
+        (StatusError(529), "overloaded", True),
+        (StatusError(503), "server error (HTTP 503)", True),
+        (StatusError(400), "rejected the request (HTTP 400)", False),
+        (APITimeoutError("timed out"), "didn't respond in time", True),
+        (APIConnectionError("dns"), "Couldn't reach", True),
+        (ValueError("odd"), "unexpectedly (ValueError)", True),
+    ],
+)
+def test_api_failures_get_a_readable_message(error, fragment, retryable):
+    failure = describe_api_failure(error)
+
+    assert failure.service == "model"
+    assert fragment in failure.message
+    assert failure.retryable is retryable
+    # The raw SDK payload never reaches the readable message.
+    assert "{" not in failure.message
+
+
+def test_failed_api_call_attaches_the_outage_but_keeps_the_raw_reason():
+    failed = AnthropicStructuredLlm(
+        SimpleNamespace(messages=FakeMessages(failure=StatusError(401))),
+        fast_model="fast-model",
+        thorough_model="thorough-model",
+    )
+    with pytest.raises(ProviderError) as caught:
+        asyncio.run(
+            failed.generate(
+                profile="fast",
+                stage="plan",
+                system="system",
+                prompt="prompt",
+                output_type=PlanDecision,
+            )
+        )
+    assert str(caught.value).startswith("Claude plan request failed: Error code: 401")
+    assert caught.value.outage.retryable is False
+
+
+@pytest.mark.parametrize("stop_reason", ["refusal", "max_tokens"])
+def test_an_unusable_response_is_not_an_outage(stop_reason):
+    provider = AnthropicStructuredLlm(
+        SimpleNamespace(messages=FakeMessages(response=response({}, stop_reason=stop_reason))),
+        fast_model="fast-model",
+        thorough_model="thorough-model",
+    )
+    with pytest.raises(ProviderError) as caught:
+        asyncio.run(
+            provider.generate(
+                profile="fast",
+                stage="plan",
+                system="system",
+                prompt="prompt",
+                output_type=PlanDecision,
+            )
+        )
+    assert caught.value.outage is None
 
 
 def test_provider_finds_the_sign_in_in_its_default_folder(no_credentials, tmp_path):

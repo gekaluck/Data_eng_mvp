@@ -2702,6 +2702,60 @@ A page-wide filter would change the meaning of market share and breadth as
 someone typed. Keeping the search local also avoids extra queries. Revisit if
 the page gains an explicit comparison mode for a selected set of coins.
 
+## D065 — Outages are labelled, not refused; the UI keeps its place and its bars
+**Date**: 2026-12-20
+**Status**: accepted (extends D049, D052, D059)
+
+**Decision**: Three changes from one usability pass over the web UI:
+
+1. **An outage is a `service_failure`, not just a refusal.** The terminal envelope gains
+   `service_failure: {service: model | data | agent, message, retryable} | null`. It is
+   set when the Anthropic API call itself failed (HTTP error, network, timeout), when the
+   MCP server never answered, or when an unexpected error escaped the loop. It is null
+   for every decision about the question and for a model response that arrived but was
+   unusable (a refusal stop, invalid JSON). `refusal_reason` still holds the raw error,
+   unchanged. Ask shows the readable message under "The model service failed" (or the
+   data/agent equivalent), the raw text under Technical details, and **Try again** in the
+   same mode. The overview endpoint's 503 uses the same message.
+2. **Market keeps its place in the URL**: `#market?window=60&coin=bitcoin`. Changing the
+   window or opening/closing a coin replaces the current history entry. Reload restores
+   both, and Back from another tab returns to them. The plain `#market` tab link keeps
+   whatever window is on screen.
+3. **The masthead is sticky on every tab, and Market's toolbar** (title, Find coin, window)
+   **is sticky under it above 54rem.** `scroll-padding-top` tracks their measured height.
+   Below 34rem of height both unpin. Every date goes through `format.js`: "Dec 20, 2026",
+   or "Dec 20" for ticks and recent moves.
+
+**Why**:
+
+- **A bad API key looked like the agent declining the question.** The reply read "Not
+  answered" followed by `Error code: 401 - {'type': 'error', ...}` (I42). The two need
+  different actions: rephrase versus fix the service. Only the second can be retried
+  unchanged.
+- **A separate field, not rewritten text.** The eval grader classifies infrastructure
+  failures by matching `refusal_reason` text (I23, I26), and the trace and audit files
+  quote it. Rewriting it would silently turn inconclusive trials into graded refusals.
+- **The URL is the only state that survives a reload** without new storage. Replacing
+  rather than pushing history keeps Back meaning "the previous tab", not "the previous
+  click".
+- **Market is three screens tall** (2,679px at 1440×900 on 2026-12-20). The window
+  picker and Find coin used to scroll away with the title, so changing the window from
+  the snapshot table meant scrolling back up. Three formats of one date ("Dec 20, 2026", "Dec 20 2026", "2026-12-20") on
+  three tabs read as three data sources.
+
+**Alternatives considered**:
+
+- **Parse the provider error in the browser**: ties the UI to SDK message formats and
+  still leaves the eval and the UI with different ideas of an outage.
+- **`pushState` per window change**: Back would replay every window click before leaving
+  the tab.
+- **Pin the toolbar on phones too**: it wraps to two rows there (130px). With the 102px
+  masthead that is 29% of a 375×812 screen.
+
+**Revisit if**: the grader moves to `service_failure` (then `refusal_reason` could become
+readable too), Ask gains state worth restoring (history, a draft), or another tab needs a
+toolbar of its own.
+
 ## D066 — The agent can use this machine's Anthropic sign-in instead of an API key
 **Date** 2026-12-20 · Accepted · Supersedes the key-only part of the agent service decision
 ("`ANTHROPIC_API_KEY` is read only from the process environment")

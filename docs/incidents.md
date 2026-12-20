@@ -1172,3 +1172,39 @@ At 375px, searching for Solana left one result. The sticky name column shrank
 to the smallest width allowed by `overflow-wrap: anywhere`, so the name ran
 vertically down the screen. The label now reserves 5.5rem and the figures scroll
 beside it. Check the one-row and empty states as well as the full table on mobile.
+
+## I42 — An API outage was shown as the agent declining the question
+
+**2026-12-20** · Found in a UI review, fixed in the same branch (D065)
+
+With an invalid `ANTHROPIC_API_KEY`, Ask replied "Not answered" followed by
+`Claude plan request failed: Error code: 401 - {'type': 'error', 'error': {'type':
+'authentication_error', ...}}`. The MCP server being down read "Not answered · Agent
+infrastructure failed: unhandled errors in a TaskGroup (1 sub-exception)". The loop turns
+every failure into `refusal_reason`, and the UI drew every `refusal_reason` the same
+way, so an outage and a considered refusal looked identical. A reader might rephrase a
+question that could never have succeeded.
+
+**Fix**: the envelope carries a separate `service_failure` with a readable message and
+whether a retry can help. The UI draws it as an outage with Try again. The raw text
+stays in `refusal_reason` for the grader. Verified live: an invalid key showed "The
+model service failed · The Anthropic API rejected the API key (HTTP 401)". A stopped MCP
+server showed "The data service is unreachable", classified through the real httpx
+`ConnectError` inside its exception group.
+
+**Lesson**: a terminal state that can mean "no" or "broken" needs a field that says
+which. Test the failure path with the real failure (a wrong key, a stopped server), not
+only a fake exception.
+
+## I43 — Two merged PRs both claimed D062
+
+**2026-12-20** · Fixed before merge
+
+#50 (Gold export) and #49 (coin colors and logos) were written in parallel, and each
+added a `D062`. #50 merged first, so #49 conflicted in `decisions.md` with two entries
+under one number. #49's entries were renumbered to D063 and D064 in the merge commit,
+along with the one reference in `evolution.md`. Commit messages on #49 still say
+D062/D063 and can't be changed. This is the same failure CLAUDE.md records for D027.
+
+**Lesson**: a D or I number is only reserved once it is on `main`. Re-check the highest
+number against `origin/main` just before merging, not only when the branch starts.

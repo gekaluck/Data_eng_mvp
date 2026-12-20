@@ -1,4 +1,8 @@
-// Number formats shared by the Market page and the tables under agent answers.
+// Number and date formats shared by every view.
+//
+// Dates: "Dec 20" where the year is obvious (chart ticks, recent moves), "Dec 20, 2026"
+// everywhere else. Gold dates are UTC calendar days, so they are formatted in UTC and
+// never shift with the reader's time zone.
 
 const MINUS = "−";
 
@@ -21,4 +25,23 @@ export function pct(value) {
   // No sign on a value that rounds to zero, so it never reads "-0.00%".
   const sign = Number(shown) === 0 ? "" : value > 0 ? "+" : MINUS;
   return `${sign}${shown}%`;
+}
+
+export function shortDate(isoDate) {
+  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+export function longDate(isoDate) {
+  return `${shortDate(isoDate)}, ${isoDate.slice(0, 4)}`;
+}
+
+// "Mar 15 – 18, 2026" would be shorter but harder to scan in a column; keep both months.
+export function dateRange(start, end) {
+  if (start === end) return longDate(start);
+  if (start.slice(0, 4) === end.slice(0, 4)) return `${shortDate(start)} – ${longDate(end)}`;
+  return `${longDate(start)} – ${longDate(end)}`;
 }

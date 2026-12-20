@@ -186,7 +186,13 @@ async def _run_view(load):
             detail = f"The data service refused or failed ({leaf.code}): {leaf.message}"
         elif isinstance(leaf, ProviderError):
             logger.warning("Model call for a UI view failed: %s", leaf)
-            detail = "The model couldn't write this overview. Try again later."
+            # The readable outage when the API call failed (a bad key, a rate limit),
+            # never the raw SDK payload; the log above keeps that.
+            detail = (
+                leaf.outage.message
+                if leaf.outage
+                else "The model call failed. Try again later."
+            )
         else:
             logger.exception("UI view failed")
             detail = (
