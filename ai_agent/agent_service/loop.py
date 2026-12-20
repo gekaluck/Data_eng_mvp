@@ -19,6 +19,7 @@ from ai_agent.agent_service.contracts import (
     ExplorationContext,
     PlanDecision,
     ResultView,
+    ServiceFailure,
     SqlDraft,
 )
 from ai_agent.agent_service.mcp_tools import (
@@ -480,6 +481,7 @@ class AgentLoop:
                 result=result,
                 caveats=caveats,
                 confidence=confidence,
+                service_failure=exc.outage,
             )
         except Exception as exc:  # noqa: BLE001 - terminal infrastructure boundary
             return self._refusal(
@@ -491,6 +493,7 @@ class AgentLoop:
                 result=result,
                 caveats=caveats,
                 confidence=confidence,
+                service_failure=_infrastructure_failure(exc),
             )
 
     async def _catalog_schemas(
@@ -858,6 +861,7 @@ class AgentLoop:
             self._tool_feedback("MCP", exc),
             sql=sql,
             confidence=confidence,
+            service_failure=MCP_UNREACHABLE if exc.unreachable else None,
         )
 
     def _refusal(
@@ -871,6 +875,7 @@ class AgentLoop:
         result: ExecutedQuery | None = None,
         caveats: list[str] | None = None,
         confidence: list[str] | None = None,
+        service_failure: ServiceFailure | None = None,
     ) -> AgentResponse:
         return AgentResponse(
             refusal_reason=reason,
@@ -879,6 +884,7 @@ class AgentLoop:
             **_result_evidence(result),
             caveats=tuple(caveats or ()),
             confidence=tuple(confidence or ()),
+            service_failure=service_failure,
             profile=request.profile,
             request_id=request_id,
             model_id=self._provider.model_id(request.profile),
@@ -969,6 +975,34 @@ def _live_columns(schema: TableSchema | None) -> dict[str, Any]:
             ),
         }
     return {"live_columns": [column.name for column in schema.columns]}
+
+
+MCP_UNREACHABLE = ServiceFailure(
+    service="data",
+    message=(
+        "Couldn't reach the MCP data service. Check that "
+        "python -m ai_agent.mcp_server --transport streamable-http is running."
+    ),
+    retryable=True,
+)
+
+
+def _infrastructure_failure(error: BaseException) -> ServiceFailure:
+    """Classify an unexpected error: a connection failure is the MCP server being down
+    (the agent talks to nothing else over the network but the model API, whose errors
+    arrive as ProviderError); anything else is a fault in this process."""
+    leaf = _sole_leaf(error)
+    names = {cls.__name__ for cls in type(leaf).__mro__}
+    if isinstance(leaf, OSError) or names & {"ConnectError", "ConnectTimeout", "TransportError"}:
+        return MCP_UNREACHABLE
+    return ServiceFailure(
+        service="agent",
+        message=(
+            f"The agent hit an internal error ({type(leaf).__name__}). "
+            "The service log and the trace have the details."
+        ),
+        retryable=True,
+    )
 
 
 def _sole_leaf(error: BaseException) -> BaseException:

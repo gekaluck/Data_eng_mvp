@@ -59,6 +59,20 @@ class ResultView(AgentModel):
     y: str | None
 
 
+class ServiceFailure(AgentModel):
+    """A reply that is not a verdict on the question: something the agent needs failed.
+
+    `refusal_reason` keeps the raw error (the eval grader and the trace rely on it); this
+    is the short, readable version a person can act on. `retryable` says whether asking
+    again unchanged could work (a timeout, a rate limit) or needs a fix first (a bad key).
+    """
+
+    # model: the Anthropic API. data: the MCP data service. agent: this process itself.
+    service: Literal["model", "data", "agent"]
+    message: str = Field(min_length=1)
+    retryable: bool
+
+
 class AgentResponse(AgentModel):
     """Terminal envelope shared by answers and visible refusals."""
 
@@ -77,6 +91,8 @@ class AgentResponse(AgentModel):
     result_view: ResultView | None = None
     caveats: tuple[str, ...] = ()
     confidence: tuple[str, ...] = ()
+    # Set only when the refusal came from an outage, not from a decision about the question.
+    service_failure: ServiceFailure | None = None
     profile: BudgetProfile
     request_id: str
     model_id: str
@@ -93,6 +109,8 @@ class AgentResponse(AgentModel):
     def exactly_one_terminal_outcome(self) -> "AgentResponse":
         if (self.answer is None) == (self.refusal_reason is None):
             raise ValueError("Exactly one of answer or refusal_reason must be present.")
+        if self.service_failure is not None and self.answer is not None:
+            raise ValueError("An answered reply cannot carry a service failure.")
         return self
 
 

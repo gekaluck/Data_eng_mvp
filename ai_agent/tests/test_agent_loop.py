@@ -4,13 +4,17 @@ import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
+import pytest
+
 from ai_agent.agent_service import loop as loop_module
 from ai_agent.agent_service.contracts import (
     AgentRequest,
+    AgentResponse,
     AnswerDecision,
     CriticDecision,
     PlanDecision,
     ResultView,
+    ServiceFailure,
     SqlDraft,
 )
 from ai_agent.agent_service.loop import AgentLoop
@@ -649,3 +653,92 @@ def test_provider_error_inside_task_group_session_keeps_its_reason():
         )
     )
     assert response.refusal_reason == "Claude plan request failed: 401 invalid x-api-key"
+
+
+# --- service failures: an outage is labelled, not passed off as a refusal ---------------
+
+
+def test_model_outage_carries_a_readable_service_failure():
+    outage = ServiceFailure(service="model", message="The key was rejected.", retryable=False)
+    provider = FakeProvider(
+        plan=[ProviderError("Claude plan request failed: 401 {'type': 'error'}", outage=outage)]
+    )
+
+    result = run(AgentLoop(provider, FakeGateway(FakeTools())))
+
+    # The raw text stays in refusal_reason: the eval grader matches on it (I23, I26).
+    assert result.refusal_reason == "Claude plan request failed: 401 {'type': 'error'}"
+    assert result.service_failure == outage
+
+
+def test_unusable_model_output_is_still_a_plain_refusal():
+    provider = FakeProvider(plan=[ProviderError("Claude plan stopped with reason 'refusal'.")])
+
+    result = run(AgentLoop(provider, FakeGateway(FakeTools())))
+
+    assert result.service_failure is None
+
+
+class UnreachableTools(FakeTools):
+    async def list_tables(self):
+        raise ToolCallError(
+            "ENGINE_ERROR", "MCP tool list_tables could not be reached: boom",
+            retryable=True, unreachable=True,
+        )
+
+
+def test_unreachable_mcp_tool_is_a_data_service_failure():
+    result = run(AgentLoop(FakeProvider(plan=[plan()]), FakeGateway(UnreachableTools())))
+
+    assert result.refusal_reason.startswith("MCP failed with ENGINE_ERROR")
+    assert result.service_failure.service == "data"
+    assert result.service_failure.retryable is True
+
+
+class ConnectError(Exception):
+    """Stands in for httpx.ConnectError, raised when the MCP server is not listening."""
+
+
+class OneErrorGroup(Exception):
+    """Stands in for the ExceptionGroup a task group raises; _sole_leaf duck-types it."""
+
+    def __init__(self, error):
+        super().__init__("unhandled errors in a TaskGroup (1 sub-exception)")
+        self.exceptions = (error,)
+
+
+class RefusingGateway(FakeGateway):
+    def __init__(self, error):
+        super().__init__(FakeTools())
+        self.error = error
+
+    @asynccontextmanager
+    async def session(self):
+        raise self.error
+        yield  # pragma: no cover - makes this an async generator
+
+
+@pytest.mark.parametrize(
+    ("error", "service"),
+    [
+        (ConnectError("All connection attempts failed"), "data"),
+        (OneErrorGroup(ConnectionRefusedError("refused")), "data"),
+        (KeyError("unexpected"), "agent"),
+    ],
+)
+def test_unexpected_errors_are_classified(error, service):
+    result = run(AgentLoop(FakeProvider(plan=[plan()]), RefusingGateway(error)))
+
+    assert result.refusal_reason.startswith("Agent infrastructure failed")
+    assert result.service_failure.service == service
+
+
+def test_an_answer_cannot_carry_a_service_failure():
+    with pytest.raises(ValueError, match="cannot carry a service failure"):
+        AgentResponse(
+            answer="BTC is available.",
+            service_failure=ServiceFailure(service="model", message="down", retryable=True),
+            profile="fast",
+            request_id="request-1",
+            model_id="fast-model",
+        )

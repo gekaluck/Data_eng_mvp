@@ -207,7 +207,11 @@ call moved from local Airflow to the cloud.
   when the model asks for one and the rows support it (D057). Model and data text
   is inserted as text, never parsed as HTML. Because a browser is now the intended
   client, the app rejects any request whose `Host` header is not loopback, so a page on
-  another site cannot reach it by DNS rebinding (D049)
+  another site cannot reach it by DNS rebinding (D049). A refusal caused by an outage
+  carries `service_failure` and is shown as one, with Try again. The masthead stays
+  pinned, Market's window picker pins under it on wide screens, Market keeps its window
+  and open coin in the hash (`#market?window=60&coin=bitcoin`), and every date is
+  formatted by `format.js` (D065)
 - The UI's **Market** tab draws fixed views with no model in the loop:
   `GET /v1/views/market` and `/v1/views/coin` on the same app run a small set of reviewed
   SQL (`ai_agent/agent_service/views.py`) through MCP `execute_query`. They keep the
