@@ -78,12 +78,13 @@ parity smoke check and audit/limit troubleshooting.
 
 ## Run the owned agent service
 
-Start the MCP HTTP frontend first, then expose `ANTHROPIC_API_KEY` from the gitignored
-`.env` to the current shell and start the agent on its separate loopback port:
+Start the MCP HTTP frontend first, then the agent on its separate loopback port. The
+agent uses this machine's `ant auth login` sign-in, or `ANTHROPIC_API_KEY` when that is set
+in its shell (D066; the runbook has the loading snippet):
 
 ```powershell
 python -m ai_agent.mcp_server --transport streamable-http
-# In another PowerShell session, after loading ANTHROPIC_API_KEY:
+# In another PowerShell session, after `ant auth login` once (or loading ANTHROPIC_API_KEY):
 python -m ai_agent.agent_service
 ```
 

@@ -693,17 +693,24 @@ Terminal 1 — start MCP:
 python -m ai_agent.mcp_server --transport streamable-http
 ```
 
-Terminal 2 — load the Anthropic key from gitignored `.env` into this process without
-printing it, then start the agent:
+Terminal 2 — start the agent. It needs one Anthropic credential (D066):
+
+- **Sign-in (preferred on this machine).** Run `ant auth login` once in your own
+  PowerShell window. Install the Windows `ant` CLI ("Other ways to install" in the Console),
+  not the WSL one, because Windows Python can't see a sign-in made inside WSL. The SDK
+  renews the token itself. Leave `ANTHROPIC_API_KEY` out of `.env` and out of this terminal
+  (`Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue`), because a key always
+  wins over the sign-in.
+- **API key.** This snippet loads it from gitignored `.env` into this process without
+  printing it. It does nothing if `.env` has no non-blank `ANTHROPIC_API_KEY=` line.
 
 ```powershell
-$keyLine = Get-Content .env | Where-Object { $_ -match '^ANTHROPIC_API_KEY=' } | Select-Object -First 1
-if (-not $keyLine) { throw 'ANTHROPIC_API_KEY is missing from .env' }
-$env:ANTHROPIC_API_KEY = ($keyLine -split '=', 2)[1].Trim()
+$keyLine = Get-Content .env | Where-Object { $_ -match '^ANTHROPIC_API_KEY=\S' } | Select-Object -First 1
+if ($keyLine) { $env:ANTHROPIC_API_KEY = ($keyLine -split '=', 2)[1].Trim() }
 python -m ai_agent.agent_service
 ```
 
-The service intentionally does not auto-load `.env`; the key exists only in the child
+The service intentionally does not auto-load `.env`; a key exists only in the child
 process environment. It starts at `http://127.0.0.1:8010` and uses
 `http://127.0.0.1:8000/mcp` by default. `AI_AGENT_PORT` and `AI_MCP_URL` may change those
 loopback endpoints. `AI_AGENT_HOST=0.0.0.0` fails closed because this service has no remote
@@ -809,8 +816,12 @@ the standard data caveats. The `trace` report must also contain two request IDs,
 IDs, and `true` checks for the full question, model prompts, returned rows, and terminal
 answers. Its trace file exists only in a temporary directory and is removed after inspection.
 
-If startup says `ANTHROPIC_API_KEY is required`, confirm the placeholder in `.env` was
-replaced and the loading commands ran in the same terminal. If the response refuses with an
+If startup says `No Anthropic credential found`, run `ant auth login` in a Windows
+PowerShell window, or load a key with the snippet above in the same terminal. If it says the
+key is `blank or still the .env.example placeholder`, either set a real key or remove the
+variable (`Remove-Item Env:ANTHROPIC_API_KEY`) to use the sign-in. A 401 on the first
+question after a sign-in usually means the sign-in expired or was revoked: run
+`ant auth login` again and restart the agent. If the response refuses with an
 MCP `ENGINE_ERROR`, check the MCP process, Trino health, and `AI_MCP_URL`. Treat
 `BUDGET_EXCEEDED`, deadline exhaustion, column-shape mismatch, or critic failure as evidence
 to inspect—not as reasons to bypass the guardrail or raise limits for one question.

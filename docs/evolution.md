@@ -512,3 +512,11 @@ Finding one coin used to mean scanning two full rankings before reaching the
 snapshot. Find coin now brings the search field into focus. Searching or showing
 only stablecoins narrows those rows and leaves the charts in their market context.
 The trend and share charts sit together above the written commentary.
+
+A key expiring forced a smaller lesson. The agent's Console key had an end date, the one
+before it had already lapsed, and each expiry meant editing `.env` and restarting the agent.
+The SDK can now sign in the way the Console's `ant auth login` does and renew its own token,
+so the agent accepts that sign-in whenever no key is set (D066). The key still wins when it
+is present, so nothing changes for a setup that already works. The new route doesn't reach
+past this laptop: a container or a hosted copy can't run an interactive sign-in, and needs
+its credential handed to it.
