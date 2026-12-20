@@ -149,14 +149,98 @@ def test_provider_wraps_api_and_validation_failures():
         )
 
 
-def test_provider_requires_a_real_api_key(monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
+# Every variable the SDK's credential chain reads (D066). Clearing them, and pointing the
+# home and app-data folders at an empty directory, keeps a real sign-in or key on the
+# machine running the tests out of these results.
+SDK_CREDENTIAL_VARIABLES = (
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_PROFILE",
+    "ANTHROPIC_CONFIG_DIR",
+    "ANTHROPIC_IDENTITY_TOKEN",
+    "ANTHROPIC_IDENTITY_TOKEN_FILE",
+    "ANTHROPIC_FEDERATION_RULE_ID",
+    "ANTHROPIC_ORGANIZATION_ID",
+)
+
+
+@pytest.fixture
+def no_credentials(monkeypatch, tmp_path):
+    for name in SDK_CREDENTIAL_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    for name in ("HOME", "USERPROFILE", "APPDATA"):
+        monkeypatch.setenv(name, str(tmp_path / "home"))
+    return monkeypatch
+
+
+def write_sign_in(directory, token="sk-ant-oat01-test-token"):
+    """Write the two profile files `ant auth login` leaves, minus the refresh fields."""
+    (directory / "configs").mkdir(parents=True)
+    (directory / "credentials").mkdir()
+    (directory / "configs" / "default.json").write_text(
+        json.dumps({"authentication": {"type": "user_oauth"}}), encoding="utf-8"
+    )
+    secret = directory / "credentials" / "default.json"
+    secret.write_text(
+        json.dumps({"access_token": token, "expires_at": 4_102_444_800}), encoding="utf-8"
+    )
+    # On Linux and macOS the SDK refuses a credentials file others can read, as
+    # `ant auth login` never writes one. Windows skips that check.
+    secret.chmod(0o600)
+
+
+def auth_headers_sent(provider):
+    """Make one request through a fake transport and return the auth headers it carried."""
+    import httpx
+
+    seen = {}
+
+    def handler(request):
+        seen.update(request.headers)
+        return httpx.Response(
+            200, json={"data": [], "has_more": False, "first_id": None, "last_id": None}
+        )
+
+    client = provider._client.with_options(
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    )
+
+    async def list_models():
+        await client.models.list()
+
+    asyncio.run(list_models())
+    return {name: seen.get(name) for name in ("x-api-key", "authorization")}
+
+
+def test_provider_needs_a_key_or_a_sign_in(no_credentials):
+    with pytest.raises(ValueError, match="ant auth login"):
         AnthropicStructuredLlm.from_env()
 
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "REPLACE_WITH_ANTHROPIC_API_KEY")
-    with pytest.raises(ValueError, match="ANTHROPIC_API_KEY"):
+
+@pytest.mark.parametrize("value", ["", "  ", "REPLACE_WITH_ANTHROPIC_API_KEY"])
+def test_a_blank_or_placeholder_key_is_rejected_not_sent(no_credentials, value):
+    no_credentials.setenv("ANTHROPIC_API_KEY", value)
+    with pytest.raises(ValueError, match="remove the variable"):
         AnthropicStructuredLlm.from_env()
+
+
+def test_provider_uses_the_sign_in_when_no_key_is_set(no_credentials, tmp_path):
+    write_sign_in(tmp_path / "anthropic")
+    no_credentials.setenv("ANTHROPIC_CONFIG_DIR", str(tmp_path / "anthropic"))
+
+    headers = auth_headers_sent(AnthropicStructuredLlm.from_env())
+
+    assert headers == {"x-api-key": None, "authorization": "Bearer sk-ant-oat01-test-token"}
+
+
+def test_an_api_key_wins_over_a_sign_in(no_credentials, tmp_path):
+    write_sign_in(tmp_path / "anthropic")
+    no_credentials.setenv("ANTHROPIC_CONFIG_DIR", str(tmp_path / "anthropic"))
+    no_credentials.setenv("ANTHROPIC_API_KEY", "sk-ant-api03-test-key")
+
+    headers = auth_headers_sent(AnthropicStructuredLlm.from_env())
+
+    assert headers == {"x-api-key": "sk-ant-api03-test-key", "authorization": None}
 
 
 def test_installed_sdk_accepts_adaptive_thinking_and_output_config():
@@ -189,7 +273,7 @@ class APITimeoutError(APIConnectionError):
 @pytest.mark.parametrize(
     ("error", "fragment", "retryable"),
     [
-        (StatusError(401), "rejected the API key", False),
+        (StatusError(401), "rejected the credential", False),
         (StatusError(403), "isn't allowed", False),
         (StatusError(429), "rate-limiting", True),
         (StatusError(529), "overloaded", True),
@@ -248,3 +332,15 @@ def test_an_unusable_response_is_not_an_outage(stop_reason):
             )
         )
     assert caught.value.outage is None
+
+
+def test_provider_finds_the_sign_in_in_its_default_folder(no_credentials, tmp_path):
+    # Where `ant auth login` writes with no ANTHROPIC_CONFIG_DIR: %APPDATA%\Anthropic on
+    # Windows, ~/.config/anthropic elsewhere. The fixture points both at tmp_path/home.
+    home = tmp_path / "home"
+    write_sign_in(home / "Anthropic")
+    write_sign_in(home / ".config" / "anthropic")
+
+    headers = auth_headers_sent(AnthropicStructuredLlm.from_env())
+
+    assert headers["authorization"] == "Bearer sk-ant-oat01-test-token"

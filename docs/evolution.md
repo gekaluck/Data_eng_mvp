@@ -522,3 +522,11 @@ page no longer sends the reader back to the top to change the window. The addres
 remembers the window and the open coin. One date used to appear in three formats across
 the tabs; now there is one. Merging the work behind it also showed that a decision number
 is only reserved once it reaches `main`: two parallel PRs had both written D062 (I43).
+
+A key expiring forced a smaller lesson. The agent's Console key had an end date, the one
+before it had already lapsed, and each expiry meant editing `.env` and restarting the agent.
+The SDK can now sign in the way the Console's `ant auth login` does and renew its own token,
+so the agent accepts that sign-in whenever no key is set (D066). The key still wins when it
+is present, so nothing changes for a setup that already works. The new route doesn't reach
+past this laptop: a container or a hosted copy can't run an interactive sign-in, and needs
+its credential handed to it.

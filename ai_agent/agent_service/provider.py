@@ -44,13 +44,14 @@ def describe_api_failure(exc: BaseException) -> ServiceFailure:
 
     if status == 401:
         return failure(
-            "The Anthropic API rejected the API key (HTTP 401). Check ANTHROPIC_API_KEY "
-            "and restart the agent service.",
+            # D066: the credential is either ANTHROPIC_API_KEY or an `ant auth login` sign-in.
+            "The Anthropic API rejected the credential (HTTP 401). Check ANTHROPIC_API_KEY, "
+            "or run ant auth login again if you use the sign-in, then restart the agent service.",
             False,
         )
     if status == 403:
         return failure(
-            "The API key isn't allowed to use this model (HTTP 403).", False
+            "The credential isn't allowed to use this model (HTTP 403).", False
         )
     if status == 429:
         return failure(
@@ -125,17 +126,32 @@ class AnthropicStructuredLlm:
 
     @classmethod
     def from_env(cls) -> "AnthropicStructuredLlm":
-        """Build the provider only when an API key is explicitly configured."""
+        """Build the provider from an API key or, without one, the machine's sign-in (D066).
+
+        The SDK picks the credential: ``ANTHROPIC_API_KEY`` when set, otherwise the
+        profile ``ant auth login`` saved (``%APPDATA%\\Anthropic`` on Windows,
+        ``~/.config/anthropic`` elsewhere), whose short-lived token it renews itself.
+        Building the client makes no network call; a credential that turns out to be
+        wrong surfaces on the first request as a 401.
+        """
         api_key = os.getenv("ANTHROPIC_API_KEY")
-        if not api_key or api_key.startswith("REPLACE_WITH_"):
+        if api_key is not None and (not api_key.strip() or api_key.startswith("REPLACE_WITH_")):
+            # The SDK would send a blank or placeholder key rather than look for a
+            # sign-in, so say so instead of failing later with a confusing 401.
             raise ValueError(
-                "ANTHROPIC_API_KEY is required to start the agent service. "
-                "Keep the real key only in the gitignored .env file."
+                "ANTHROPIC_API_KEY is set but blank or still the .env.example placeholder. "
+                "Set a real key, or remove the variable to use your `ant auth login` sign-in."
             )
         from anthropic import AsyncAnthropic
 
+        client = AsyncAnthropic()
+        if not (client.api_key or client.auth_token or getattr(client, "credentials", None)):
+            raise ValueError(
+                "No Anthropic credential found. Run `ant auth login` on this machine, or set "
+                "ANTHROPIC_API_KEY (keep the real key only in the gitignored .env file)."
+            )
         return cls(
-            AsyncAnthropic(api_key=api_key),
+            client,
             fast_model=FAST_MODEL_ID,
             thorough_model=THOROUGH_MODEL_ID,
         )

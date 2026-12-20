@@ -2755,3 +2755,31 @@ the page gains an explicit comparison mode for a selected set of coins.
 **Revisit if**: the grader moves to `service_failure` (then `refusal_reason` could become
 readable too), Ask gains state worth restoring (history, a draft), or another tab needs a
 toolbar of its own.
+
+## D066 — The agent can use this machine's Anthropic sign-in instead of an API key
+**Date** 2026-12-20 · Accepted · Supersedes the key-only part of the agent service decision
+("`ANTHROPIC_API_KEY` is read only from the process environment")
+
+The agent service and the eval runner build their Anthropic client without naming a
+credential, so the SDK chooses one. `ANTHROPIC_API_KEY` is still used first when it is set.
+With no key set, the client uses the profile that `ant auth login` saved on this machine
+(`%APPDATA%\Anthropic\` on Windows, `~/.config/anthropic/` elsewhere). The SDK renews that
+profile's short-lived token by itself. Startup fails only when neither exists, or when
+the key is set but blank or still the `.env.example` placeholder. The SDK would send that
+key as-is rather than look for a sign-in. The SDK minimum moves from 0.117 to 0.120, the
+version these tests were written against.
+
+**Why**: the Console key the agent used, `data-eng-2` (`sk-ant-usr-…`), expires in late
+December 2026. The key before it expired in September. Each expiry means editing `.env`
+and restarting the agent. A sign-in renews itself and keeps the secret out of the repo
+folder.
+
+**Alternatives**:
+- **A non-expiring key**: no code change, but it is a long-lived secret in `.env`, and it
+  still needs replacing whenever someone rotates it.
+- **Run `ant` inside WSL as the Console suggests**: the agent runs on Windows Python, which
+  looks in `%APPDATA%`, so it would never see a sign-in made in WSL's home folder.
+
+**Revisit if**: the agent runs in a container or on a hosted server, for example the
+hosted UI in D062. Those have no interactive sign-in. Give them an API key, or the SDK's
+workload identity variables, through their own secret store.

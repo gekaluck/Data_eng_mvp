@@ -39,7 +39,8 @@ this file is the operating manual.
 ```
 
 `--case <id>` (repeatable) runs single cases; `--split dev|heldout` (repeatable) picks splits.
-The Trino stack must be up (`make up`) and `ANTHROPIC_API_KEY` set for `--provider claude`.
+The Trino stack must be up (`make up`) and an Anthropic credential for `--provider claude`: an `ant auth login` sign-in, or
+`ANTHROPIC_API_KEY` set in the shell (D066).
 
 ## The golden set
 
