@@ -1,9 +1,10 @@
 // Run with node --test ai_agent/tests/market-data.test.mjs (Node 22.7+).
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { seriesRuns } from "../agent_service/ui/charts.js";
 import {
-  assetColor, breakdown, capComparison, changeLabel, changes, isStable, volumeChange,
+  assetColor, assetIcon, breakdown, capComparison, changeLabel, changes, isStable, matchingCoins, volumeChange,
 } from "../agent_service/ui/market-data.js";
 
 test("the average breaks for missing values and dates without breaking valid prices", () => {
@@ -31,13 +32,60 @@ test("volume uses the stored snapshot average and handles null and zero independ
   assert.equal(compare(100, 0), null);
 });
 
-test("asset colors stay consistent with the share legend across all four groups", () => {
-  const coins = ["bitcoin", "ethereum", "tether", "solana"].map((coin_id) => ({ coin_id, cap: 1 }));
+test("individual colors and logos keep the four share groups intact", () => {
+  const coins = ["bitcoin", "ethereum", "tether", "usd-coin", "solana", "xrp"]
+    .map((coin_id) => ({ coin_id, cap: 1 }));
   const colors = coins.map(assetColor);
-  assert.equal(new Set(colors).size, 4);
+  assert.equal(new Set(colors).size, coins.length);
   assert.equal(colors[0], "#ed8611");
-  assert.equal(colors[2], assetColor({coin_id: "usd-coin"}));
-  assert.deepEqual(breakdown(coins, "cap").parts.map((part) => part.color), colors);
+  assert.deepEqual(coins.map(assetIcon), ["btc", "eth", "usdt", "usdc", "sol", "xrp"]);
+  const { parts } = breakdown(coins, "cap");
+  assert.deepEqual(parts.map((part) => part.value), [1, 1, 2, 2]);
+  assert.deepEqual(parts.map((part) => part.color), [colors[0], colors[1], "#07857a", "#8397b6"]);
+});
+
+test("a new coin gets a consistent color and cannot select a logo via ticker or path", () => {
+  const unknown = { coin_id: "new-coin", symbol: "SOL" };
+  assert.equal(assetIcon(unknown), null);
+  assert.equal(assetIcon({ coin_id: "../sol" }), null);
+  assert.equal(assetIcon({ coin_id: "constructor" }), null);
+  assert.equal(assetColor(unknown), assetColor({ ...unknown, symbol: "XRP" }));
+  assert.notEqual(assetColor(unknown), assetColor({ coin_id: "another-coin" }));
+});
+
+test("every mapped coin has a local SVG and a distinct accent", () => {
+  const dir = new URL("../agent_service/ui/coins/", import.meta.url);
+  const ids = [
+    "bitcoin", "ethereum", "tether", "binance-coin", "xrp", "usd-coin", "solana", "tron",
+    "dogecoin", "hyperliquid", "cardano", "bitcoin-cash", "unus-sed-leo", "chainlink",
+    "monero", "zcash", "wrapped-bitcoin", "lido-finance-wsteth", "steth", "weth", "wrapped-eeth",
+    "ethena-usde", "usds", "multi-collateral-dai", "stellar", "canton-network", "sui", "avalanche",
+  ];
+  const coins = ids.map((coin_id) => ({ coin_id }));
+  assert.equal(new Set(coins.map(assetColor)).size, coins.length);
+  const files = coins.map((coin) => `${assetIcon(coin)}.svg`);
+  assert.deepEqual(files.sort(), readdirSync(dir).filter((name) => name.endsWith(".svg")).sort());
+  for (const file of files) {
+    const svg = readFileSync(new URL(file, dir), "utf8");
+    assert.match(svg, /^<svg\s/);
+    assert.doesNotMatch(svg, /<script|<foreignObject|\son\w+=|href="(?!#)|url\((?!#)/i);
+  }
+});
+
+test("snapshot search combines with stablecoin filtering and leaves the market intact", () => {
+  const rows = [
+    { coin_id: "solana", name: "Solana", symbol: "SOL" },
+    { coin_id: "tether", name: "Tether USDt", symbol: "USDT" },
+    { coin_id: "usd-coin", name: "USDC", symbol: "USDC" },
+    { coin_id: "unrelated", name: "Other", symbol: "USDT" },
+  ];
+  assert.deepEqual(matchingCoins(rows, " soL ", false), [rows[0]]);
+  assert.deepEqual(matchingCoins(rows, "tether", false), [rows[1]]);
+  assert.deepEqual(matchingCoins(rows, "usd-coin", false), [rows[2]]);
+  assert.deepEqual(matchingCoins(rows, "USDT", true), [rows[1]]);
+  assert.deepEqual(matchingCoins(rows, "", true), [rows[1], rows[2]]);
+  assert.deepEqual(matchingCoins(rows, "sol", true), []);
+  assert.equal(matchingCoins(rows, "", false).length, 4);
 });
 
 test("stable labels use coin IDs, independent of ticker, price and peg", () => {

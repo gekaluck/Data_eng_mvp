@@ -2678,3 +2678,26 @@ into the capture bucket:
 Gold exports again, or the manual command in the runbook does), the hosted reader needs
 history rather than the latest run, or old run folders cost anything (add an S3 lifecycle
 rule on `gold-export/runs/`).
+
+## D063 — Individual coin colors and local logos (extends D058)
+**Date** 2026-12-16 · Accepted
+
+The share ring keeps four groups so small slices stay readable. Individual coins
+get their own accents in the rankings, volume bars and detail chart. Gain and loss
+colors still show direction. The diamond and text label identify stablecoins.
+
+The browser maps Gold coin IDs to colors and local SVG filenames. Tickers can be
+reused, and a remote icon service would add a network dependency to every visit.
+An unfamiliar ID gets a repeatable hue and an initial. Revisit the manual mapping
+if the tracked set changes frequently or another client needs the same artwork.
+
+## D064 — Search narrows the latest rows only (extends D059)
+**Date** 2026-12-16 · Accepted
+
+Find coin focuses the latest snapshot search. It matches name, symbol or Gold
+coin ID and combines with the stablecoin filter. The counts show how many rows
+remain. Selecting a result opens the same drawer as the rankings.
+
+A page-wide filter would change the meaning of market share and breadth as
+someone typed. Keeping the search local also avoids extra queries. Revisit if
+the page gains an explicit comparison mode for a selected set of coins.

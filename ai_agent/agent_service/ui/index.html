@@ -12,14 +12,20 @@
   <div class="page" id="page" data-view="ask">
     <header class="masthead">
       <h1><svg class="brand-mark" aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
-        <path fill="#215aea" d="M16 1 31 9 16 17 1 9Z"/>
+        <path fill="#b2d5ff" d="M16 1 31 9 16 17 1 9Z"/>
         <path fill="#5892ff" d="m1 16 5-2.7 10 5.4 10-5.4 5 2.7-15 8Z"/>
-        <path fill="#183d9f" d="m1 23 5-2.7 10 5.4 10-5.4 5 2.7-15 8Z"/>
+        <path fill="#3569ec" d="m1 23 5-2.7 10 5.4 10-5.4 5 2.7-15 8Z"/>
       </svg>Crypto lakehouse</h1>
       <nav class="tabs" aria-label="Views">
-        <a href="#ask" data-tab="ask">Ask</a>
-        <a href="#market" data-tab="market">Market</a>
-        <a href="#health" data-tab="health">Data health</a>
+        <a href="#ask" data-tab="ask">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 14a4 4 0 0 1-4 4H9l-5 3V7a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4Z"/><path d="M8 9h8m-8 4h4"/></svg>Ask
+        </a>
+        <a href="#market" data-tab="market">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v16h18M6 14l5-5 4 3 6-7"/></svg>Market
+        </a>
+        <a href="#health" data-tab="health">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Data health
+        </a>
       </nav>
       <p class="service" id="service-status" role="status">Checking the agent service&hellip;</p>
     </header>
@@ -56,12 +62,13 @@
               <p class="hint">Enter to ask · Shift+Enter for a new line · Each question starts fresh</p>
             </form>
             <section class="empty" id="empty">
-              <h3>Try a question</h3>
+              <h3>Start with an example</h3>
+              <p class="panel-note">Choose a question to edit before asking.</p>
               <ul class="examples">
                 <li><button type="button" class="example"><strong>Market overview</strong><span>Which five coins have the largest market cap in the latest snapshot?</span></button></li>
                 <li><button type="button" class="example"><strong>Price trend</strong><span>How did Bitcoin’s daily price change over the last 14 days of data?</span></button></li>
                 <li><button type="button" class="example"><strong>Rank changes</strong><span>Which coins moved up the most in market cap rank compared with 30 days ago?</span></button></li>
-                <li><button type="button" class="example"><strong>Weekly averages</strong><span>What are the latest seven-day average price and volume for Solana?</span></button></li>
+                <li><button type="button" class="example"><strong>Rolling averages</strong><span>What are the latest 7-snapshot averages for Solana’s price and volume?</span></button></li>
               </ul>
             </section>
           </div>
@@ -91,6 +98,11 @@
             <h2>Market overview</h2>
             <p class="market-status view-status" role="status"></p>
           </div>
+          <button type="button" class="find-coin" disabled>
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+            </svg>Find coin
+          </button>
           <div class="segmented" role="group" aria-label="Window">
             <button type="button" data-window="1" aria-pressed="false">Latest day</button>
             <button type="button" data-window="14" aria-pressed="true">14 days</button>
@@ -102,9 +114,9 @@
         <dialog class="coin-detail" aria-labelledby="coin-heading">
           <div class="drawer-head">
             <h2 id="coin-heading">Coin details</h2>
+            <select id="coin" aria-label="Select a coin"></select>
             <button type="button" class="close-detail" aria-label="Close coin details" autofocus>×</button>
           </div>
-          <select id="coin" aria-label="Select a coin"></select>
           <div class="coin-body" aria-live="polite"></div>
         </dialog>
         <p class="source-note">Prices, cap and volume from <code>daily_snapshot</code> · Averages from <code>weekly_roll_avg</code> · Rank moves from <code>mc_rank_change</code></p>
@@ -116,7 +128,11 @@
             <h2>Data health</h2>
             <p class="view-status" role="status"></p>
           </div>
-          <button type="button" class="refresh" data-refresh>Refresh</button>
+          <button type="button" class="refresh" data-refresh>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/>
+            </svg>Refresh
+          </button>
         </div>
         <div class="panels"></div>
         <p class="source-note">Coverage and row counts from <code>data_availability_daily</code></p>

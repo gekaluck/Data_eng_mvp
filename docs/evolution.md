@@ -502,3 +502,13 @@ had a moving average of $66,585.40 for that row. Starting a fresh calculation at
 the edge of the chart would have lost that distinction. Market now shows the
 stored average beside the price and compares each coin's 24h volume with its own
 snapshot average (D060).
+
+The share ring made sense with four groups, but carrying the same colors into
+the rankings made Solana and XRP look identical. Each coin now keeps its own
+accent as it moves through the rankings. A local logo beside the name carries
+through from the table to the open drawer (D063).
+
+Finding one coin used to mean scanning two full rankings before reaching the
+snapshot. Find coin now brings the search field into focus. Searching or showing
+only stablecoins narrows those rows and leaves the charts in their market context.
+The trend and share charts sit together above the written commentary.

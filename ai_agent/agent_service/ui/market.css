@@ -1,3 +1,26 @@
+#market .filters { column-gap: 0.875rem; }
+.find-coin, .snapshot-tools button, .snapshot-tools input {
+  font: 500 0.875rem/1.4 var(--ui); color: var(--ink);
+  border: 1px solid var(--rule); border-radius: 9px; padding: 0.55rem 0.8rem; background: white;
+}
+.find-coin, .snapshot-tools button { display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer; }
+.find-coin { margin-left: auto; font-weight: 600; padding-block: 0.65rem; }
+.find-coin:disabled { opacity: 0.55; cursor: default; }
+.find-coin:hover, .snapshot-tools button:hover { border-color: var(--blue); }
+.snapshot { scroll-margin-top: 1rem; }
+.snapshot:has(.snapshot-tools input:not(:placeholder-shown), .snapshot-tools [aria-pressed="true"]) { min-height: calc(100svh - 6rem); }
+.snapshot-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; margin-bottom: 0.875rem; }
+.snapshot-tools input { width: 13rem; min-width: 0; }
+.snapshot-tools button[aria-pressed="true"] { color: #066a60; background: #e1f6f1; border-color: var(--stable); }
+.snapshot-tools button::before { content: ""; width: 7px; height: 7px; transform: rotate(45deg); background: var(--stable); }
+.match-count { color: var(--muted); font-size: 0.8125rem; min-width: 3.75rem; text-align: right; }
+.no-matches { padding: 1rem; background: var(--paper); text-align: center; border-radius: 8px; }
+.snapshot-rows .table-wrap { max-height: min(70vh, 40rem); }
+.snapshot .panel-note:last-child { margin: 0.75rem 0 0; }
+.snapshot-rows th { z-index: 2; }
+@media (min-width: 55rem) {
+  .snapshot-tools { position: absolute; right: 1.375rem; top: 1.25rem; }
+}
 .segmented {
   display: inline-flex;
   gap: 2px;
@@ -45,14 +68,20 @@
 .some-coins, .chart-key .partial::before { fill: #cb801d; background: #cb801d; }
 .chart-key .complete::before, .chart-key .partial::before { height: 4px; width: 14px; }
 .chart-key .missing::before { background: #e4e8ef; }
-.asset-name::before, .symbol:not(:has(.stable-mark))::before {
-  content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
-  background: var(--asset); flex: none;
+.symbol .coin-logo { width: 19px; height: 19px; }
+.asset-name { display: inline-flex; align-items: center; gap: 0.55rem; vertical-align: middle; }
+.coin-logo { flex: none; width: 23px; height: 23px; border-radius: 50%; background: #f0f3f9; }
+.coin-logo[src$="/sol.svg"] { background: #12131b; }
+.coin-logo[src$="/wbtc.svg"], .coin-logo[src$="/doge.svg"] { background: var(--asset); }
+.coin-logo.monogram {
+  display: grid; place-items: center; background: var(--asset); color: white; font-weight: 700;
 }
-.asset-name::before { margin-right: 0.5rem; }
+.coin-label { font-weight: 600; }
+.ticker { margin-left: 0.2em; color: var(--muted); font-size: 0.85em; font-weight: 500; }
+.coin-body .asset-name { flex-wrap: wrap; }
+.coin-body .coin-logo { width: 36px; height: 36px; }
 .stable::before, .stable-mark { background: var(--stable); transform: rotate(45deg) scale(.82); }
 .stable-tag {
-  margin-left: 0.5rem;
   background: #e1f6f1;
   border-radius: 5px;
   padding: 2px 6px;
@@ -67,7 +96,7 @@
 .composition .segmented { background: #f0f3f9; }
 .composition button { padding: 0.25rem 0.625rem; font-size: 0.8125rem; }
 .allocation { display: flex; align-items: center; gap: 6%; min-height: 180px; margin-bottom: 0.75rem; }
-.ring { width: 43%; max-width: 180px; aspect-ratio: 1; border-radius: 50%; padding: 5%; display: flex; }
+.ring { width: 43%; max-width: 190px; aspect-ratio: 1; border-radius: 50%; padding: min(5%, 24px); display: flex; }
 .ring-center {
   display: flex; flex-direction: column; justify-content: center; align-items: center;
   width: 100%; background: white; border-radius: 50%; font-size: 0.8125rem; color: var(--muted);
@@ -83,10 +112,10 @@
 .legend-item strong { font-weight: 600; }
 .returns { margin: 0.75rem 0; }
 .move-row, .volume-row {
-  display: grid; grid-template-columns: 5rem minmax(0,1fr) 4.75rem; align-items: center;
+  display: grid; grid-template-columns: 6.25rem minmax(0,1fr) 4.75rem; align-items: center;
   width: 100%; border: none; padding: 0 0.5rem; border-radius: 6px; text-align: right;
   background: transparent; color: inherit; font: 500 0.8125rem var(--ui);
-  font-variant-numeric: tabular-nums; min-height: 2rem;
+  font-variant-numeric: tabular-nums; min-height: 2.3rem;
 }
 .move-row, .volume-row { cursor: pointer; }
 .move-row:hover, .volume-row:hover { background: #eaf1ff; }
@@ -123,19 +152,23 @@ html:has(.coin-detail[open]) { overflow: hidden; }
   display: flex; align-items: center; justify-content: space-between;
   padding: 1rem 0; border-bottom: 1px solid var(--rule); margin-bottom: 1.25rem;
 }
-.drawer-head h2 { font-size: 1.25rem; margin: 0; }
+.drawer-head h2 { font-size: 1rem; margin: 0 auto 0 0; white-space: nowrap; }
+.drawer-head { gap: 0.65rem; }
 .close-detail {
   background: var(--paper); color: var(--ink); font: 1.5rem/1 var(--ui);
   border: 0; border-radius: 8px; width: 2.25rem; height: 2.25rem; cursor: pointer;
 }
 .close-detail:hover { background: #eaf1ff; color: var(--blue); }
 .coin-detail select {
-  border: 1px solid var(--rule); border-radius: 8px; padding: 0.6rem; width: 100%;
-  background: white; color: var(--ink); font: 500 0.9375rem var(--ui);
+  border: 1px solid var(--rule); border-radius: 8px; padding: 0.5rem; width: min(54%, 14rem);
+  background: white; color: var(--ink); font: 500 0.875rem var(--ui);
 }
 .coin-body h3 { font-size: 1.25rem; margin: 1.25rem 0 0.125rem; }
 .quote { display: flex; gap: 0.625rem; align-items: baseline; flex-wrap: wrap; margin-top: 0.6rem; }
 .quote strong { font-size: 2rem; font-weight: 650; letter-spacing: -0.03em; }
+.quote :is(.gain, .loss) { background: #eef4ff; border-radius: 6px; padding: 2px 7px; font-size: 0.9375rem; }
+.quote .loss { background: #fff0f2; }
+.coin-body .panel-note { margin-bottom: 0.5rem; }
 .price-history { margin: 0.75rem 0 1rem; }
 .price-history .chart-key { margin-bottom: 0.5rem; }
 .chart-key .daily::before, .chart-key .rolling::before {
@@ -176,7 +209,21 @@ html:has(.coin-detail[open]) { overflow: hidden; }
   .composition .segmented { position: static; margin: 0.25rem 0 0.625rem; max-width: 100%; }
   .ring-center { font-size: 0.75rem; }
   .ring-center strong { font-size: 1rem; }
-  .move-row, .volume-row { grid-template-columns: 5rem minmax(0,1fr) 4.25rem; }
+  .move-row, .volume-row { grid-template-columns: 5.75rem minmax(0,1fr) 4.25rem; padding: 0; }
+  .snapshot-tools input { flex: 1; width: 7rem; font-size: 1rem; }
+  .snapshot-tools button { padding-inline: 0.5rem; }
+  .match-count { min-width: auto; }
+  .snapshot-rows :is(th, td) { padding-inline: 0.55rem; }
+  .snapshot-rows :is(th, td):nth-child(2) { position: sticky; left: 0; box-shadow: 1px 0 var(--rule); }
+  .snapshot-rows td:nth-child(2) { background: white; z-index: 1; }
+  .snapshot-rows th:nth-child(2) { z-index: 3; }
+  .snapshot-rows .asset-name { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 2px 6px; }
+  .snapshot-rows .ticker, .snapshot-rows .stable-tag { display: block; margin: 0; }
+  .snapshot-rows .stable-tag { grid-column: 2; justify-self: start; font-size: 0.6875rem; padding: 0 4px; }
+  .snapshot-rows .coin-label { width: 5.5rem; white-space: normal; overflow-wrap: anywhere; }
+  .find-coin { padding: 0.45rem 0.55rem; }
+  #market .filters > div:first-child { flex: 1; min-width: 0; }
+  .coin-detail select { min-width: 0; font-size: 1rem; }
 }
 @media (max-width: 23rem) {
   .allocation { flex-direction: column; }
@@ -185,7 +232,13 @@ html:has(.coin-detail[open]) { overflow: hidden; }
 }
 
 /* Written overview (D061): prose at reading width, one block per window. */
-.written-overview .written-block + .written-block { border-top: 1px solid var(--rule); margin-top: 0.875rem; padding-top: 0.875rem; }
+.written-overview { display: grid; grid-template-columns: 1.4fr 1fr; column-gap: 1.5rem; }
+.written-overview > :is(h2, p), .written-block:only-of-type { grid-column: 1 / -1; }
+.written-overview .written-block + .written-block { border-left: 1px solid var(--rule); padding-left: 1.5rem; }
+@media (max-width: 54rem) {
+  .written-overview { display: block; }
+  .written-overview .written-block + .written-block { border: 0; border-top: 1px solid var(--rule); margin-top: 0.75rem; padding: 0.75rem 0 0; }
+}
 .written-overview h3 { margin: 0 0 0.375rem; font-size: 0.875rem; font-weight: 600; color: var(--muted); }
 .written-text { margin: 0 0 0.375rem; max-width: 72ch; font-size: 1rem; line-height: 1.6; }
 .written-body .panel-note { margin-bottom: 0.375rem; }

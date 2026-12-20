@@ -2,7 +2,9 @@
 import { lineChart, shortDate } from "./charts.js";
 import { dataTable, el, fetchJson, panel, records, tableTwin } from "./dom.js";
 import { money } from "./format.js";
-import { assetColor, breakdown, capComparison, changeLabel, changes, isStable, volumeChange } from "./market-data.js";
+import {
+  assetColor, assetIcon, breakdown, capComparison, changeLabel, changes, isStable, matchingCoins, volumeChange,
+} from "./market-data.js";
 import { writtenOverview } from "./overview.js";
 
 const root = document.getElementById("market");
@@ -10,6 +12,7 @@ const panels = root.querySelector(".panels");
 const statusLine = root.querySelector(".market-status");
 const drawer = root.querySelector(".coin-detail");
 const select = drawer.querySelector("#coin");
+const findCoin = root.querySelector(".find-coin");
 const body = drawer.querySelector(".coin-body");
 const state = { market: null, share: "market_cap_usd" };
 let marketRequest = 0;
@@ -26,9 +29,29 @@ function rankMove(value) {
   return value > 0 ? `↑ ${value}` : `↓ ${Math.abs(value)}`;
 }
 
+function coinLogo(coin) {
+  const initial = (coin.symbol || coin.name || coin.coin_id).slice(0, 1).toUpperCase();
+  const fallback = el("span", "coin-logo monogram", initial);
+  fallback.setAttribute("aria-hidden", "true");
+  const icon = assetIcon(coin);
+  if (!icon) return fallback;
+  const logo = el("img", "coin-logo");
+  logo.alt = "";
+  logo.onerror = () => logo.replaceWith(fallback);
+  logo.src = `./coins/${icon}.svg`;
+  return logo;
+}
+
 function coinName(coin) {
-  const name = el("span", "asset-name", coin.name === coin.symbol ? coin.name : `${coin.name} (${coin.symbol})`);
+  const displayName = coin.name || coin.symbol || coin.coin_id;
+  const name = el("span", "asset-name");
   name.style.setProperty("--asset", assetColor(coin));
+  name.append(coinLogo(coin));
+  const label = el("span", "coin-label", displayName);
+  if (coin.symbol && displayName.split(" ").at(-1).toUpperCase() !== coin.symbol.toUpperCase()) {
+    label.append(" ", el("span", "ticker", coin.symbol));
+  }
+  name.append(label);
   if (isStable(coin)) name.append(el("span", "stable-tag", "Stablecoin"));
   return name;
 }
@@ -56,6 +79,7 @@ async function load(days) {
     state.market = market;
     const latest = records(market.latest);
     clearCharts(panels);
+    findCoin.disabled = !latest.length;
     if (!latest.length) {
       statusLine.textContent = "No snapshot data yet.";
       return;
@@ -99,13 +123,13 @@ function render(market, latest) {
   }
   select.onchange = () => pick(latest.find((c) => c.coin_id === select.value));
 
-  panels.append(summary(market, latest, moves, cap, volume, trend), writtenOverview(market));
+  panels.append(summary(market, latest, moves, cap, volume, trend));
   const overview = el("div", "overview");
   const rankings = el("div", "rankings");
   if (showTrend) overview.append(marketTrend(market, trend, latest.length));
   overview.append(composition(latest));
   rankings.append(performanceChart(market, moves, latest, pick), volumeLeaders(latest, pick));
-  panels.append(overview, rankings, snapshotTable(latest, moves, market.window_days, pick));
+  panels.append(overview, writtenOverview(market), rankings, snapshotTable(latest, moves, market.window_days, pick));
 }
 
 function summary(market, latest, moves, cap, volume, trend) {
@@ -352,8 +376,9 @@ async function renderCoin(body, market, coin, move) {
 }
 
 function symbol(coin) {
-  const label = el("span", "symbol", coin.symbol);
+  const label = el("span", "symbol");
   label.style.setProperty("--asset", assetColor(coin));
+  label.append(coinLogo(coin), coin.symbol);
   if (isStable(coin)) {
     const marker = el("span", "stable-mark");
     marker.setAttribute("aria-label", "Stablecoin");
@@ -373,7 +398,7 @@ function volumeLeaders(latest, pick) {
     return section;
   }
   const key = el("div", "chart-key");
-  key.append(el("span", "stable", "Stablecoin"), document.createTextNode("Colors match market share"));
+  key.append(el("span", "stable", "Stablecoin"));
   const list = el("div", "volume-list");
   section.append(key, list);
   for (const coin of rows) {
@@ -439,7 +464,21 @@ function performanceChart(market, moves, latest, pick) {
 }
 
 function snapshotTable(latest, moves, days, pick) {
-  const section = panel("Latest snapshot", "Select a coin for details. Volume change compares 24h volume with its 7-snapshot average. Rank moves use exact dates.");
+  const section = panel("Latest snapshot", "Select a coin for details. Filters apply only to this table.");
+  section.classList.add("snapshot");
+  const tools = el("div", "snapshot-tools");
+  const search = el("input");
+  search.type = "search";
+  search.placeholder = "Name or ticker";
+  search.setAttribute("aria-label", "Find a coin by name or ticker");
+  const stable = el("button", null, "Stablecoins");
+  stable.type = "button";
+  stable.setAttribute("aria-pressed", "false");
+  const count = el("span", "match-count");
+  count.setAttribute("role", "status");
+  tools.append(search, stable, count);
+  const results = el("div", "snapshot-rows");
+  section.append(tools, results);
   const columns = [
     { label: "Rank", value: (c) => c.coin_rank, num: true },
     { label: "Coin", value: coinName },
@@ -457,7 +496,24 @@ function snapshotTable(latest, moves, days, pick) {
     { label: "Rank 14d", value: (c) => rankMove(c.mc_rank_diff_14d), num: true },
     { label: "Rank 30d", value: (c) => rankMove(c.mc_rank_diff_30d), num: true }
   );
-  section.append(dataTable(columns, latest, pick));
+  function update() {
+    const rows = matchingCoins(latest, search.value, stable.getAttribute("aria-pressed") === "true");
+    count.textContent = `${rows.length} of ${latest.length}`;
+    results.replaceChildren(rows.length ? dataTable(columns, rows, pick)
+      : el("p", "no-matches", "No matches. Try a different name or clear the filters."));
+  }
+  search.oninput = update;
+  stable.onclick = () => {
+    stable.setAttribute("aria-pressed", String(stable.getAttribute("aria-pressed") !== "true"));
+    update();
+  };
+  findCoin.onclick = () => {
+    section.scrollIntoView({ block: "start" });
+    search.focus({ preventScroll: true });
+    search.select();
+  };
+  update();
+  section.append(el("p", "panel-note", "Vol vs. avg compares 24h volume with its 7-snapshot average. Rank changes use exact dates."));
   return section;
 }
 
