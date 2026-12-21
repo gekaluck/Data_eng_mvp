@@ -530,3 +530,10 @@ so the agent accepts that sign-in whenever no key is set (D066). The key still w
 is present, so nothing changes for a setup that already works. The new route doesn't reach
 past this laptop: a container or a hosted copy can't run an interactive sign-in, and needs
 its credential handed to it.
+
+Market had grown one panel at a time, and the window picker stayed at the top while
+panels it didn't control gathered underneath. Using the page made that obvious in a way that
+reviewing each panel had not: change the window, and most of the screen stays put. The page is
+now split by that question, what is true today and what changed over the window (D068). The
+split also exposed a figure nobody had questioned, a small gain sitting over a 38% fall (I45).
+The automatic commentary went back behind a button until it has earned its place.

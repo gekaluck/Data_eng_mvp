@@ -33,13 +33,14 @@ function route() {
 }
 
 // --- sticky bars ---------------------------------------------------------------------
-// The masthead sticks on every view; on wide screens the Market toolbar sticks under it.
-// Their heights go into CSS variables, which place the toolbar and set scroll-padding-top
-// so nothing scrolled into view lands underneath them.
+// The masthead sticks on every view; on wide screens the head of Market's "Change over
+// time" section, which holds the window picker, sticks under it while that section shows.
+// Their heights go into CSS variables, which place that head and keep
+// anything scrolled into view clear of both bars.
 
 const root = document.documentElement;
 const masthead = document.querySelector(".masthead");
-const toolbar = views.market.querySelector(".filters");
+const toolbar = views.market.querySelector(".window-head");
 
 const isPinned = (node) => getComputedStyle(node).position === "sticky";
 
@@ -56,7 +57,7 @@ function measureStickyBars() {
   markStuck();
 }
 
-// "stuck" draws the toolbar's bottom rule only while content scrolls beneath it.
+// "stuck" draws the head's bottom rule only while content scrolls beneath it.
 function markStuck() {
   const stuck = toolbarIsPinned() && window.scrollY > 0
     && toolbar.getBoundingClientRect().top <= pinnedMastheadHeight() + 1;

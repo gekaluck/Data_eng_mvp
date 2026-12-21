@@ -103,14 +103,36 @@
               <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
             </svg>Find coin
           </button>
-          <div class="segmented" role="group" aria-label="Window">
-            <button type="button" data-window="1" aria-pressed="false">Latest day</button>
-            <button type="button" data-window="14" aria-pressed="true">14 days</button>
-            <button type="button" data-window="60" aria-pressed="false">60 days</button>
-            <button type="button" data-window="180" aria-pressed="false">180 days</button>
-          </div>
         </div>
-        <div class="panels"></div>
+        <!-- The window picker sits inside the one section it controls (D068). -->
+        <div class="panels" hidden>
+          <section class="market-section" aria-labelledby="latest-heading">
+            <div class="section-head">
+              <div>
+                <h2 id="latest-heading">Latest day</h2>
+                <p class="section-note" data-note="latest"></p>
+              </div>
+            </div>
+            <div class="section-body" data-part="latest"></div>
+          </section>
+          <section class="market-section windowed" aria-labelledby="window-heading">
+            <div class="section-head window-head">
+              <div>
+                <h2 id="window-heading">Change over time</h2>
+                <p class="section-note" data-note="window"></p>
+              </div>
+              <div class="segmented" role="group" aria-label="Window">
+                <button type="button" data-window="1" aria-pressed="false">1 day</button>
+                <button type="button" data-window="14" aria-pressed="true">14 days</button>
+                <button type="button" data-window="60" aria-pressed="false">60 days</button>
+                <button type="button" data-window="180" aria-pressed="false">180 days</button>
+              </div>
+            </div>
+            <div class="section-body" data-part="window"></div>
+          </section>
+          <div data-part="commentary"></div>
+          <div data-part="coins"></div>
+        </div>
         <dialog class="coin-detail" aria-labelledby="coin-heading">
           <div class="drawer-head">
             <h2 id="coin-heading">Coin details</h2>

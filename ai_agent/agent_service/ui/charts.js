@@ -108,13 +108,13 @@ export function seriesRuns(points, field) {
  * format: value -> string; label: what the line is (for the tooltip and aria)
  */
 export function lineChart(container, {
-  points, domain, format, label, height = 220, areaId, averageLabel, coverage = false,
+  points, domain, format, label, height = 220, areaId, averageLabel, tagLast = false,
 }) {
   container.replaceChildren();
   container.classList.add("chart");
   const width = Math.max(container.clientWidth, areaId ? 200 : 280);
-  const showTag = coverage && width >= 410;
-  const margin = { top: 15, right: showTag ? 74 : areaId ? 12 : 72, bottom: coverage ? 38 : 28, left: 64 };
+  const showTag = tagLast && width >= 410;
+  const margin = { top: 15, right: showTag ? 74 : areaId ? 12 : 72, bottom: 28, left: 64 };
   const color = areaId ? "currentColor" : COLORS.series;
   const averageColor = "#344568";
   const plotW = width - margin.left - margin.right;
@@ -217,7 +217,7 @@ export function lineChart(container, {
     }
     svg.appendChild(
       svgEl("path", {
-        d, fill: "none", stroke, "stroke-width": coverage ? 2.5 : 2,
+        d, fill: "none", stroke, "stroke-width": tagLast ? 2.5 : 2,
         "stroke-dasharray": dashed ? "6 5" : "none",
         "stroke-linejoin": "round", "stroke-linecap": "round",
       })
@@ -229,17 +229,8 @@ export function lineChart(container, {
     for (const run of seriesRuns(points, "average")) drawRun(run, averageColor, true);
   }
 
-  // A separate strip keeps partial counts off the line, even in the 180-day view.
   const last = points.at(-1);
-  if (coverage) {
-    points.forEach((point, i) => {
-      const left = x(Math.max(startDay, days[i] - 0.5));
-      const right = x(Math.min(endDay, days[i] + 0.5));
-      svg.append(svgEl("rect", {
-        x: left, y: margin.top + plotH + 8, width: right - left, height: 4,
-        class: point.note ? "some-coins" : "all-coins",
-      }));
-    });
+  if (tagLast) {
     const cy = y(last.value);
     const cx = x(days.at(-1));
     svg.append(svgEl("line", {

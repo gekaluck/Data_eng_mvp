@@ -42,6 +42,15 @@ def describe_api_failure(exc: BaseException) -> ServiceFailure:
     def failure(message: str, retryable: bool) -> ServiceFailure:
         return ServiceFailure(service="model", message=message, retryable=retryable)
 
+    if "oauth refresh failed" in str(exc) and "invalid_grant" in str(exc):
+        # The SDK renews an `ant auth login` sign-in itself. When the saved sign-in is dead,
+        # the token endpoint answers 400 (invalid_grant), not 401, and only a new sign-in
+        # helps (I46).
+        return failure(
+            "The saved Anthropic sign-in has expired or was revoked. Run ant auth login "
+            "again, then restart the agent service.",
+            False,
+        )
     if status == 401:
         return failure(
             # D066: the credential is either ANTHROPIC_API_KEY or an `ant auth login` sign-in.
