@@ -84,7 +84,8 @@ def test_latest_day_facts_are_the_page_figures_formatted():
         {"coin": "Monero (XMR)", "change": "\u221212.0%"},
         {"coin": "Bitcoin (BTC)", "change": "\u22122.50%"},
     ]
-    assert facts["rank_moves_14d"] == {
+    assert facts["rank_moves"] == {
+        "period": "last 14 days",
         "climbed": [{"coin": "Ethereum (ETH)", "places": 2}],
         "fell": [{"coin": "Monero (XMR)", "places": 3}],
     }
@@ -303,3 +304,10 @@ def test_a_model_outage_503_says_what_to_fix(tmp_path):
 
     assert response.status_code == 503
     assert response.json()["detail"] == "The key was rejected."
+
+
+def test_the_rank_move_period_can_be_quoted_in_any_window():
+    # I48: a 1-day overview that said "over the last 14 days" was thrown away.
+    facts = market_facts(market(1))
+    assert check_overview("Ethereum climbed 2 places over the last 14 days.", facts) is None
+    assert check_overview("Ethereum climbed 2 places over the last 30 days.", facts) is not None
