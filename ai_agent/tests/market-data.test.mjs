@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { seriesRuns } from "../agent_service/ui/charts.js";
 import {
-  assetColor, assetIcon, breakdown, capChange, changeLabel, changes, isStable, matchingCoins, volumeChange,
+  assetColor, assetIcon, breakdown, capChange, changeLabel, changes, isStable, matchingCoins, periodStart, priceSummary, volumeChange,
 } from "../agent_service/ui/market-data.js";
 
 test("the average breaks for missing values and dates without breaking valid prices", () => {
@@ -140,4 +140,16 @@ test("the cap change starts with the window and compares the same coins", () => 
   assert.equal(capChange(trend.slice(2), "c"), null);
   assert.equal(capChange([], "c"), null);
   assert.equal(capChange([{ snapshot_date: "a", coins: 1, market_cap_usd: 5, same_coins_latest_cap_usd: null }], "c"), null);
+});
+
+test("a coin period includes the anchor day and crosses months and years", () => {
+  assert.equal(periodStart("2026-12-21", 14), "2026-12-08");
+  assert.equal(periodStart("2026-12-21", 60), "2026-10-23");
+  assert.equal(periodStart("2027-01-05", 14), "2026-12-23");
+});
+
+test("a coin's change runs from the first price in the period", () => {
+  const points = [{ date: "a", value: 80 }, { date: "b", value: 50 }, { date: "c", value: 100 }];
+  assert.deepEqual(priceSummary(points), { since: "a", change: 25, low: 50, high: 100 });
+  assert.equal(priceSummary(points.slice(2)).change, null);
 });

@@ -127,3 +127,23 @@ export function capChange(trend, anchor) {
     delta: (first.same_coins_latest_cap_usd / first.market_cap_usd - 1) * 100,
   };
 }
+
+// The first day of a period that ends on, and includes, the anchor date.
+export function periodStart(anchor, days) {
+  const start = new Date(`${anchor}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - (days - 1));
+  return start.toISOString().slice(0, 10);
+}
+
+// points: [{date, value}] in date order, at least one. The change runs from the first
+// price in the period, like the page's own; a single price is not evidence of a flat one.
+export function priceSummary(points) {
+  const values = points.map((p) => p.value);
+  const [first] = points;
+  return {
+    since: first.date,
+    change: points.length > 1 && first.value > 0 ? (values.at(-1) / first.value - 1) * 100 : null,
+    low: Math.min(...values),
+    high: Math.max(...values),
+  };
+}

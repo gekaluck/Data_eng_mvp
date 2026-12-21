@@ -943,8 +943,8 @@ First checks:
   `node --test ai_agent/tests/market-data.test.mjs ai_agent/tests/results-format.test.mjs`
   from the repo root. The second file covers the units in tables under answers (I40).
 - **No coin chart on first load**. Open a price or volume bar or an All coins
-  row. The drawer uses the selected window. The 1-day window includes the volume comparison. Choose 14,
-  60 or 180 days for prices. Press Escape to return to the same row (D059).
+  row. The drawer opens on the page's window, or 14 days
+  when that is 1 day. Its own picker changes only that coin (D069). Press Escape to return to the same row (D059).
 - **The average appears immediately after a gap** because Market reads the stored
   value from `weekly_roll_avg` for each coin and date (D060). Expand the price table
   to compare both series. Gold uses up to seven snapshots including that date.

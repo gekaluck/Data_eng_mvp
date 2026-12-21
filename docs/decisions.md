@@ -2827,3 +2827,29 @@ workload identity variables, through their own secret store.
 
 **Revisit if**: a latest-day panel gains a trend of its own, or commentary turns out to be
 opened every day and is worth writing ahead of time again.
+
+## D069 — The coin panel has its own period, separate from the page's window
+**Date**: 2026-12-21
+**Status**: accepted (amends D059)
+
+**Decision**: The coin panel has a 14 / 60 / 180-day picker above its price chart. It opens on
+the page's window (14 days when the page shows 1 day), and changing it affects that panel only.
+The change since the period's first price, the low and the high sit with the chart in one tinted
+block, as in *Change over time* (D068). The price at the top of the panel now shows the 1-day
+change, which no picker affects. The period isn't kept in the URL.
+
+**Why**:
+
+- To see one coin over a longer period, the reader had to close the panel, change the page's
+  window and find the coin again.
+- Changing the page behind an open panel would repeat the problem D068 fixed: a control whose
+  effect is out of sight.
+- `GET /v1/views/coin` already took a window, so this needed no new query, endpoint or table.
+
+**Alternatives considered**:
+
+- **Add a 30-day period**: the service accepts a fixed list of windows. One period in the panel
+  that the page doesn't have wasn't worth widening it.
+- **Let the panel change the page's window**: see above.
+
+**Revisit if**: readers want to share a link to a coin at a particular period.
