@@ -1240,3 +1240,41 @@ one tries the credential.
 restart the agent. Why the saved sign-in stopped working is not known.
 
 **Lesson**: "the service started" does not show that a sign-in works. Only a model call does.
+
+## I47 — Every `ant auth login` sign-in died at its first renewal on Windows
+
+**2026-12-21** · Cause of the `invalid_grant` errors in I46, fixed on
+`fix/sign-in-renewal-and-sonnet-5-5`
+
+A sign-in made on 2026-12-20 at 15:09 worked that day. The next day every model call failed
+with `Refresh token not found or invalid`. The saved file still dated from the sign-in, but its
+folder had changed on 2026-12-21 at 14:13.
+
+**Root cause**: a refresh token works once, and each renewal returns a replacement. The
+Anthropic SDK (0.120.2 here, and still in 0.125.0) saves it with `os.fchmod`, which Python has
+on Windows only from 3.13. On 3.12 the save raised `AttributeError` after Anthropic had already
+retired the old token, so the file kept a dead one. Reproduced with dummy values. The original
+crash itself was not in any log; the folder's timestamp fits its temporary file being created
+and removed.
+
+**Fix**: `provider.py` supplies a do-nothing `os.fchmod` when Python has none, and a test renews
+an expired dummy sign-in and checks that the new token is saved. The SDK fixed this in 2.9.0.
+Moving up two major versions was not worth it for this alone.
+
+**Lesson**: signing in again would have looked like a fix and failed at the next renewal. When a
+credential dies early, check that its renewal is being saved.
+
+## I48 — Good commentary was thrown away for saying "14 days"
+
+**2026-12-21** · Found on the first real Sonnet 5.5 call, fixed in the same branch
+
+The 1-day commentary came back `rejected: figures not on the page: 14`. The day before, Sonnet 5's
+180-day commentary had been rejected for the same reason. Both had given the period of the rank
+moves, correctly. The model knew that period only from the field name `rank_moves_14d`, and the
+check that every figure is in the facts reads values, not field names. The 14-day window never
+hit this, because its facts already say "last 14 days".
+
+**Fix**: the field is now `rank_moves` with `"period": "last 14 days"` as a value.
+
+**Lesson**: whatever the model may quote has to be where the check looks. A rejection shown to the
+reader as "not shown" is worth reading: here the check was wrong, not the model.

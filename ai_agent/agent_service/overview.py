@@ -217,7 +217,9 @@ def market_facts(view: MarketView) -> dict[str, Any]:
     climbs = [{"coin": _coin(r), "places": d} for r, d in ranked[:2] if d > 0]
     falls = [{"coin": _coin(r), "places": -d} for r, d in reversed(ranked[-2:]) if d < 0]
     if climbs or falls:
-        facts["rank_moves_14d"] = {"climbed": climbs, "fell": falls}
+        # The period is a value, not part of the key: the check reads only values, so
+        # "over the last 14 days" would otherwise count as an invented figure (I48).
+        facts["rank_moves"] = {"period": "last 14 days", "climbed": climbs, "fell": falls}
     return facts
 
 

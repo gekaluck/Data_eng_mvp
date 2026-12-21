@@ -796,7 +796,7 @@ Move-Item -LiteralPath ai_agent/runtime/agent-trace.jsonl `
 
 Use `profile=thorough` only when the additional latency and hosted-model cost are wanted.
 It pins `claude-opus-5`, allows up to four drafts, and adds a critic; `fast` pins
-`claude-sonnet-5`, allows two drafts, and skips the critic. Stop both servers with Ctrl+C.
+`claude-sonnet-5-5`, allows two drafts, and skips the critic. Stop both servers with Ctrl+C.
 
 For a no-cost end-to-end check of the state machine, real MCP client, and live Trino data,
 run the scripted-provider smoke below. It starts its own temporary MCP HTTP process, runs
@@ -929,7 +929,10 @@ First checks:
   credential; writing a new one needs the sign-in or `ANTHROPIC_API_KEY`, like Ask does.
 - **"The saved Anthropic sign-in has expired or was revoked"**: run `ant auth login`, then
   restart the agent (Terminal 2). `/health` and `ant auth status` can both look fine while
-  this is happening, because neither tries the credential (I46).
+  this is happening, because neither tries the credential (I46). If it comes back within a
+  day of signing in, the renewed token isn't being saved. Check that the agent runs code with
+  the I47 fix, and that `%APPDATA%\Anthropic\credentials\default.json` changes after a
+  renewal. Look at its date only, never its contents.
 - **Reload or a shared link opens a different window or coin than expected**: the address
   carries both, as `#market?window=60&coin=bitcoin` (D065). The window must be 1, 14, 60
   or 180, or the page keeps the one it shows. A `coin` that isn't in the latest snapshot

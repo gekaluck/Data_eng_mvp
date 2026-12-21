@@ -5,7 +5,7 @@ EXECUTE → CHECK → CRITIC → ANSWER/REFUSE) with fixed retry, sampling, and 
 It holds no enforcement power: every schema read, sample, plan, and analytical query goes
 through the loopback MCP HTTP service.
 
-`fast` uses pinned `claude-sonnet-5` with low effort, at most two drafts, one sampled table,
+`fast` uses pinned `claude-sonnet-5-5` with low effort, at most two drafts, one sampled table,
 and no critic. `thorough` uses pinned `claude-opus-5` with high effort, at most four drafts,
 two sampled tables, and a semantic critic. Structured model outputs are validated with
 Pydantic; deterministic checks then require the exact declared result shape, only planned

@@ -2853,3 +2853,31 @@ change, which no picker affects. The period isn't kept in the URL.
 - **Let the panel change the page's window**: see above.
 
 **Revisit if**: readers want to share a link to a coin at a particular period.
+
+## D070 — `fast` and the market commentary move to Claude Sonnet 5.5
+**Date**: 2026-12-21
+**Status**: accepted, eval not yet rerun (amends D042 and D061)
+
+**Decision**: `FAST_MODEL_ID` is now `claude-sonnet-5-5`. That covers Ask's `fast` profile and the
+Market commentary. Low effort, the 4,096-token cap and the prompts are unchanged. `thorough`
+stays on `claude-opus-5`.
+
+**Why**:
+
+- It succeeds Sonnet 5 at the same input and output prices.
+- The request already fits it: adaptive thinking, structured output, no forced tool calls, no
+  replayed conversation. Only the model ID changed.
+
+**What this does to the numbers**: every `fast` result under `ai_agent/eval/reports/` was measured
+on Sonnet 5 and does not describe this model. Effort levels are recalibrated in 5.5, so `low`
+may think more or less than before. Commentary saved by Sonnet 5 isn't reused, because its
+cache key includes the model.
+
+**Alternatives considered**:
+
+- **Wait for an eval run first**: it costs money, so it is a separate choice. The model is one
+  constant to put back.
+- **Move `thorough` to Opus 5.5 too**: not asked for, and it would need its own eval.
+
+**Revisit if**: an eval run shows `fast` doing worse than its Sonnet 5 results, or answers start
+stopping at the token cap.
