@@ -531,6 +531,12 @@ is present, so nothing changes for a setup that already works. The new route doe
 past this laptop: a container or a hosted copy can't run an interactive sign-in, and needs
 its credential handed to it.
 
+Starting the stack to test the sign-in raised a question nobody had asked: which of these
+containers need to run at all? `docker stats` answered it. Superset and Jupyter had been up
+for five days without being opened, and `stack.ps1 down` had never stopped Superset (I44).
+Both are now opt-in and stay down after a reboot (D067). The bigger number was Trino, at
+4.6 GiB with a 1 GiB heap. That one needs measuring before anything is capped, so it waits.
+
 Market had grown one panel at a time, and the window picker stayed at the top while
 panels it didn't control gathered underneath. Using the page made that obvious in a way that
 reviewing each panel had not: change the window, and most of the screen stays put. The page is

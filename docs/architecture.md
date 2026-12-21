@@ -269,7 +269,8 @@ Expand Evidence for an answer's actual sources. The fixed views read four tables
   into a refusal; the separate MCP query audit remains fail-closed at the data boundary
 
 ### Serving Layer - Apache Superset
-- Runs as an optional Docker Compose profile for end-user exploration
+- Runs as an optional Docker Compose profile for end-user exploration. Like JupyterLab
+  (profile `tools`), it starts only when asked and does not restart itself (D067)
 - Reads canonical dbt Gold relations through Trino; it does not copy lake data
 - Provisions the connection, datasets, charts, filters, and dashboard idempotently from code
 - Splits into a **Market** tab and a **Pipeline Health** tab: what the data says, and

@@ -138,14 +138,16 @@ PowerShell; a `Makefile` mirrors the same commands elsewhere.
    | Airflow         | http://localhost:8080   |
    | MinIO console   | http://localhost:9001   |
    | Trino           | http://localhost:8081   |
-   | JupyterLab      | http://localhost:8888   |
-   | Superset        | http://localhost:8088   |
+   | JupyterLab      | http://localhost:8888 (opt-in) |
+   | Superset        | http://localhost:8088 (opt-in) |
 
-   Superset uses the optional `serving` profile and is started separately after its
-   environment variables are configured:
+   JupyterLab and Superset are opt-in (D067): `up` doesn't start them, and they stay down
+   after a reboot. Start either when you need it. Superset needs its environment variables
+   configured first:
 
    ```powershell
-   .\scripts\stack.ps1 superset
+   .\scripts\stack.ps1 lab         # JupyterLab
+   .\scripts\stack.ps1 superset    # Superset
    ```
 
 4. **Stop the stack** (volumes preserved; add `-Volumes` to also delete local data):

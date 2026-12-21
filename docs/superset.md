@@ -58,7 +58,9 @@ Open `http://localhost:8088`, sign in with `SUPERSET_ADMIN_USERNAME` and
 `SUPERSET_ADMIN_PASSWORD`, and open **Crypto Lakehouse — Gold Analytics**.
 
 The serving services use the optional Compose profile `serving`, so ordinary
-`docker compose up -d` remains focused on the data platform.
+`docker compose up -d` remains focused on the data platform. They use `restart: "no"`, so
+they stay down after a reboot until you start them again, and `stack.ps1 down` stops them
+with the rest of the stack (D067, I44).
 
 ## Reproducible assets
 

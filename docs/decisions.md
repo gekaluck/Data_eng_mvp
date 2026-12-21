@@ -2784,6 +2784,53 @@ folder.
 hosted UI in D062. Those have no interactive sign-in. Give them an API key, or the SDK's
 workload identity variables, through their own secret store.
 
+## D067 — Jupyter and Superset are opt-in, and don't restart themselves
+**Date**: 2026-12-20
+**Status**: accepted (extends D051)
+
+**Decision**:
+
+1. **`jupyter-lab` moves to a `tools` Compose profile**, beside Superset's `serving`.
+   `stack.ps1 up` and `make up` now start only the core: Postgres, MinIO, Trino, the Airflow
+   webserver and scheduler, and the one-shot init containers. `stack.ps1 lab` (or
+   `make lab`) starts Jupyter. `stack.ps1 superset` starts Superset as before.
+2. **The opt-in services use `restart: "no"`**: `jupyter-lab`, `superset` and
+   `superset-db`. The core keeps `restart: unless-stopped`, so D051's reboot recovery is
+   unchanged.
+3. **Stopping or reading logs names both profiles**: `stack.ps1 down`, `logs` and
+   `status`, and the Makefile's `down`, `restart`, `ps`, `logs` and `clean`. Stopping the
+   stack now stops Jupyter and Superset too (I44). `stack.ps1 restart` therefore comes
+   back with the core only.
+
+**Why**:
+
+- **They ran days after their last use.** On 2026-12-20, `docker stats` showed Superset
+  and its database holding ~320 MiB and Jupyter ~100 MiB, all up for five days. Superset
+  had been started once. `unless-stopped` then brought it back after every Docker restart,
+  so the "optional" profile gated only its first start.
+- **Neither is on the data path.** The pipeline, dbt and the agent use only Trino, MinIO
+  and Postgres. Jupyter shares the Airflow image, so making it opt-in costs no build.
+- **The saving is small but free**: about 420 MiB of the stack's ~7.7 GiB. No service
+  behaves differently once started; only when it starts changes.
+
+**Consequence**: `stack.ps1 down -Volumes` now also deletes `superset-metadata-data`
+(Superset users and unexported UI edits). Before, Superset was still running, so the
+volume was skipped by accident. That matches what `-Volumes` says it does, "delete local
+data". The bootstrap rebuilds the managed dashboard.
+
+**Alternatives considered**:
+
+- **Keep `unless-stopped` on the opt-in services and rely on `down`**: a stack that is
+  never `down`'d, D051's normal reboot path, would still restart Superset forever.
+- **Make the Airflow webserver opt-in** (~820 MiB): a bigger saving, but its UI is how
+  runs are watched, so it is part of the normal loop.
+- **Cap Trino's memory**: the biggest consumer by far, at 4.6 GiB with `-Xmx1G`, so most
+  of it is outside the Java heap. A cap needs measuring what dbt and the agent actually
+  need first. Left for its own change.
+
+**Revisit if**: Jupyter or Superset becomes part of the daily loop, or a Trino memory
+change makes this saving irrelevant.
+
 ## D068 — Market separates the latest day from what the window changes; commentary waits for a click
 **Date**: 2026-12-21
 **Status**: accepted (amends D052, D061 and D065)

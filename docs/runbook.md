@@ -44,8 +44,10 @@ If a layer is still missing dates after a run **finished**, see "The same date i
 every hour" below.
 
 Optional: with Docker Desktop's *Start Docker Desktop when you sign in* setting on, a
-stack that was not `down`'d comes back by itself after a reboot (every service has
-`restart: unless-stopped`), and the hourly poll does the rest. `-NoCatchUp` starts the stack
+stack that was not `down`'d comes back by itself after a reboot (every core service has
+`restart: unless-stopped`), and the hourly poll does the rest. Jupyter and Superset are
+opt-in and stay down after a reboot (D067). Start them with `.\scripts\stack.ps1 lab` and
+`.\scripts\stack.ps1 superset` when you need them. `-NoCatchUp` starts the stack
 without triggering a run.
 
 If `up` prints `Attaching to …` and then streams container logs without returning, that
@@ -1066,8 +1068,10 @@ Reports land in `ai_agent/eval/reports/<name>.md` and `.json`. When a number loo
 .\scripts\stack.ps1 up -NoCatchUp
 .\scripts\stack.ps1 up -Rebuild
 .\scripts\stack.ps1 coverage        # per-layer dates vs. the capture
-.\scripts\stack.ps1 down
-.\scripts\stack.ps1 down -Volumes
+.\scripts\stack.ps1 lab             # opt-in JupyterLab (D067)
+.\scripts\stack.ps1 superset        # opt-in Superset
+.\scripts\stack.ps1 down            # stops the opt-in services too (I44)
+.\scripts\stack.ps1 down -Volumes   # also deletes Superset's metadata volume
 .\scripts\stack.ps1 status
 make build
 make up
