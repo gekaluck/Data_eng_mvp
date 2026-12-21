@@ -1208,3 +1208,35 @@ D062/D063 and can't be changed. This is the same failure CLAUDE.md records for D
 
 **Lesson**: a D or I number is only reserved once it is on `main`. Re-check the highest
 number against `origin/main` just before merging, not only when the branch starts.
+
+## I45 — Market showed "+2.17%" over a 60-day window that fell 38%
+
+**2026-12-21** · Found in a UI review, fixed in the same branch (D068)
+
+With 60 days selected, the Market cap tile read "+2.17% since Dec 5" above a line falling
+from $2.61T to $1.61T. The comparison started at the first date on which *all* of today's 20
+coins had a row. One coin was missing on most earlier days, so the baseline slid from Oct 23
+to Dec 5, after the fall. The date was on the tile, so it was accurate but answered a
+different question. The written overview was given the same figure as a fact.
+
+**Fix**: compare the coins that reported on the window's first day with those same coins now.
+The tile reads "−38.4% since Oct 23 · same 19 coins".
+
+**Lesson**: a strict rule for a fair comparison can quietly change what is being compared.
+Restrict both sides to what they share before moving the baseline.
+
+## I46 — A dead Anthropic sign-in was reported as "rejected the request (HTTP 400)"
+
+**2026-12-21** · Found while testing the UI, message fixed in the same branch
+
+Every overview failed with `user_oauth refresh failed (HTTP 400): {'error':
+'invalid_grant', ...}`. The page said only "The Anthropic API rejected the request (HTTP
+400)". D066 covered an expired sign-in as a 401, but the SDK renews the token before calling
+the API, and the token endpoint answers a dead refresh token with 400. The agent's
+`/health` was `ok` and `ant auth status` still listed the account throughout, because neither
+one tries the credential.
+
+**Fix**: `describe_api_failure` recognises this error and says to run `ant auth login` and
+restart the agent. Why the saved sign-in stopped working is not known.
+
+**Lesson**: "the service started" does not show that a sign-in works. Only a model call does.

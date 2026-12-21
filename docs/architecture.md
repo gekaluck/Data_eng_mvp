@@ -209,7 +209,8 @@ call moved from local Airflow to the cloud.
   client, the app rejects any request whose `Host` header is not loopback, so a page on
   another site cannot reach it by DNS rebinding (D049). A refusal caused by an outage
   carries `service_failure` and is shown as one, with Try again. The masthead stays
-  pinned, Market's window picker pins under it on wide screens, Market keeps its window
+  pinned, Market's window picker pins under it within its own section on wide screens
+  (D068), Market keeps its window
   and open coin in the hash (`#market?window=60&coin=bitcoin`), and every date is
   formatted by `format.js` (D065)
 - The UI's **Market** tab draws fixed views with no model in the loop:
@@ -221,15 +222,16 @@ call moved from local Airflow to the cloud.
   share ring, volume bars, price moves and stablecoin labels from those same responses
   (`ui/market-data.js` and `ui/market.js`, D058). Picking a coin opens a separate
   drawer and loads only its trend for a multi-day window (D059). The drawer plots
-  price and its stored moving average on one USD axis. The strip below the market
-  cap chart marks dates with full or partial coin coverage.
-- The Market tab's **Market commentary** panel is where that tab calls a model (D061).
+  price and its stored moving average on one USD axis. The page keeps figures for the
+  latest day apart from a *Change over time* section, which holds the window picker and
+  everything it changes. Market cap change compares the same coins on both dates (D068).
+- The Market tab's **Commentary** panel is where that tab calls a model (D061).
   `GET /v1/views/overview` returns the saved overview for the current figures (or
   `not_written`) without calling it; `POST` writes one with a single Sonnet call over a
   small set of pre-formatted facts from the same views (`overview.py`). Every figure in
   the text must be one of those facts, or the overview is saved as rejected and not
   shown. Overviews are saved under `ai_agent/runtime/overviews/`, keyed by a hash of the
-  facts. The latest day writes itself on first open; longer windows wait for a click.
+  facts. Nothing is written until the reader clicks (D068).
 - The **Data health** tab reads `GET /v1/views/health` (`health.py`): the coverage table's
   days grouped into runs of one state, the latest day's row count per table, and the lag
   behind today's UTC date. Missing stretches are matched against a short list of known

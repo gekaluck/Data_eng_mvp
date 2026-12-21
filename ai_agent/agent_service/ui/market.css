@@ -1,28 +1,22 @@
 #market .filters { column-gap: 0.875rem; }
-/* The window picker and Find coin follow the reader down the page on wide screens, right
-   under the sticky masthead (D065). Below 54rem the toolbar wraps to two rows, which is
-   too much to pin, so only the masthead sticks there. */
+/* Two sections (D068). Latest day sits on the page; everything that follows the window
+   picker sits on one tinted sheet with the picker in its head. */
+#market .panels { gap: 1.75rem; }
+.section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.625rem 1.5rem; margin-bottom: 0.75rem; }
+.section-head h2 { margin: 0; font-size: 1.375rem; letter-spacing: -0.025em; line-height: 1.35; }
+.section-note { margin: 0.125rem 0 0; font-size: 0.875rem; color: var(--muted); }
+.section-body { transition: opacity 120ms; }
+.section-body.refreshing { opacity: 0.5; }
+.windowed { --sheet: #e6eeff; background: var(--sheet); border: 1px solid #b9ccf5; border-radius: 18px; padding: 0 1.125rem 1.125rem; }
+.window-head { padding: 0.875rem 0 0.75rem; margin: 0; background: var(--sheet); border-radius: 18px 18px 0 0; }
+.window-head .section-note { color: #4a5c7c; }
+/* The picker follows the reader down its own section and leaves with it (amends D065).
+   Below 54rem the head wraps to two rows, which is too much to pin. */
 @media (min-width: 54.01rem) {
-  #market .filters {
-    position: sticky;
-    top: var(--masthead-pinned-h, 4rem);
-    z-index: 15;
-    /* Same resting position as before; only 0.875rem of air above it once pinned. */
-    margin-top: -0.875rem;
-    padding: 0.875rem 0 0.75rem;
-    margin-bottom: 0.5rem;
-    background: var(--paper);
-    /* Full-bleed backdrop, the same trick the masthead uses. */
-    box-shadow: 0 0 0 100vmax var(--paper);
-    clip-path: inset(0 -100vmax);
-  }
-  /* A hairline once content scrolls underneath, so the toolbar reads as a bar. */
-  /* Widened with a clipped shadow, not with left/right offsets: a shadow paints without
-     adding to the page's scroll width (offsets caused a horizontal scrollbar). */
-  #market .filters.stuck::after {
-    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
-    background: var(--rule); box-shadow: 0 0 0 100vmax var(--rule); clip-path: inset(0 -100vmax);
-  }
+  .window-head { position: sticky; top: var(--masthead-pinned-h, 4rem); z-index: 15; }
+  /* Only this section has a second bar to stay clear of when focus scrolls to a row. */
+  .windowed .section-body :is(button, summary, [tabindex]) { scroll-margin-top: var(--toolbar-h, 0px); }
+  .window-head.stuck { box-shadow: 0 1px 0 #b9ccf5; border-radius: 0; }
 }
 .find-coin, .snapshot-tools button, .snapshot-tools input {
   font: 500 0.875rem/1.4 var(--ui); color: var(--ink);
@@ -64,11 +58,15 @@
 }
 .segmented button:hover { color: var(--blue); }
 .segmented button[aria-pressed="true"] { background: white; color: var(--blue); box-shadow: 0 1px 4px #1e356023; }
-.filters .segmented [aria-pressed="true"] { background: var(--blue); color: white; }
-.overview, .rankings { display: grid; grid-template-columns: minmax(0,1.36fr) minmax(0,1fr); gap: var(--space); }
-.rankings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.overview > :only-child { grid-column: 1 / -1; }
-.overview > :only-child .allocation { max-width: 36rem; margin-inline: auto; }
+.window-head .segmented { background: white; }
+.window-head .segmented [aria-pressed="true"] { background: var(--blue); color: white; }
+.latest-pair, .window-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space); }
+.latest-pair { margin-top: var(--space); }
+/* Beside the trend, 20 rows at the usual height would leave a gap under the chart. */
+@media (min-width: 54.01rem) { .window-pair .move-row { min-height: 1.8rem; } }
+.window-lead, .window-single { display: grid; gap: var(--space); align-content: start; }
+#market .metrics { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+#market .window-column { background: #e6eeff; }
 #market .table-twin summary { color: #41618b; font-weight: 500; }
 #market .table-twin summary::marker { font-size: 0.75em; }
 #market tr.clickable:is(:focus, :hover) { background: #eaf1ff; }
@@ -89,9 +87,6 @@
 .chart-key > span::before, .share-swatch, .stable-mark {
   content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; flex: none;
 }
-.all-coins, .chart-key .complete::before { fill: #81a6e9; background: #81a6e9; }
-.some-coins, .chart-key .partial::before { fill: #cb801d; background: #cb801d; }
-.chart-key .complete::before, .chart-key .partial::before { height: 4px; width: 14px; }
 .chart-key .missing::before { background: #e4e8ef; }
 .symbol .coin-logo { width: 19px; height: 19px; }
 .asset-name { display: inline-flex; align-items: center; gap: 0.55rem; vertical-align: middle; }
@@ -114,10 +109,10 @@
   font-size: 0.75rem;
   font-weight: 600;
 }
-.overview .chart-key, .composition .segmented {
+.window-lead .chart-key, .composition .segmented {
   position: absolute; right: 1.375rem; top: 1.125rem;
 }
-.overview .chart-key { top: 1.5rem; }
+.window-lead .chart-key { top: 1.5rem; }
 .composition .segmented { background: #f0f3f9; }
 .composition button { padding: 0.25rem 0.625rem; font-size: 0.8125rem; }
 .allocation { display: flex; align-items: center; gap: 6%; min-height: 180px; margin-bottom: 0.75rem; }
@@ -214,20 +209,20 @@ html:has(.coin-detail[open]) { overflow: hidden; }
 .facts div { background: #f5f7fb; border-radius: 7px; padding: 0.5rem 0.75rem; }
 .facts dd { margin: 0; font-size: 0.9375rem; font-weight: 600; }
 @media (max-width: 66rem) {
-  .overview, .rankings { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .overview .chart-key { position: static; margin-bottom: 0.625rem; }
+  .window-lead .chart-key { position: static; margin-bottom: 0.625rem; }
   .allocation { gap: 4%; }
   .ring-center strong { font-size: 1.125rem; }
 }
 @media (max-width: 54rem) {
-  .overview, .rankings { grid-template-columns: minmax(0,1fr); }
+  .latest-pair, .window-pair { grid-template-columns: minmax(0,1fr); }
   .allocation { justify-content: center; gap: 8%; }
   .share-legend { max-width: 17rem; }
   .ring { padding: min(5%, 22px); }
 }
 @media (max-width: 40rem) {
-  .filters .segmented { width: 100%; }
-  .filters .segmented button { flex: auto; padding: 0.5rem 0.125rem; font-size: 0.8rem; }
+  .windowed { padding-inline: 0.625rem; }
+  .window-head .segmented { width: 100%; }
+  .window-head .segmented button { flex: auto; padding: 0.5rem 0.125rem; font-size: 0.8rem; }
   .allocation { gap: 4%; }
   .legend-item { font-size: 0.8125rem; gap: 0.375rem; }
   .coin-detail { padding-inline: 1rem; }

@@ -8,7 +8,7 @@ in its text is one of them, so a figure the page doesn't show can't appear.
 Each overview is written at most once per set of facts: the cache key is a hash of the
 facts plus the prompt version and the model, so any data change that changes a figure
 gets a new overview, and anything else reuses the saved one. A rejected overview is
-saved too, so an automatic page load can't keep paying for the same failure.
+saved too, and written again only on request. Nothing is written until the reader asks (D068).
 """
 
 import asyncio
@@ -193,17 +193,19 @@ def market_facts(view: MarketView) -> dict[str, Any]:
     if days > 1:
         trend = _records(view.market_trend)
         facts["days_with_data"] = f"{len(trend)} of {days}"
-        # Same rule as the page's market-cap tile: the first day with every coin reporting.
-        first = next(
-            (r for r in trend
-             if r.get("coins") == len(latest) and (_number(r.get("market_cap_usd")) or 0) > 0),
-            None,
-        )
-        total = sum(caps) if "total_market_cap" in facts else None
-        if first and total and str(first["snapshot_date"]) != view.anchor_date:
+        # Same rule as the page's market-cap tile (capChange in ui/market-data.js): from the
+        # first day with data, counting only the coins that reported on that day (D068).
+        first = next((r for r in trend if (_number(r.get("market_cap_usd")) or 0) > 0), None)
+        same_coins = _number(first.get("same_coins_latest_cap_usd")) if first else None
+        if (
+            same_coins is not None
+            and "total_market_cap" in facts
+            and str(first["snapshot_date"]) != view.anchor_date
+        ):
             facts["market_cap_change"] = {
                 "since": short_date(str(first["snapshot_date"])),
-                "change": pct((total / _number(first["market_cap_usd"]) - 1) * 100),
+                "change": pct((same_coins / _number(first["market_cap_usd"]) - 1) * 100),
+                "coins_compared": f"{first['coins']} of {len(latest)}",
             }
 
     # Market-cap rank moves over 14 days; positive means the coin climbed the table.

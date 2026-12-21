@@ -117,9 +117,13 @@ export function breakdown(latest, field) {
   return { parts, total: count ? total : null, count, stableValue: groups.stable.value };
 }
 
-export function capComparison(trend, size, total, anchor) {
-  // Sparse series and changes to the top 20 can make the first day incomparable.
-  const first = trend.find((r) => r.coins === size && r.market_cap_usd > 0);
-  if (!first || first.snapshot_date === anchor || total === null) return null;
-  return { date: first.snapshot_date, delta: (total / first.market_cap_usd - 1) * 100 };
+// Market cap change from the first day with data in the window. A coin missing that day is
+// left out of both ends, so the comparison starts where the window does (D068, I45).
+export function capChange(trend, anchor) {
+  const first = trend.find((r) => r.market_cap_usd > 0);
+  if (!first || first.snapshot_date === anchor || !Number.isFinite(first.same_coins_latest_cap_usd)) return null;
+  return {
+    date: first.snapshot_date, coins: first.coins,
+    delta: (first.same_coins_latest_cap_usd / first.market_cap_usd - 1) * 100,
+  };
 }

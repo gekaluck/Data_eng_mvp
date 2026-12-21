@@ -1,6 +1,5 @@
-// The written overview on the Market page (D061). The server saves one per set of
-// figures, so reading is free. The latest day is written on its own the first time new
-// data is opened; a longer window is written only when the reader asks for it.
+// The written commentary on the Market page (D061). The server saves one per set of
+// figures, so reading is free. Nothing is written until the reader asks for it (D068).
 import { el, fetchJson, panel } from "./dom.js";
 import { shortDate } from "./format.js";
 
@@ -17,14 +16,13 @@ async function call(method, days, retry = false) {
   return payload;
 }
 
-function block(section, days, automatic) {
+function block(days) {
   const part = el("div", "written-block");
   const heading = el("h3", null, windowTitle(days));
   const body = el("div", "written-body");
   part.append(heading, body);
-  section.append(part);
 
-  // The Market panels are rebuilt on every window change; drop answers for an old page.
+  // A window change replaces this block; drop answers for one no longer on the page.
   let placed = false;
   const show = (...nodes) => {
     if (part.isConnected) placed = true;
@@ -58,10 +56,8 @@ function block(section, days, automatic) {
     } else if (overview.status === "rejected") {
       show(el("p", "panel-note", `The overview wasn't shown: it quoted ${overview.reason.replace(/^figures not on the page/, "figures that aren't on this page")}.`),
         action("Try again", () => write(true)));
-    } else if (automatic) {
-      write(false);
     } else {
-      show(action(`Write the ${days}-day overview`, () => write(false)),
+      show(action(days === 1 ? "Write the latest-day overview" : `Write the ${days}-day overview`, () => write(false)),
         el("p", "panel-note", "One model call, under a cent. It's saved for this data, so it's written once."));
     }
   }
@@ -76,13 +72,22 @@ function block(section, days, automatic) {
   }
 
   read();
+  return part;
 }
 
-export function writtenOverview(market) {
-  const section = panel("Market commentary",
-    "Claude writes from the figures on this page. Each quoted number is checked before the summary appears.");
-  section.classList.add("written-overview");
-  block(section, 1, true);
-  if (market.window_days > 1) block(section, market.window_days, false);
-  return section;
-}
+// One block per section of the page. They are drawn separately, so switching windows
+// doesn't interrupt a latest-day overview that is being written.
+export const commentary = {
+  renderLatest(host) {
+    const section = panel("Commentary",
+      "Written by Claude from the figures on this page, only when you ask. Each quoted number is checked first.");
+    section.classList.add("written-overview");
+    section.append(block(1));
+    host.replaceChildren(section);
+  },
+  renderWindow(host, days) {
+    const section = host.querySelector(".written-overview");
+    section.querySelector(".written-block + .written-block")?.remove();
+    if (days > 1) section.append(block(days));
+  },
+};

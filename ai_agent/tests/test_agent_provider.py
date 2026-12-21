@@ -294,6 +294,20 @@ def test_api_failures_get_a_readable_message(error, fragment, retryable):
     assert "{" not in failure.message
 
 
+def test_a_dead_sign_in_says_to_sign_in_again():
+    # What the SDK raises when `ant auth login`'s saved refresh token no longer works (I46).
+    error = StatusError(400)
+    error.args = (
+        "user_oauth refresh failed (HTTP 400): {'error': 'invalid_grant'}",
+    )
+
+    failure = describe_api_failure(error)
+
+    assert "ant auth login" in failure.message
+    assert "{" not in failure.message
+    assert failure.retryable is False
+
+
 def test_failed_api_call_attaches_the_outage_but_keeps_the_raw_reason():
     failed = AnthropicStructuredLlm(
         SimpleNamespace(messages=FakeMessages(failure=StatusError(401))),

@@ -140,13 +140,25 @@ ORDER BY change_pct DESC"""
 
 
 def market_trend_sql(days: int) -> str:
-    """Total market cap of the latest snapshot's coins, one row per date with data."""
+    """Total market cap of the latest snapshot's coins, one row per date with data.
+
+    `same_coins_latest_cap_usd` is what the coins reporting on that date are worth in the
+    latest snapshot. Dividing it by `market_cap_usd` compares the same coins on both dates,
+    so a day with 19 of today's 20 coins is still a fair starting point (D068).
+    """
     days = validate_window(days)
-    return f"""WITH {_ANCHOR}, {_UNIVERSE}
+    return f"""WITH {_ANCHOR}, {_UNIVERSE},
+latest AS (
+  SELECT s.coin_id, s.market_cap_usd
+  FROM {_SNAPSHOT} s JOIN anchor a ON s.snapshot_date = a.d
+)
 SELECT s.snapshot_date,
        sum(s.market_cap_usd) AS market_cap_usd,
-       count(*) AS coins
+       count(s.market_cap_usd) AS coins,
+       sum(CASE WHEN s.market_cap_usd IS NOT NULL THEN l.market_cap_usd END)
+         AS same_coins_latest_cap_usd
 FROM {_SNAPSHOT} s CROSS JOIN anchor a
+JOIN latest l ON l.coin_id = s.coin_id
 WHERE {_window_filter(days)}
   AND s.coin_id IN (SELECT coin_id FROM universe)
 GROUP BY s.snapshot_date
