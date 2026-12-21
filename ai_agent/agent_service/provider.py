@@ -42,6 +42,15 @@ def describe_api_failure(exc: BaseException) -> ServiceFailure:
     def failure(message: str, retryable: bool) -> ServiceFailure:
         return ServiceFailure(service="model", message=message, retryable=retryable)
 
+    if "oauth refresh failed" in str(exc) and "invalid_grant" in str(exc):
+        # The SDK renews an `ant auth login` sign-in itself. When the saved sign-in is dead,
+        # the token endpoint answers 400 (invalid_grant), not 401, and only a new sign-in
+        # helps (I46).
+        return failure(
+            "The saved Anthropic sign-in has expired or was revoked. Run ant auth login "
+            "again, then restart the agent service.",
+            False,
+        )
     if status == 401:
         return failure(
             # D066: the credential is either ANTHROPIC_API_KEY or an `ant auth login` sign-in.
@@ -117,6 +126,19 @@ class StructuredLlm(Protocol):
     ) -> LlmGeneration[OutputT]: ...
 
 
+def _let_sdk_save_renewed_sign_in() -> None:
+    """Give Windows Python before 3.13 the ``os.fchmod`` the Anthropic SDK calls (I47).
+
+    A sign-in's refresh token works once: each renewal returns a new one, which the SDK must
+    save. Before SDK 2.9 that save calls ``os.fchmod``, missing here, so it crashed after the
+    old token was used up and the sign-in was dead. Doing nothing is safe: Windows ignores
+    these POSIX mode bits, and the file gets its access rules from the user's own folder.
+    Delete this once the project uses SDK 2.9 or later, or Python 3.13.
+    """
+    if not hasattr(os, "fchmod"):
+        os.fchmod = lambda fd, mode: None
+
+
 class AnthropicStructuredLlm:
     """Claude Messages API adapter with pinned models and constrained JSON output."""
 
@@ -144,6 +166,7 @@ class AnthropicStructuredLlm:
             )
         from anthropic import AsyncAnthropic
 
+        _let_sdk_save_renewed_sign_in()
         client = AsyncAnthropic()
         if not (client.api_key or client.auth_token or getattr(client, "credentials", None)):
             raise ValueError(

@@ -109,6 +109,14 @@ def test_window_aggregates_use_one_coin_universe():
         assert "coin_id IN (SELECT coin_id FROM universe)" in sql
 
 
+def test_market_trend_carries_a_same_coins_baseline():
+    sql = market_trend_sql(60)
+    assert "AS same_coins_latest_cap_usd" in sql
+    # A row without a cap must not count as reporting, nor add to only one side.
+    assert "count(s.market_cap_usd) AS coins" in sql
+    assert "CASE WHEN s.market_cap_usd IS NOT NULL THEN l.market_cap_usd END" in sql
+
+
 @pytest.mark.parametrize("days", [0, 7, 30, 365, -1])
 def test_only_the_four_offered_windows_are_accepted(days):
     with pytest.raises(ValueError):

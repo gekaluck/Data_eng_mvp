@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { seriesRuns } from "../agent_service/ui/charts.js";
 import {
-  assetColor, assetIcon, breakdown, capComparison, changeLabel, changes, isStable, matchingCoins, volumeChange,
+  assetColor, assetIcon, breakdown, capChange, changeLabel, changes, isStable, matchingCoins, periodStart, priceSummary, volumeChange,
 } from "../agent_service/ui/market-data.js";
 
 test("the average breaks for missing values and dates without breaking valid prices", () => {
@@ -129,13 +129,27 @@ test("breadth excludes missing comparisons and single observations, preserving r
   assert.equal(changeLabel(null), "n/a");
 });
 
-test("the cap baseline is the first comparable day before the anchor", () => {
+test("the cap change starts with the window and compares the same coins", () => {
   const trend = [
-    { snapshot_date: "a", coins: 19, market_cap_usd: 60 },
-    { snapshot_date: "b", coins: 20, market_cap_usd: 80 },
-    { snapshot_date: "c", coins: 20, market_cap_usd: 100 },
+    { snapshot_date: "a", coins: 19, market_cap_usd: 160, same_coins_latest_cap_usd: 80 },
+    { snapshot_date: "b", coins: 20, market_cap_usd: 80, same_coins_latest_cap_usd: 100 },
+    { snapshot_date: "c", coins: 20, market_cap_usd: 100, same_coins_latest_cap_usd: 100 },
   ];
-  assert.deepEqual(capComparison(trend, 20, 100, "c"), { date: "b", delta: 25 });
-  assert.equal(capComparison(trend, 21, 100, "c"), null);
-  assert.equal(capComparison(trend.slice(2), 20, 100, "c"), null);
+  // Starting from the first full day ("b") would say +25% for a window that halved (I45).
+  assert.deepEqual(capChange(trend, "c"), { date: "a", coins: 19, delta: -50 });
+  assert.equal(capChange(trend.slice(2), "c"), null);
+  assert.equal(capChange([], "c"), null);
+  assert.equal(capChange([{ snapshot_date: "a", coins: 1, market_cap_usd: 5, same_coins_latest_cap_usd: null }], "c"), null);
+});
+
+test("a coin period includes the anchor day and crosses months and years", () => {
+  assert.equal(periodStart("2026-12-21", 14), "2026-12-08");
+  assert.equal(periodStart("2026-12-21", 60), "2026-10-23");
+  assert.equal(periodStart("2027-01-05", 14), "2026-12-23");
+});
+
+test("a coin's change runs from the first price in the period", () => {
+  const points = [{ date: "a", value: 80 }, { date: "b", value: 50 }, { date: "c", value: 100 }];
+  assert.deepEqual(priceSummary(points), { since: "a", change: 25, low: 50, high: 100 });
+  assert.equal(priceSummary(points.slice(2)).change, null);
 });

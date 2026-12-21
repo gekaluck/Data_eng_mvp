@@ -25,7 +25,7 @@ class FakeAgent:
             confidence=("execution_succeeded",),
             profile=request.profile,
             request_id=request.request_id or "generated-id",
-            model_id="claude-sonnet-5",
+            model_id="claude-sonnet-5-5",
         )
 
 
@@ -48,7 +48,7 @@ def test_health_and_question_endpoint_return_typed_contracts():
     payload = response.json()
     assert payload["answer"] == "BTC is available."
     assert payload["refusal_reason"] is None
-    assert payload["model_id"] == "claude-sonnet-5"
+    assert payload["model_id"] == "claude-sonnet-5-5"
     assert agent.requests[0].question == "Which symbols are available?"
 
 
@@ -134,7 +134,7 @@ def test_terminal_envelope_rejects_blank_outcomes():
                 **kwargs,
                 profile="fast",
                 request_id="request-1",
-                model_id="claude-sonnet-5",
+                model_id="claude-sonnet-5-5",
             )
         except ValidationError:
             pass
@@ -154,7 +154,7 @@ class RowsAgent:
             result_truncated=False,
             profile=request.profile,
             request_id=request.request_id or "generated-id",
-            model_id="claude-sonnet-5",
+            model_id="claude-sonnet-5-5",
         )
 
 
@@ -177,7 +177,7 @@ def test_envelope_defaults_to_no_rows_when_nothing_ran():
         refusal_reason="Out of scope.",
         profile="fast",
         request_id="request-1",
-        model_id="claude-sonnet-5",
+        model_id="claude-sonnet-5-5",
     )
 
     assert envelope.result_columns == ()

@@ -94,7 +94,7 @@ snapshot and 14/60/180-day moves from fixed queries through MCP, with no model (
 Its **Data health** tab shows freshness and which days are thin or missing, and why (D055).
 The agent endpoint is
 `POST http://127.0.0.1:8010/v1/questions`; it connects only to the MCP
-endpoint at `http://127.0.0.1:8000/mcp`. `fast` pins `claude-sonnet-5` with low effort and a
+endpoint at `http://127.0.0.1:8000/mcp`. `fast` pins `claude-sonnet-5-5` with low effort and a
 30-second loop deadline; `thorough` pins `claude-opus-5` with high effort, a critic pass,
 and a 120-second deadline. Neither service may be bound remotely under the current trusted-
 local-user threat model. Exact environment loading and request commands are in the runbook.

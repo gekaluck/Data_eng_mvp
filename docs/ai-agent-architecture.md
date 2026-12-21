@@ -222,7 +222,7 @@ stateDiagram-v2
 
 **Budget profiles (R4).** One code path; `thorough` is a strict superset (adds critic + more retry tokens). `fast` has a 30-second agent deadline, at most two drafts, at most one sampled table, and the MCP server's three engine-call tokens. `thorough` has a 120-second deadline, at most four drafts, at most two sampled tables, a critic after deterministic checks, and ten MCP engine-call tokens. The state machine, not the LLM, decides when the loop stops: deadline, retry, or MCP budget exhaustion forces a terminal refusal.
 
-**Pinned provider.** `fast` uses `claude-sonnet-5` with adaptive thinking and low effort;
+**Pinned provider.** `fast` uses `claude-sonnet-5-5` (D070) with adaptive thinking and low effort;
 `thorough` uses `claude-opus-5` with adaptive thinking and high effort. Model IDs are pinned
 in code and returned in the envelope. Claude 5 rejects non-default sampling parameters, so
 the old "temperature 0" stability detail is superseded by exact model, effort, prompt, and

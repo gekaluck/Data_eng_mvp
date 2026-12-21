@@ -1,22 +1,33 @@
-// Market (D052). Only a window change reloads the full snapshot.
+// Market (D052). The page has two kinds of figures, kept in separate sections (D068):
+// "Latest day" never changes with the window, and "Change over time" holds the window
+// picker and everything that follows it.
 import { lineChart } from "./charts.js";
 import { dataTable, el, fetchJson, panel, records, tableTwin } from "./dom.js";
 import { longDate, money, shortDate } from "./format.js";
 import {
-  assetColor, assetIcon, breakdown, capComparison, changeLabel, changes, isStable, matchingCoins, volumeChange,
+  assetColor, assetIcon, breakdown, capChange, changeLabel, changes, isStable, matchingCoins, periodStart, priceSummary, volumeChange,
 } from "./market-data.js";
-import { writtenOverview } from "./overview.js";
+import { commentary } from "./overview.js";
 
 const root = document.getElementById("market");
 const panels = root.querySelector(".panels");
+const part = (name) => root.querySelector(`[data-part="${name}"]`);
+const sectionNote = (name) => root.querySelector(`[data-note="${name}"]`);
 const statusLine = root.querySelector(".market-status");
 const drawer = root.querySelector(".coin-detail");
 const select = drawer.querySelector("#coin");
 const findCoin = root.querySelector(".find-coin");
 const body = drawer.querySelector(".coin-body");
 // window: the days asked for. coin: the open drawer's coin_id. Both live in the URL hash.
-const state = { market: null, share: "market_cap_usd", window: 14, coin: null, pendingCoin: null };
+// search and stableOnly: the coin table's filters, kept when a new window redraws it.
+const state = {
+  market: null, share: "market_cap_usd", window: 14, coin: null, pendingCoin: null,
+  search: "", stableOnly: false,
+  // The open coin panel's own period. Starts at the page's window each time it opens.
+  coinDays: 14,
+};
 const WINDOWS = [1, 14, 60, 180];
+const COIN_PERIODS = [14, 60, 180]; // one day has no line to draw
 let marketRequest = 0;
 let coinRequest = 0;
 
@@ -24,6 +35,8 @@ const share = (value, total) => total > 0 && value != null ? `${(100 * value / t
 const price = (coin, value) => isStable(coin) && value != null ? `$${value.toFixed(5)}` : money(value);
 const signed = (value) => el("span", value > 0 ? "gain" : value < 0 ? "loss" : "", changeLabel(value));
 const averageLabel = "7-snapshot avg";
+// The volume chart draws this many; its table has them all. The rest barely register.
+const VOLUME_LEADERS = 8;
 
 function rankMove(value) {
   if (value == null) return "n/a";
@@ -90,8 +103,10 @@ async function load(days) {
   state.window = days;
   remember();
   setWindow(days);
-  panels.classList.add("refreshing");
-  panels.setAttribute("aria-busy", "true");
+  // Only what follows the window dims; the latest day stays as it is.
+  const windowBody = part("window");
+  windowBody.classList.add("refreshing");
+  windowBody.setAttribute("aria-busy", "true");
   statusLine.textContent = "Loading snapshots…";
   delete statusLine.dataset.state;
   try {
@@ -99,8 +114,8 @@ async function load(days) {
     if (request !== marketRequest) return;
     state.market = market;
     const latest = records(market.latest);
-    clearCharts(panels);
     findCoin.disabled = !latest.length;
+    panels.hidden = !latest.length;
     if (!latest.length) {
       statusLine.textContent = "No snapshot data yet.";
       return;
@@ -122,18 +137,41 @@ async function load(days) {
     statusLine.dataset.state = "error";
   } finally {
     if (request === marketRequest) {
-      panels.classList.remove("refreshing");
-      panels.setAttribute("aria-busy", "false");
+      windowBody.classList.remove("refreshing");
+      windowBody.setAttribute("aria-busy", "false");
     }
   }
 }
 
 function render(market, latest) {
   const moves = changes(market, latest);
-  const trend = market.market_trend ? records(market.market_trend) : [];
-  const cap = breakdown(latest, "market_cap_usd");
-  const volume = breakdown(latest, "volume_usd_24hr");
-  const showTrend = market.window_days > 1;
+  state.latest = latest;
+  state.pick = (coin) => {
+    state.coin = coin.coin_id;
+    remember();
+    select.value = coin.coin_id;
+    if (!drawer.open) {
+      state.coinDays = Math.max(market.window_days, COIN_PERIODS[0]);
+      drawer.showModal();
+    }
+    renderCoin(body, market, coin);
+    drawer.scrollTop = 0;
+  };
+  // Rows call through state, so ones that outlive a window change open the current window.
+  const pick = (coin) => state.pick(coin);
+
+  // A window change brings the same latest day back, so leave that part alone: open tables
+  // and commentary in progress survive. It is redrawn only when the data itself is new.
+  const latestKey = JSON.stringify(market.latest);
+  if (latestKey !== state.latestKey) {
+    state.latestKey = latestKey;
+    renderLatest(market, latest, pick);
+  }
+  renderWindow(market, latest, moves, pick);
+  part("coins").replaceChildren(snapshotTable(latest, moves, market.window_days, pick));
+}
+
+function renderLatest(market, latest, pick) {
   select.replaceChildren();
   for (const coin of latest) {
     const name = coin.symbol === coin.name ? coin.symbol : `${coin.symbol} · ${coin.name}`;
@@ -141,53 +179,71 @@ function render(market, latest) {
     option.value = coin.coin_id;
     select.append(option);
   }
+  select.onchange = () => state.pick(state.latest.find((c) => c.coin_id === select.value));
 
-  function pick(coin) {
-    state.coin = coin.coin_id;
-    remember();
-    select.value = coin.coin_id;
-    if (!drawer.open) drawer.showModal();
-    renderCoin(body, market, coin, moves.find((m) => m.coin_id === coin.coin_id));
-    drawer.scrollTop = 0;
-  }
-  select.onchange = () => pick(latest.find((c) => c.coin_id === select.value));
-  state.latest = latest;
-  state.pick = pick;
-
-  panels.append(summary(market, latest, moves, cap, volume, trend));
-  const overview = el("div", "overview");
-  const rankings = el("div", "rankings");
-  if (showTrend) overview.append(marketTrend(market, trend, latest.length));
-  overview.append(composition(latest));
-  rankings.append(performanceChart(market, moves, latest, pick), volumeLeaders(latest, pick));
-  panels.append(overview, writtenOverview(market), rankings, snapshotTable(latest, moves, market.window_days, pick));
+  sectionNote("latest").textContent = `${longDate(market.anchor_date)} · the same for every window`;
+  const cap = breakdown(latest, "market_cap_usd");
+  const volume = breakdown(latest, "volume_usd_24hr");
+  const reporting = (count) => `${count} of ${latest.length} coins reporting`;
+  const strip = el("div", "metrics");
+  strip.append(
+    metric("Market cap", money(cap.total), reporting(cap.count)),
+    metric("24h volume", money(volume.total), reporting(volume.count)),
+    metric("Stablecoin cap share", share(cap.stableValue, cap.total),
+      `${money(cap.stableValue)} · ${latest.filter(isStable).length} labeled`)
+  );
+  const pair = el("div", "latest-pair");
+  pair.append(composition(latest), volumeLeaders(latest, pick));
+  part("latest").replaceChildren(strip, pair);
+  commentary.renderLatest(part("commentary"));
 }
 
-function summary(market, latest, moves, cap, volume, trend) {
+function renderWindow(market, latest, moves, pick) {
+  const days = market.window_days;
+  const trend = market.market_trend ? records(market.market_trend) : [];
+  sectionNote("window").textContent = days === 1
+    ? `Previous day to ${shortDate(market.anchor_date)} · everything here follows the window`
+    : `${shortDate(market.window_start)} to ${shortDate(market.anchor_date)} · everything here follows the window`;
+
   const strip = el("div", "metrics");
-  function metric(label, value, note) {
-    const tile = el("div", "metric");
-    const caption = el("div", "metric-note");
-    caption.append(note);
-    tile.append(el("div", "metric-label", label), el("strong", null, value), caption);
-    strip.append(tile);
-    return tile;
-  }
-  const coverage = (count) => `${count} of ${latest.length} reporting`;
-  const comparison = cap.count === latest.length && capComparison(trend, latest.length, cap.total, market.anchor_date);
-  const delta = el("span");
-  if (comparison) delta.append(signed(comparison.delta), ` since ${shortDate(comparison.date)}`);
-  else delta.textContent = coverage(cap.count);
-  metric("Market cap", money(cap.total), delta);
-  metric("24h volume", money(volume.total), coverage(volume.count));
-  const stable = latest.filter(isStable);
-  const amount = cap.stableValue;
-  metric("Stablecoin cap share", share(amount, cap.total), `${money(amount)} · ${stable.length} labeled`);
+  if (days > 1) strip.append(capMetric(market, latest, trend));
+  strip.append(breadthMetric(moves, latest));
+  const lead = el("div", "window-lead");
+  lead.append(strip);
+  if (days > 1) lead.append(marketTrend(market, trend, latest.length));
+  const layout = el("div", days > 1 ? "window-pair" : "window-single");
+  layout.append(lead, performanceChart(market, moves, latest, pick));
+  const target = part("window");
+  clearCharts(target);
+  target.append(layout);
+  commentary.renderWindow(part("commentary"), days);
+}
+
+function metric(label, value, note) {
+  const tile = el("div", "metric");
+  const caption = el("div", "metric-note");
+  caption.append(note);
+  tile.append(el("div", "metric-label", label), el("strong", null, value), caption);
+  return tile;
+}
+
+function capMetric(market, latest, trend) {
+  // Every coin needs a latest cap, or the two ends would cover different coins.
+  const complete = latest.every((c) => Number.isFinite(c.market_cap_usd));
+  const change = complete ? capChange(trend, market.anchor_date) : null;
+  if (!change) return metric("Market cap change", "n/a", "No comparable day");
+  const coins = change.coins < latest.length ? ` · same ${change.coins} coins` : "";
+  const tile = metric("Market cap change", changeLabel(change.delta), `since ${shortDate(change.date)}${coins}`);
+  tile.querySelector("strong").className = change.delta > 0 ? "gain" : change.delta < 0 ? "loss" : "";
+  return tile;
+}
+
+function breadthMetric(moves, latest) {
   const up = moves.filter((m) => m.change > 0).length;
   const down = moves.filter((m) => m.change < 0).length;
   const flat = moves.length - up - down;
-  const breadth = metric(`Breadth · ${windowLabel(market.window_days)}`,
-    moves.length ? `${up} up · ${down} down` : "n/a", moves.length ? `${flat} flat · ${latest.length - moves.length} unavailable` : "No comparable prices");
+  const tile = metric("Prices up and down", moves.length ? `${up} up · ${down} down` : "n/a",
+    moves.length ? `${flat} flat · ${latest.length - moves.length} unavailable` : "No comparable prices");
   const track = el("div", "breadth");
   for (const [name, count] of [["up", up], ["flat", flat], ["down", down]]) {
     if (!count) continue;
@@ -195,12 +251,12 @@ function summary(market, latest, moves, cap, volume, trend) {
     mark.style.flex = count;
     track.append(mark);
   }
-  breadth.append(track);
-  return strip;
+  tile.append(track);
+  return tile;
 }
 
 function composition(latest) {
-  const section = panel("Market share");
+  const section = panel("Market share", null, "h3");
   section.classList.add("composition");
   const toggle = el("div", "segmented");
   toggle.setAttribute("role", "group");
@@ -218,7 +274,7 @@ function composition(latest) {
     state.share = key;
     fields.forEach(([field], i) => toggle.children[i].setAttribute("aria-pressed", String(field === key)));
     const { parts, total, count } = breakdown(latest, key);
-    content.replaceChildren(el("p", "panel-note", `Latest snapshot · ${count} of ${latest.length} reporting`));
+    content.replaceChildren(el("p", "panel-note", `${count} of ${latest.length} coins reporting`));
     if (!total) {
       content.append(el("p", null, "No positive total to divide into shares."));
       return;
@@ -275,9 +331,10 @@ function plot(parent, market, points, label, format, areaId) {
     if (!chart.clientWidth) return;
     lineChart(chart, {
       points, label, format, areaId,
-      height: areaId === "cap-fill" ? 225 : 196,
+      // Beside the 20 price rows the trend has room to be tall; on a phone it doesn't.
+      height: areaId === "cap-fill" ? (chart.clientWidth >= 410 ? 470 : 225) : 196,
       averageLabel: areaId === "coin-fill" ? averageLabel : undefined,
-      coverage: areaId === "cap-fill",
+      tagLast: areaId === "cap-fill",
       domain: [market.window_start, market.anchor_date],
     });
   });
@@ -295,17 +352,19 @@ function marketTrend(market, trend, size) {
     date: r.snapshot_date, value: r.market_cap_usd, count: r.coins,
     note: r.coins < size ? `${r.coins} of ${size} coins that day` : undefined,
   }));
-  const section = panel("Market cap trend", `Latest ${size} coins · ${points.length} of ${market.window_days} days covered`);
-  const key = el("div", "chart-key");
-  key.append(el("span", "complete", "All coins"));
-  if (points.some((p) => p.note)) key.append(el("span", "partial", "Partial"));
-  if (points.length < market.window_days) key.append(el("span", "missing", "No data"));
-  section.append(key);
+  // A day short of a coin or two says so in its readout and in the table, not on the chart.
+  const section = panel("Market cap trend",
+    `Today's top ${size} coins · ${points.length} of ${market.window_days} days have data`, "h3");
+  if (points.length < market.window_days) {
+    const key = el("div", "chart-key");
+    key.append(el("span", "missing", "No data"));
+    section.append(key);
+  }
   plot(section, market, points, "Market cap", (v) => money(v), "cap-fill");
   section.append(tableTwin([
     { label: "Date", value: (p) => longDate(p.date) },
     { label: "Market cap", value: (p) => money(p.value), num: true },
-    { label: "Coins", value: (p) => p.count, num: true },
+    { label: "Coins", value: (p) => `${p.count} of ${size}`, num: true },
   ], points));
   return section;
 }
@@ -338,72 +397,106 @@ function volumeComparison(coin) {
   return section;
 }
 
-async function renderCoin(body, market, coin, move) {
-  const request = ++coinRequest;
+function renderCoin(body, market, coin) {
   clearCharts(body);
   body.style.setProperty("--asset", assetColor(coin));
-  const format = (v) => price(coin, v);
   const identity = el("h3");
   identity.append(coinName(coin));
-  body.append(identity, el("p", "panel-note", `Snapshot · ${longDate(market.anchor_date)} · USD`));
   const headline = el("div", "quote");
-  headline.append(el("strong", null, format(coin.price_usd)), signed(move?.change),
-    el("span", "period", move?.first_date ? `since ${shortDate(move.first_date)}` : windowLabel(market.window_days)));
-  body.append(headline);
+  headline.append(el("strong", null, price(coin, coin.price_usd)), signed(coin.price_change_pct), el("span", "period", "1 day"));
   const facts = el("dl", "facts");
-  function fact(label, value) {
-    const field = el("div");
-    field.append(el("dt", null, label), el("dd", null, value));
-    facts.append(field);
+  facts.append(
+    fact("Market cap", money(coin.market_cap_usd)),
+    fact("Market cap rank", `#${coin.coin_rank}`),
+    fact("Rank move · 14d", rankMove(coin.mc_rank_diff_14d)),
+    fact("Rank move · 30d", rankMove(coin.mc_rank_diff_30d))
+  );
+  body.append(identity, el("p", "panel-note", `Snapshot · ${longDate(market.anchor_date)} · USD`), headline,
+    priceHistory(market, coin), volumeComparison(coin), facts,
+    el("p", "panel-note average-note",
+      "Gold averages up to 7 snapshots including this date. Gaps can extend the time span. Missing volume is skipped."));
+}
+
+function fact(label, value) {
+  const field = el("div");
+  field.append(el("dt", null, label), el("dd", null, value));
+  return field;
+}
+
+// Everything in the coin panel that depends on a period, with the picker that sets it.
+// The period belongs to the panel: the page behind keeps its own window (D069).
+function priceHistory(market, coin) {
+  const section = el("section", "price-history");
+  const head = el("div", "history-head");
+  const picker = el("div", "segmented");
+  picker.setAttribute("role", "group");
+  picker.setAttribute("aria-label", "Price history period");
+  const content = el("div", "section-body");
+  for (const days of COIN_PERIODS) {
+    const button = el("button", null, windowLabel(days));
+    button.type = "button";
+    button.dataset.period = days;
+    button.onclick = () => show(days);
+    picker.append(button);
   }
-  fact("Market cap", money(coin.market_cap_usd));
-  fact("Market cap rank", `#${coin.coin_rank}`);
-  fact("Rank move · 14d", rankMove(coin.mc_rank_diff_14d));
-  fact("Rank move · 30d", rankMove(coin.mc_rank_diff_30d));
-  const comparison = volumeComparison(coin);
-  const note = el("p", "panel-note average-note",
-    "Gold averages up to 7 snapshots including this date. Gaps can extend the time span. Missing volume is skipped.");
-  body.append(comparison, facts, note);
-  if (market.window_days === 1) {
-    body.append(el("p", "panel-note", "Choose a longer market window to see price history."));
+  head.append(el("h4", null, "Price history"), picker);
+  section.append(head, content);
+
+  async function show(days) {
+    const request = ++coinRequest;
+    state.coinDays = days;
+    for (const b of picker.children) b.setAttribute("aria-pressed", String(Number(b.dataset.period) === days));
+    // The first load has nothing to keep; later ones dim the old chart until the new one is in.
+    if (!content.childElementCount) content.append(el("p", "panel-note", "Loading prices…"));
+    content.classList.add("refreshing");
+    content.setAttribute("aria-busy", "true");
+    try {
+      const view = await fetchJson(`/v1/views/coin?coin=${encodeURIComponent(coin.coin_id)}&window=${days}`);
+      if (request !== coinRequest) return;
+      drawHistory(content, market, coin, days, records(view.trend));
+    } catch (error) {
+      if (request !== coinRequest) return;
+      clearCharts(content);
+      const message = el("p", "panel-note", `Couldn't load prices. ${error.message}`);
+      const retry = el("button", "retry", "Retry");
+      retry.onclick = () => show(days);
+      message.append(" ", retry);
+      content.append(message);
+    }
+    content.classList.remove("refreshing");
+    content.setAttribute("aria-busy", "false");
+  }
+  show(state.coinDays);
+  return section;
+}
+
+function drawHistory(content, market, coin, days, rows) {
+  const format = (v) => price(coin, v);
+  const points = rows.filter((r) => Number.isFinite(r.price_usd))
+    .map((r) => ({ date: r.snapshot_date, value: r.price_usd, average: r.wkly_roll_avg_price }));
+  clearCharts(content);
+  if (!points.length) {
+    content.append(el("p", "panel-note", "No prices for this coin in this period."));
     return;
   }
-  const message = el("p", "panel-note", "Loading prices…");
-  const history = el("section", "price-history");
-  history.append(message);
-  body.insertBefore(history, comparison);
-  try {
-    const view = await fetchJson(`/v1/views/coin?coin=${encodeURIComponent(coin.coin_id)}&window=${market.window_days}`);
-    if (request !== coinRequest || state.market !== market) return;
-    const points = records(view.trend).filter((r) => Number.isFinite(r.price_usd))
-      .map((r) => ({ date: r.snapshot_date, value: r.price_usd, average: r.wkly_roll_avg_price }));
-    if (!points.length) {
-      message.textContent = "No prices for this coin in the window.";
-      return;
-    }
-    const values = points.map((p) => p.value);
-    const missing = market.window_days - points.length;
-    const last = points.at(-1);
-    const key = el("div", "chart-key");
-    key.append(el("span", "daily", `Price · ${windowLabel(market.window_days)}`),
-      el("span", "rolling", `${averageLabel} · ${format(last.average)}`));
-    history.replaceChildren(key);
-    if (missing) key.append(el("span", "missing", "No data"));
-    plot(history, market, points, `${coin.symbol} price`, format, "coin-fill");
-    fact("Low", format(Math.min(...values)));
-    fact("High", format(Math.max(...values)));
-    history.append(tableTwin([
-      { label: "Date", value: (p) => longDate(p.date) },
-      { label: "Price", value: (p) => format(p.value), num: true },
-      { label: averageLabel, value: (p) => format(p.average), num: true },
-    ], points));
-  } catch (error) {
-    if (request !== coinRequest) return;
-    message.textContent = `Couldn't load prices. ${error.message}`;
-    const retry = el("button", "retry", "Retry");
-    retry.onclick = () => renderCoin(body, market, coin, move);
-    message.append(" ", retry);
-  }
+  const summary = priceSummary(points);
+  const change = el("div", "quote period-change");
+  change.append(signed(summary.change), el("span", "period",
+    summary.change === null ? "Only one day of prices in this period" : `since ${shortDate(summary.since)}`));
+  const key = el("div", "chart-key");
+  key.append(el("span", "daily", "Price"), el("span", "rolling", `${averageLabel} · ${format(points.at(-1).average)}`));
+  if (points.length < days) key.append(el("span", "missing", "No data"));
+  content.append(change, key);
+  // The page's own window can be shorter or longer, so work the start out from this period.
+  plot(content, { window_start: periodStart(market.anchor_date, days), anchor_date: market.anchor_date },
+    points, `${coin.symbol} price`, format, "coin-fill");
+  const range = el("dl", "facts");
+  range.append(fact("Low", format(summary.low)), fact("High", format(summary.high)));
+  content.append(range, tableTwin([
+    { label: "Date", value: (p) => longDate(p.date) },
+    { label: "Price", value: (p) => format(p.value), num: true },
+    { label: averageLabel, value: (p) => format(p.average), num: true },
+  ], points));
 }
 
 function symbol(coin) {
@@ -423,7 +516,9 @@ function symbol(coin) {
 function volumeLeaders(latest, pick) {
   const rows = latest.filter((c) => Number.isFinite(c.volume_usd_24hr))
     .sort((a, b) => b.volume_usd_24hr - a.volume_usd_24hr);
-  const section = panel("24h volume leaders", "Latest snapshot · Select a coin for details.");
+  const leaders = rows.slice(0, VOLUME_LEADERS);
+  const section = panel("24h volume leaders",
+    `Top ${leaders.length} of ${rows.length} · Select a coin for details.`, "h3");
   if (!rows.length) {
     section.append(el("p", "panel-note", "No reported volume."));
     return section;
@@ -432,7 +527,7 @@ function volumeLeaders(latest, pick) {
   key.append(el("span", "stable", "Stablecoin"));
   const list = el("div", "volume-list");
   section.append(key, list);
-  for (const coin of rows) {
+  for (const coin of leaders) {
     const row = el("button", "volume-row");
     row.style.setProperty("--asset", assetColor(coin));
     row.setAttribute("aria-haspopup", "dialog");
@@ -454,8 +549,8 @@ function volumeLeaders(latest, pick) {
 
 function performanceChart(market, moves, latest, pick) {
   const days = market.window_days;
-  const section = panel(`Price change · ${windowLabel(days)}`,
-    days === 1 ? "Previous day to latest · Select a coin for details." : "First available price to latest · Select a coin for details.");
+  const section = panel("Price change by coin",
+    days === 1 ? "Previous day to latest · Select a coin for details." : "First available price to latest · Select a coin for details.", "h3");
   const key = el("div", "chart-key");
   key.append(el("span", "positive", "Up"), el("span", "negative", "Down"), el("span", "stable", "Stablecoin"));
   section.append(key);
@@ -495,16 +590,19 @@ function performanceChart(market, moves, latest, pick) {
 }
 
 function snapshotTable(latest, moves, days, pick) {
-  const section = panel("Latest snapshot", "Select a coin for details. Filters apply only to this table.");
+  const section = panel("All coins", days > 1
+    ? `Latest values, plus the change over ${windowLabel(days)} (shaded). Select a coin for details.`
+    : "Latest values. Select a coin for details.");
   section.classList.add("snapshot");
   const tools = el("div", "snapshot-tools");
   const search = el("input");
   search.type = "search";
   search.placeholder = "Name or ticker";
+  search.value = state.search;
   search.setAttribute("aria-label", "Find a coin by name or ticker");
   const stable = el("button", null, "Stablecoins");
   stable.type = "button";
-  stable.setAttribute("aria-pressed", "false");
+  stable.setAttribute("aria-pressed", String(state.stableOnly));
   const count = el("span", "match-count");
   count.setAttribute("role", "status");
   tools.append(search, stable, count);
@@ -517,7 +615,7 @@ function snapshotTable(latest, moves, days, pick) {
     { label: "1 day", value: (c) => signed(c.price_change_pct), num: true },
   ];
   if (days > 1) columns.push({
-    label: windowLabel(days), num: true,
+    label: windowLabel(days), num: true, className: "window-column",
     value: (c) => signed(moves.find((m) => m.coin_id === c.coin_id)?.change),
   });
   columns.push(
@@ -528,7 +626,9 @@ function snapshotTable(latest, moves, days, pick) {
     { label: "Rank 30d", value: (c) => rankMove(c.mc_rank_diff_30d), num: true }
   );
   function update() {
-    const rows = matchingCoins(latest, search.value, stable.getAttribute("aria-pressed") === "true");
+    state.search = search.value;
+    state.stableOnly = stable.getAttribute("aria-pressed") === "true";
+    const rows = matchingCoins(latest, state.search, state.stableOnly);
     count.textContent = `${rows.length} of ${latest.length}`;
     results.replaceChildren(rows.length ? dataTable(columns, rows, pick)
       : el("p", "no-matches", "No matches. Try a different name or clear the filters."));

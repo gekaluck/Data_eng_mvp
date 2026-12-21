@@ -38,11 +38,11 @@ CHANGE = ViewTable(
     ),
 )
 TREND = ViewTable(
-    columns=("snapshot_date", "market_cap_usd", "coins"),
+    columns=("snapshot_date", "market_cap_usd", "coins", "same_coins_latest_cap_usd"),
     rows=(
-        ("2026-12-01", 1.0e12, 3),  # a coin missing that day: not comparable
-        ("2026-12-02", 1.5e12, 4),
-        ("2026-12-14", 1.573e12, 4),
+        ("2026-12-01", 2.0e12, 3, 1.57e12),  # Monero missing that day, so left out of both
+        ("2026-12-02", 1.5e12, 4, 1.573e12),
+        ("2026-12-14", 1.573e12, 4, 1.573e12),
     ),
 )
 
@@ -84,14 +84,15 @@ def test_latest_day_facts_are_the_page_figures_formatted():
         {"coin": "Monero (XMR)", "change": "\u221212.0%"},
         {"coin": "Bitcoin (BTC)", "change": "\u22122.50%"},
     ]
-    assert facts["rank_moves_14d"] == {
+    assert facts["rank_moves"] == {
+        "period": "last 14 days",
         "climbed": [{"coin": "Ethereum (ETH)", "places": 2}],
         "fell": [{"coin": "Monero (XMR)", "places": 3}],
     }
     assert "market_cap_change" not in facts and "days_with_data" not in facts
 
 
-def test_window_facts_use_first_available_prices_and_a_comparable_cap_day():
+def test_window_facts_use_first_available_prices_and_the_same_coins_cap():
     facts = market_facts(market(14))
 
     assert facts["window"] == "last 14 days"
@@ -100,8 +101,11 @@ def test_window_facts_use_first_available_prices_and_a_comparable_cap_day():
         {"coin": "Ethereum (ETH)", "change": "+8.00%", "since": "Dec 1"}
     ]
     assert facts["days_with_data"] == "3 of 14"
-    # Dec 1 had three of the four coins, so the change runs from Dec 2.
-    assert facts["market_cap_change"] == {"since": "Dec 2", "change": "+4.87%"}
+    # Dec 1 had three of the four coins. Those three are compared with themselves; starting
+    # from the first full day (Dec 2) would report +4.87% for a window that fell (I45).
+    assert facts["market_cap_change"] == {
+        "since": "Dec 1", "change": "\u221221.5%", "coins_compared": "3 of 4",
+    }
 
 
 def test_no_snapshot_means_no_facts():
@@ -160,7 +164,7 @@ class FakeProvider:
         self.calls = []
 
     def model_id(self, profile):
-        return "claude-sonnet-5"
+        return "claude-sonnet-5-5"
 
     async def generate(self, **kwargs):
         self.calls.append(kwargs)
@@ -174,14 +178,14 @@ class FakeProvider:
 
 
 def overviews(tmp_path, provider, views=None):
-    return MarketOverviews(views or FakeViews(), lambda: provider, "claude-sonnet-5", tmp_path)
+    return MarketOverviews(views or FakeViews(), lambda: provider, "claude-sonnet-5-5", tmp_path)
 
 
 def test_reading_never_builds_the_provider(tmp_path):
     def no_provider():
         raise AssertionError("read must not need an API key")
 
-    service = MarketOverviews(FakeViews(), no_provider, "claude-sonnet-5", tmp_path)
+    service = MarketOverviews(FakeViews(), no_provider, "claude-sonnet-5-5", tmp_path)
     result = asyncio.run(service.read(1))
 
     assert result.status == "not_written"
@@ -300,3 +304,10 @@ def test_a_model_outage_503_says_what_to_fix(tmp_path):
 
     assert response.status_code == 503
     assert response.json()["detail"] == "The key was rejected."
+
+
+def test_the_rank_move_period_can_be_quoted_in_any_window():
+    # I48: a 1-day overview that said "over the last 14 days" was thrown away.
+    facts = market_facts(market(1))
+    assert check_overview("Ethereum climbed 2 places over the last 14 days.", facts) is None
+    assert check_overview("Ethereum climbed 2 places over the last 30 days.", facts) is not None

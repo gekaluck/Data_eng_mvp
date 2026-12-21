@@ -2830,3 +2830,101 @@ data". The bootstrap rebuilds the managed dashboard.
 
 **Revisit if**: Jupyter or Superset becomes part of the daily loop, or a Trino memory
 change makes this saving irrelevant.
+
+## D068 — Market separates the latest day from what the window changes; commentary waits for a click
+**Date**: 2026-12-21
+**Status**: accepted (amends D052, D061 and D065)
+
+**Decision**:
+
+1. **Two sections.** *Latest day* holds market cap, 24h volume, stablecoin share, market
+   share and volume leaders. *Change over time* holds the window picker and everything it
+   changes: market cap change, prices up and down, the trend and price change by coin. It
+   sits on one tinted sheet. In the All coins table, the one column that follows the window
+   has the same tint. Changing the window dims and redraws that section, not the latest day.
+2. **The picker is pinned only inside its own section**, on wide screens. D065 pinned a
+   page-wide toolbar. Find coin now scrolls away with the page title.
+3. **Market cap change compares the same coins on both dates**, from the first day with
+   data in the window. `market_trend_sql` returns `same_coins_latest_cap_usd`, the latest
+   cap of the coins that reported on each date. The tile names the count when it is short
+   ("same 19 coins"). The written overview's facts use the same rule (I45).
+4. **The full/partial coverage strip is gone from the trend.** The count of coins stays in
+   the hover readout and in the chart's table. Days with no data are still shaded.
+5. **No commentary is written until the reader clicks**, for any window. A saved one still
+   shows by itself.
+6. **Volume leaders draws the top 8.** The chart's table has every coin.
+
+**Why**:
+
+- **The picker looked like it governed the page, and it didn't.** It sat in the page
+  toolbar, above market share and volume leaders, which never change with it. Window and
+  latest-day panels alternated down the page, so the reader had to work out from the labels
+  what a click had changed. Position now answers that.
+- **The strip drew attention to almost nothing.** On 2026-12-21 the 60-day view had 47 of 60
+  days marked partial, and every one of them was a single coin short.
+- **The first automatic model call came before anyone knew the commentary was wanted.** With
+  a dead sign-in it also put an error on every visit (I46).
+
+**Alternatives considered**:
+
+- **Keep one toolbar and badge each panel with its period**: more labels on a page whose
+  problem was having to read labels.
+- **A feature flag for commentary**: a setting to maintain for something one button does.
+- **Drop days with a missing coin**: would remove most of the 60- and 180-day line.
+
+**Revisit if**: a latest-day panel gains a trend of its own, or commentary turns out to be
+opened every day and is worth writing ahead of time again.
+
+## D069 — The coin panel has its own period, separate from the page's window
+**Date**: 2026-12-21
+**Status**: accepted (amends D059)
+
+**Decision**: The coin panel has a 14 / 60 / 180-day picker above its price chart. It opens on
+the page's window (14 days when the page shows 1 day), and changing it affects that panel only.
+The change since the period's first price, the low and the high sit with the chart in one tinted
+block, as in *Change over time* (D068). The price at the top of the panel now shows the 1-day
+change, which no picker affects. The period isn't kept in the URL.
+
+**Why**:
+
+- To see one coin over a longer period, the reader had to close the panel, change the page's
+  window and find the coin again.
+- Changing the page behind an open panel would repeat the problem D068 fixed: a control whose
+  effect is out of sight.
+- `GET /v1/views/coin` already took a window, so this needed no new query, endpoint or table.
+
+**Alternatives considered**:
+
+- **Add a 30-day period**: the service accepts a fixed list of windows. One period in the panel
+  that the page doesn't have wasn't worth widening it.
+- **Let the panel change the page's window**: see above.
+
+**Revisit if**: readers want to share a link to a coin at a particular period.
+
+## D070 — `fast` and the market commentary move to Claude Sonnet 5.5
+**Date**: 2026-12-21
+**Status**: accepted, eval not yet rerun (amends D042 and D061)
+
+**Decision**: `FAST_MODEL_ID` is now `claude-sonnet-5-5`. That covers Ask's `fast` profile and the
+Market commentary. Low effort, the 4,096-token cap and the prompts are unchanged. `thorough`
+stays on `claude-opus-5`.
+
+**Why**:
+
+- It succeeds Sonnet 5 at the same input and output prices.
+- The request already fits it: adaptive thinking, structured output, no forced tool calls, no
+  replayed conversation. Only the model ID changed.
+
+**What this does to the numbers**: every `fast` result under `ai_agent/eval/reports/` was measured
+on Sonnet 5 and does not describe this model. Effort levels are recalibrated in 5.5, so `low`
+may think more or less than before. Commentary saved by Sonnet 5 isn't reused, because its
+cache key includes the model.
+
+**Alternatives considered**:
+
+- **Wait for an eval run first**: it costs money, so it is a separate choice. The model is one
+  constant to put back.
+- **Move `thorough` to Opus 5.5 too**: not asked for, and it would need its own eval.
+
+**Revisit if**: an eval run shows `fast` doing worse than its Sonnet 5 results, or answers start
+stopping at the token cap.

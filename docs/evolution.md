@@ -536,3 +536,13 @@ containers need to run at all? `docker stats` answered it. Superset and Jupyter 
 for five days without being opened, and `stack.ps1 down` had never stopped Superset (I44).
 Both are now opt-in and stay down after a reboot (D067). The bigger number was Trino, at
 4.6 GiB with a 1 GiB heap. That one needs measuring before anything is capped, so it waits.
+
+Market had grown one panel at a time, and the window picker stayed at the top while
+panels it didn't control gathered underneath. Using the page made that obvious in a way that
+reviewing each panel had not: change the window, and most of the screen stays put. The page is
+now split by that question, what is true today and what changed over the window (D068). The
+split also exposed a figure nobody had questioned, a small gain sitting over a 38% fall (I45).
+The automatic commentary went back behind a button until it has earned its place.
+
+The coin panel then got a period picker of its own (D069). It was meant as the last Market
+feature, and it was cheap because the endpoint had taken a window from the start.

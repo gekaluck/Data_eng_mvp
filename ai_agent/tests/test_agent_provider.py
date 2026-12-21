@@ -45,7 +45,7 @@ def response(payload, *, stop_reason="end_turn"):
 @pytest.mark.parametrize(
     ("profile", "model", "effort", "max_tokens"),
     [
-        ("fast", "claude-sonnet-5", "low", 4096),
+        ("fast", "claude-sonnet-5-5", "low", 4096),
         ("thorough", "claude-opus-5", "high", 12000),
     ],
 )
@@ -64,7 +64,7 @@ def test_provider_pins_models_effort_and_structured_output(
     )
     provider = AnthropicStructuredLlm(
         SimpleNamespace(messages=messages),
-        fast_model="claude-sonnet-5",
+        fast_model="claude-sonnet-5-5",
         thorough_model="claude-opus-5",
     )
 
@@ -233,6 +233,41 @@ def test_provider_uses_the_sign_in_when_no_key_is_set(no_credentials, tmp_path):
     assert headers == {"x-api-key": None, "authorization": "Bearer sk-ant-oat01-test-token"}
 
 
+def test_a_renewed_sign_in_is_saved_for_the_next_renewal(no_credentials, tmp_path):
+    # I47: a refresh token works once, so losing the new one kills the sign-in. This failed
+    # on Windows with Python 3.12, where the SDK's save crashed.
+    import httpx
+
+    directory = tmp_path / "anthropic"
+    write_sign_in(directory)
+    no_credentials.setenv("ANTHROPIC_CONFIG_DIR", str(directory))
+    (directory / "configs" / "default.json").write_text(
+        json.dumps({"authentication": {"type": "user_oauth", "client_id": "test-client"}}),
+        encoding="utf-8",
+    )
+    saved = directory / "credentials" / "default.json"
+    saved.write_text(
+        json.dumps({"access_token": "old-access", "refresh_token": "old-refresh", "expires_at": 1}),
+        encoding="utf-8",
+    )
+    renewals = []
+
+    def renew(self, url, *, content, headers):
+        renewals.append(json.loads(content)["refresh_token"])
+        return httpx.Response(
+            200,
+            json={"access_token": "new-access", "refresh_token": "new-refresh", "expires_in": 3600},
+        )
+
+    no_credentials.setattr(httpx.Client, "post", renew)
+
+    headers = auth_headers_sent(AnthropicStructuredLlm.from_env())
+
+    assert renewals == ["old-refresh"]
+    assert headers["authorization"] == "Bearer new-access"
+    assert json.loads(saved.read_text(encoding="utf-8"))["refresh_token"] == "new-refresh"
+
+
 def test_an_api_key_wins_over_a_sign_in(no_credentials, tmp_path):
     write_sign_in(tmp_path / "anthropic")
     no_credentials.setenv("ANTHROPIC_CONFIG_DIR", str(tmp_path / "anthropic"))
@@ -292,6 +327,20 @@ def test_api_failures_get_a_readable_message(error, fragment, retryable):
     assert failure.retryable is retryable
     # The raw SDK payload never reaches the readable message.
     assert "{" not in failure.message
+
+
+def test_a_dead_sign_in_says_to_sign_in_again():
+    # What the SDK raises when `ant auth login`'s saved refresh token no longer works (I46).
+    error = StatusError(400)
+    error.args = (
+        "user_oauth refresh failed (HTTP 400): {'error': 'invalid_grant'}",
+    )
+
+    failure = describe_api_failure(error)
+
+    assert "ant auth login" in failure.message
+    assert "{" not in failure.message
+    assert failure.retryable is False
 
 
 def test_failed_api_call_attaches_the_outage_but_keeps_the_raw_reason():

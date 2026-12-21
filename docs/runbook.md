@@ -798,7 +798,7 @@ Move-Item -LiteralPath ai_agent/runtime/agent-trace.jsonl `
 
 Use `profile=thorough` only when the additional latency and hosted-model cost are wanted.
 It pins `claude-opus-5`, allows up to four drafts, and adds a critic; `fast` pins
-`claude-sonnet-5`, allows two drafts, and skips the critic. Stop both servers with Ctrl+C.
+`claude-sonnet-5-5`, allows two drafts, and skips the critic. Stop both servers with Ctrl+C.
 
 For a no-cost end-to-end check of the state machine, real MCP client, and live Trino data,
 run the scripted-provider smoke below. It starts its own temporary MCP HTTP process, runs
@@ -878,9 +878,8 @@ First checks:
 ### The Market tab shows an error or looks wrong
 
 The **Market** tab (`http://127.0.0.1:8010/ui/#market`) runs fixed queries through MCP, with
-no model (D052). The one exception is Market commentary (D061). The first open after new
-data makes one Sonnet call, under a cent, for the latest day's overview, and longer windows
-make one only when you click "Write the N-day overview". It needs the same two processes
+no model (D052). The one exception is Commentary (D061), which makes one Sonnet call, under
+a cent, only when you click a "Write the … overview" button (D068). The tab needs the same two processes
 as Ask. You can call its data directly:
 
 ```powershell
@@ -907,7 +906,7 @@ First checks:
   `ui-view-coin-…` request id.
 - **A stablecoin is missing from the legend**. Check its `coin_id` in the latest rows
   against `stableIds` in `ai_agent/agent_service/ui/market-data.js` (D058). The list is
-  maintained manually. The share switch uses the latest snapshot for every window.
+  maintained manually. Everything under Latest day ignores the window.
   Check the reporting count before comparing volume with cap.
 - **A coin shows an initial instead of its logo.** Check the exact Gold `coin_id`
   against `assets` in `market-data.js`, then check that its lowercase SVG filename
@@ -920,7 +919,7 @@ First checks:
 - **A coin is missing from the snapshot table.** Clear both the search field and
   the Stablecoins toggle. Find coin jumps to those controls. They filter only the
   table and leave market totals, rankings and the share ring unchanged.
-- **Market commentary says "The overview wasn't shown: it quoted figures that aren't on
+- **Commentary says "The overview wasn't shown: it quoted figures that aren't on
   this page"**: the model wrote a number that isn't one of the facts, so `check_overview`
   rejected it. The saved file `ai_agent/runtime/overviews/market-<N>d-<key>.json` has the
   text, the facts and the reason. "Try again" writes a new one (one more call). A saved
@@ -928,23 +927,29 @@ First checks:
 - **"Couldn't write the overview."** followed by a reason (HTTP 503): the Claude call
   failed. When the API call itself failed, the reason says how ("rejected the
   credential (HTTP 401)", rate limit, overload, network). Otherwise it reads "The model call failed"
-  (for example a refusal stop). Nothing is saved, so the next open retries. The service log has the provider error. Reading saved overviews works without a
-  key; writing a new one needs `ANTHROPIC_API_KEY` like Ask does.
+  (for example a refusal stop). Nothing is saved, so **Try again** makes a new call. The service log has the provider error. Reading saved overviews works without a
+  credential; writing a new one needs the sign-in or `ANTHROPIC_API_KEY`, like Ask does.
+- **"The saved Anthropic sign-in has expired or was revoked"**: run `ant auth login`, then
+  restart the agent (Terminal 2). `/health` and `ant auth status` can both look fine while
+  this is happening, because neither tries the credential (I46). If it comes back within a
+  day of signing in, the renewed token isn't being saved. Check that the agent runs code with
+  the I47 fix, and that `%APPDATA%\Anthropic\credentials\default.json` changes after a
+  renewal. Look at its date only, never its contents.
 - **Reload or a shared link opens a different window or coin than expected**: the address
   carries both, as `#market?window=60&coin=bitcoin` (D065). The window must be 1, 14, 60
   or 180, or the page keeps the one it shows. A `coin` that isn't in the latest snapshot
   is dropped from the address. The plain **Market** tab link keeps the current window.
 - **An overview is from an older day**: it never is for the figures on screen, because the
   key is a hash of them. Check the "for data through" date under the text.
-- **The strip below market cap turns amber** when some tracked coins are missing.
-  Blue marks full coverage. Expand the chart's table for the count. The cap
-  comparison starts on the first complete date.
+- **Market cap change says "same 19 coins"**: one of today's coins had no row on the first
+  day with data in the window, so it is left out of both ends (D068). The trend's hover
+  readout and its table show the count for each day.
   To check the browser calculations locally with Node 22.7 or later, run
   `node --test ai_agent/tests/market-data.test.mjs ai_agent/tests/results-format.test.mjs`
   from the repo root. The second file covers the units in tables under answers (I40).
-- **No coin chart on first load**. Open a price or volume bar or a latest snapshot
-  row. The drawer uses the selected window. Latest day includes the volume comparison. Choose 14,
-  60 or 180 days for prices. Press Escape to return to the same row (D059).
+- **No coin chart on first load**. Open a price or volume bar or an All coins
+  row. The drawer opens on the page's window, or 14 days
+  when that is 1 day. Its own picker changes only that coin (D069). Press Escape to return to the same row (D059).
 - **The average appears immediately after a gap** because Market reads the stored
   value from `weekly_roll_avg` for each coin and date (D060). Expand the price table
   to compare both series. Gold uses up to seven snapshots including that date.

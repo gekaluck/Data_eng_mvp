@@ -1227,3 +1227,73 @@ The opt-in services also use `restart: "no"` now (D067).
 
 **Lesson**: a Compose profile changes what `down` and `logs` reach, not only what `up`
 starts. Check a stop command with `--dry-run` after adding a profile.
+
+## I45 — Market showed "+2.17%" over a 60-day window that fell 38%
+
+**2026-12-21** · Found in a UI review, fixed in the same branch (D068)
+
+With 60 days selected, the Market cap tile read "+2.17% since Dec 5" above a line falling
+from $2.61T to $1.61T. The comparison started at the first date on which *all* of today's 20
+coins had a row. One coin was missing on most earlier days, so the baseline slid from Oct 23
+to Dec 5, after the fall. The date was on the tile, so it was accurate but answered a
+different question. The written overview was given the same figure as a fact.
+
+**Fix**: compare the coins that reported on the window's first day with those same coins now.
+The tile reads "−38.4% since Oct 23 · same 19 coins".
+
+**Lesson**: a strict rule for a fair comparison can quietly change what is being compared.
+Restrict both sides to what they share before moving the baseline.
+
+## I46 — A dead Anthropic sign-in was reported as "rejected the request (HTTP 400)"
+
+**2026-12-21** · Found while testing the UI, message fixed in the same branch
+
+Every overview failed with `user_oauth refresh failed (HTTP 400): {'error':
+'invalid_grant', ...}`. The page said only "The Anthropic API rejected the request (HTTP
+400)". D066 covered an expired sign-in as a 401, but the SDK renews the token before calling
+the API, and the token endpoint answers a dead refresh token with 400. The agent's
+`/health` was `ok` and `ant auth status` still listed the account throughout, because neither
+one tries the credential.
+
+**Fix**: `describe_api_failure` recognises this error and says to run `ant auth login` and
+restart the agent. Why the saved sign-in stopped working is not known.
+
+**Lesson**: "the service started" does not show that a sign-in works. Only a model call does.
+
+## I47 — Every `ant auth login` sign-in died at its first renewal on Windows
+
+**2026-12-21** · Cause of the `invalid_grant` errors in I46, fixed on
+`fix/sign-in-renewal-and-sonnet-5-5`
+
+A sign-in made on 2026-12-20 at 15:09 worked that day. The next day every model call failed
+with `Refresh token not found or invalid`. The saved file still dated from the sign-in, but its
+folder had changed on 2026-12-21 at 14:13.
+
+**Root cause**: a refresh token works once, and each renewal returns a replacement. The
+Anthropic SDK (0.120.2 here, and still in 0.125.0) saves it with `os.fchmod`, which Python has
+on Windows only from 3.13. On 3.12 the save raised `AttributeError` after Anthropic had already
+retired the old token, so the file kept a dead one. Reproduced with dummy values. The original
+crash itself was not in any log; the folder's timestamp fits its temporary file being created
+and removed.
+
+**Fix**: `provider.py` supplies a do-nothing `os.fchmod` when Python has none, and a test renews
+an expired dummy sign-in and checks that the new token is saved. The SDK fixed this in 2.9.0.
+Moving up two major versions was not worth it for this alone.
+
+**Lesson**: signing in again would have looked like a fix and failed at the next renewal. When a
+credential dies early, check that its renewal is being saved.
+
+## I48 — Good commentary was thrown away for saying "14 days"
+
+**2026-12-21** · Found on the first real Sonnet 5.5 call, fixed in the same branch
+
+The 1-day commentary came back `rejected: figures not on the page: 14`. The day before, Sonnet 5's
+180-day commentary had been rejected for the same reason. Both had given the period of the rank
+moves, correctly. The model knew that period only from the field name `rank_moves_14d`, and the
+check that every figure is in the facts reads values, not field names. The 14-day window never
+hit this, because its facts already say "last 14 days".
+
+**Fix**: the field is now `rank_moves` with `"period": "last 14 days"` as a value.
+
+**Lesson**: whatever the model may quote has to be where the check looks. A rejection shown to the
+reader as "not shown" is worth reading: here the check was wrong, not the model.

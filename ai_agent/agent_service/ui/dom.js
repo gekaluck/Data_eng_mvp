@@ -21,9 +21,10 @@ export async function fetchJson(url) {
   return payload;
 }
 
-export function panel(title, note) {
+// level: "h3" for a panel inside a titled section, so headings nest properly.
+export function panel(title, note, level = "h2") {
   const section = el("section", "panel");
-  section.appendChild(el("h2", null, title));
+  section.appendChild(el(level, "panel-title", title));
   if (note) section.appendChild(el("p", "panel-note", note));
   return section;
 }
@@ -41,7 +42,9 @@ export function dataTable(columns, rows, onRow) {
   const table = el("table");
   const head = el("tr");
   // A column is "num" (right-aligned figures) or "wrap" (prose that may break lines).
-  const cellClass = (column) => (column.num ? "num" : column.wrap ? "wrap" : null);
+  // "className" adds a column-wide style on top.
+  const cellClass = (column) =>
+    [column.num ? "num" : column.wrap ? "wrap" : null, column.className].filter(Boolean).join(" ") || null;
   for (const column of columns) head.appendChild(el("th", cellClass(column), column.label));
   table.appendChild(el("thead")).appendChild(head);
   const body = el("tbody");
