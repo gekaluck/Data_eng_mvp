@@ -193,10 +193,10 @@ call moved from local Airflow to the cloud.
 - The owned agent is a separate loopback FastAPI process (`POST /v1/questions`) and uses the
   streamable-HTTP MCP endpoint as its only data/tool boundary; it never imports the Trino or
   metadata adapters directly
-- `fast` pins `claude-sonnet-5` with low effort, a 30-second deadline, at most two drafts,
+- `fast` pins `claude-sonnet-5-5` with low effort, a 30-second deadline, at most two drafts,
   and no critic. `thorough` pins `claude-opus-5` with high effort, a 120-second deadline, at
   most four drafts, and a critic pass. Claude 5 adaptive thinking replaces the obsolete
-  temperature-zero setting (D042)
+  temperature-zero setting (D042, D070)
 - The same agent process serves a local web UI at `http://127.0.0.1:8010/ui/` (`/`
   redirects there): one static HTML/CSS/JS page under `ai_agent/agent_service/ui/`, no
   build step, no extra process, no external requests. It combines Ask with fixed

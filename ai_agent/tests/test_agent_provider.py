@@ -45,7 +45,7 @@ def response(payload, *, stop_reason="end_turn"):
 @pytest.mark.parametrize(
     ("profile", "model", "effort", "max_tokens"),
     [
-        ("fast", "claude-sonnet-5", "low", 4096),
+        ("fast", "claude-sonnet-5-5", "low", 4096),
         ("thorough", "claude-opus-5", "high", 12000),
     ],
 )
@@ -64,7 +64,7 @@ def test_provider_pins_models_effort_and_structured_output(
     )
     provider = AnthropicStructuredLlm(
         SimpleNamespace(messages=messages),
-        fast_model="claude-sonnet-5",
+        fast_model="claude-sonnet-5-5",
         thorough_model="claude-opus-5",
     )
 

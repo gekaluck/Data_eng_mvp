@@ -82,7 +82,7 @@ class FakeProvider:
         self.calls = []
 
     def model_id(self, profile):
-        return "claude-sonnet-5" if profile == "fast" else "claude-opus-5"
+        return "claude-sonnet-5-5" if profile == "fast" else "claude-opus-5"
 
     async def generate(self, **kwargs):
         self.calls.append(kwargs)
@@ -239,7 +239,7 @@ def test_fast_profile_reaches_answer_without_a_critic():
     assert result.result_columns == ("symbol",)
     assert result.result_rows == (("BTC",),)
     assert result.result_truncated is False
-    assert result.model_id == "claude-sonnet-5"
+    assert result.model_id == "claude-sonnet-5-5"
     assert "critic_passed" not in result.confidence
     assert [call["stage"] for call in provider.calls] == ["plan", "draft", "answer"]
     assert [name for name, _ in tools.calls].count("explain_query") == 1

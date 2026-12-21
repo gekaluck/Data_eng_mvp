@@ -163,7 +163,7 @@ class FakeProvider:
         self.calls = []
 
     def model_id(self, profile):
-        return "claude-sonnet-5"
+        return "claude-sonnet-5-5"
 
     async def generate(self, **kwargs):
         self.calls.append(kwargs)
@@ -177,14 +177,14 @@ class FakeProvider:
 
 
 def overviews(tmp_path, provider, views=None):
-    return MarketOverviews(views or FakeViews(), lambda: provider, "claude-sonnet-5", tmp_path)
+    return MarketOverviews(views or FakeViews(), lambda: provider, "claude-sonnet-5-5", tmp_path)
 
 
 def test_reading_never_builds_the_provider(tmp_path):
     def no_provider():
         raise AssertionError("read must not need an API key")
 
-    service = MarketOverviews(FakeViews(), no_provider, "claude-sonnet-5", tmp_path)
+    service = MarketOverviews(FakeViews(), no_provider, "claude-sonnet-5-5", tmp_path)
     result = asyncio.run(service.read(1))
 
     assert result.status == "not_written"

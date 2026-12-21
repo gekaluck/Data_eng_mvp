@@ -796,7 +796,7 @@ Move-Item -LiteralPath ai_agent/runtime/agent-trace.jsonl `
 
 Use `profile=thorough` only when the additional latency and hosted-model cost are wanted.
 It pins `claude-opus-5`, allows up to four drafts, and adds a critic; `fast` pins
-`claude-sonnet-5`, allows two drafts, and skips the critic. Stop both servers with Ctrl+C.
+`claude-sonnet-5-5`, allows two drafts, and skips the critic. Stop both servers with Ctrl+C.
 
 For a no-cost end-to-end check of the state machine, real MCP client, and live Trino data,
 run the scripted-provider smoke below. It starts its own temporary MCP HTTP process, runs
