@@ -5,7 +5,7 @@ import { lineChart } from "./charts.js";
 import { dataTable, el, fetchJson, panel, records, tableTwin } from "./dom.js";
 import { longDate, money, shortDate } from "./format.js";
 import {
-  assetColor, assetIcon, breakdown, capChange, changeLabel, changes, isStable, matchingCoins, volumeChange,
+  assetColor, assetIcon, breakdown, capChange, changeLabel, changes, isStable, matchingCoins, periodStart, priceSummary, volumeChange,
 } from "./market-data.js";
 import { commentary } from "./overview.js";
 
@@ -23,8 +23,11 @@ const body = drawer.querySelector(".coin-body");
 const state = {
   market: null, share: "market_cap_usd", window: 14, coin: null, pendingCoin: null,
   search: "", stableOnly: false,
+  // The open coin panel's own period. Starts at the page's window each time it opens.
+  coinDays: 14,
 };
 const WINDOWS = [1, 14, 60, 180];
+const COIN_PERIODS = [14, 60, 180]; // one day has no line to draw
 let marketRequest = 0;
 let coinRequest = 0;
 
@@ -147,8 +150,11 @@ function render(market, latest) {
     state.coin = coin.coin_id;
     remember();
     select.value = coin.coin_id;
-    if (!drawer.open) drawer.showModal();
-    renderCoin(body, market, coin, moves.find((m) => m.coin_id === coin.coin_id));
+    if (!drawer.open) {
+      state.coinDays = Math.max(market.window_days, COIN_PERIODS[0]);
+      drawer.showModal();
+    }
+    renderCoin(body, market, coin);
     drawer.scrollTop = 0;
   };
   // Rows call through state, so ones that outlive a window change open the current window.
@@ -391,72 +397,106 @@ function volumeComparison(coin) {
   return section;
 }
 
-async function renderCoin(body, market, coin, move) {
-  const request = ++coinRequest;
+function renderCoin(body, market, coin) {
   clearCharts(body);
   body.style.setProperty("--asset", assetColor(coin));
-  const format = (v) => price(coin, v);
   const identity = el("h3");
   identity.append(coinName(coin));
-  body.append(identity, el("p", "panel-note", `Snapshot · ${longDate(market.anchor_date)} · USD`));
   const headline = el("div", "quote");
-  headline.append(el("strong", null, format(coin.price_usd)), signed(move?.change),
-    el("span", "period", move?.first_date ? `since ${shortDate(move.first_date)}` : windowLabel(market.window_days)));
-  body.append(headline);
+  headline.append(el("strong", null, price(coin, coin.price_usd)), signed(coin.price_change_pct), el("span", "period", "1 day"));
   const facts = el("dl", "facts");
-  function fact(label, value) {
-    const field = el("div");
-    field.append(el("dt", null, label), el("dd", null, value));
-    facts.append(field);
+  facts.append(
+    fact("Market cap", money(coin.market_cap_usd)),
+    fact("Market cap rank", `#${coin.coin_rank}`),
+    fact("Rank move · 14d", rankMove(coin.mc_rank_diff_14d)),
+    fact("Rank move · 30d", rankMove(coin.mc_rank_diff_30d))
+  );
+  body.append(identity, el("p", "panel-note", `Snapshot · ${longDate(market.anchor_date)} · USD`), headline,
+    priceHistory(market, coin), volumeComparison(coin), facts,
+    el("p", "panel-note average-note",
+      "Gold averages up to 7 snapshots including this date. Gaps can extend the time span. Missing volume is skipped."));
+}
+
+function fact(label, value) {
+  const field = el("div");
+  field.append(el("dt", null, label), el("dd", null, value));
+  return field;
+}
+
+// Everything in the coin panel that depends on a period, with the picker that sets it.
+// The period belongs to the panel: the page behind keeps its own window (D069).
+function priceHistory(market, coin) {
+  const section = el("section", "price-history");
+  const head = el("div", "history-head");
+  const picker = el("div", "segmented");
+  picker.setAttribute("role", "group");
+  picker.setAttribute("aria-label", "Price history period");
+  const content = el("div", "section-body");
+  for (const days of COIN_PERIODS) {
+    const button = el("button", null, windowLabel(days));
+    button.type = "button";
+    button.dataset.period = days;
+    button.onclick = () => show(days);
+    picker.append(button);
   }
-  fact("Market cap", money(coin.market_cap_usd));
-  fact("Market cap rank", `#${coin.coin_rank}`);
-  fact("Rank move · 14d", rankMove(coin.mc_rank_diff_14d));
-  fact("Rank move · 30d", rankMove(coin.mc_rank_diff_30d));
-  const comparison = volumeComparison(coin);
-  const note = el("p", "panel-note average-note",
-    "Gold averages up to 7 snapshots including this date. Gaps can extend the time span. Missing volume is skipped.");
-  body.append(comparison, facts, note);
-  if (market.window_days === 1) {
-    body.append(el("p", "panel-note", "Choose a longer market window to see price history."));
+  head.append(el("h4", null, "Price history"), picker);
+  section.append(head, content);
+
+  async function show(days) {
+    const request = ++coinRequest;
+    state.coinDays = days;
+    for (const b of picker.children) b.setAttribute("aria-pressed", String(Number(b.dataset.period) === days));
+    // The first load has nothing to keep; later ones dim the old chart until the new one is in.
+    if (!content.childElementCount) content.append(el("p", "panel-note", "Loading prices…"));
+    content.classList.add("refreshing");
+    content.setAttribute("aria-busy", "true");
+    try {
+      const view = await fetchJson(`/v1/views/coin?coin=${encodeURIComponent(coin.coin_id)}&window=${days}`);
+      if (request !== coinRequest) return;
+      drawHistory(content, market, coin, days, records(view.trend));
+    } catch (error) {
+      if (request !== coinRequest) return;
+      clearCharts(content);
+      const message = el("p", "panel-note", `Couldn't load prices. ${error.message}`);
+      const retry = el("button", "retry", "Retry");
+      retry.onclick = () => show(days);
+      message.append(" ", retry);
+      content.append(message);
+    }
+    content.classList.remove("refreshing");
+    content.setAttribute("aria-busy", "false");
+  }
+  show(state.coinDays);
+  return section;
+}
+
+function drawHistory(content, market, coin, days, rows) {
+  const format = (v) => price(coin, v);
+  const points = rows.filter((r) => Number.isFinite(r.price_usd))
+    .map((r) => ({ date: r.snapshot_date, value: r.price_usd, average: r.wkly_roll_avg_price }));
+  clearCharts(content);
+  if (!points.length) {
+    content.append(el("p", "panel-note", "No prices for this coin in this period."));
     return;
   }
-  const message = el("p", "panel-note", "Loading prices…");
-  const history = el("section", "price-history");
-  history.append(message);
-  body.insertBefore(history, comparison);
-  try {
-    const view = await fetchJson(`/v1/views/coin?coin=${encodeURIComponent(coin.coin_id)}&window=${market.window_days}`);
-    if (request !== coinRequest || state.market !== market) return;
-    const points = records(view.trend).filter((r) => Number.isFinite(r.price_usd))
-      .map((r) => ({ date: r.snapshot_date, value: r.price_usd, average: r.wkly_roll_avg_price }));
-    if (!points.length) {
-      message.textContent = "No prices for this coin in the window.";
-      return;
-    }
-    const values = points.map((p) => p.value);
-    const missing = market.window_days - points.length;
-    const last = points.at(-1);
-    const key = el("div", "chart-key");
-    key.append(el("span", "daily", `Price · ${windowLabel(market.window_days)}`),
-      el("span", "rolling", `${averageLabel} · ${format(last.average)}`));
-    history.replaceChildren(key);
-    if (missing) key.append(el("span", "missing", "No data"));
-    plot(history, market, points, `${coin.symbol} price`, format, "coin-fill");
-    fact("Low", format(Math.min(...values)));
-    fact("High", format(Math.max(...values)));
-    history.append(tableTwin([
-      { label: "Date", value: (p) => longDate(p.date) },
-      { label: "Price", value: (p) => format(p.value), num: true },
-      { label: averageLabel, value: (p) => format(p.average), num: true },
-    ], points));
-  } catch (error) {
-    if (request !== coinRequest) return;
-    message.textContent = `Couldn't load prices. ${error.message}`;
-    const retry = el("button", "retry", "Retry");
-    retry.onclick = () => renderCoin(body, market, coin, move);
-    message.append(" ", retry);
-  }
+  const summary = priceSummary(points);
+  const change = el("div", "quote period-change");
+  change.append(signed(summary.change), el("span", "period",
+    summary.change === null ? "Only one day of prices in this period" : `since ${shortDate(summary.since)}`));
+  const key = el("div", "chart-key");
+  key.append(el("span", "daily", "Price"), el("span", "rolling", `${averageLabel} · ${format(points.at(-1).average)}`));
+  if (points.length < days) key.append(el("span", "missing", "No data"));
+  content.append(change, key);
+  // The page's own window can be shorter or longer, so work the start out from this period.
+  plot(content, { window_start: periodStart(market.anchor_date, days), anchor_date: market.anchor_date },
+    points, `${coin.symbol} price`, format, "coin-fill");
+  const range = el("dl", "facts");
+  range.append(fact("Low", format(summary.low)), fact("High", format(summary.high)));
+  content.append(range, tableTwin([
+    { label: "Date", value: (p) => longDate(p.date) },
+    { label: "Price", value: (p) => format(p.value), num: true },
+    { label: averageLabel, value: (p) => format(p.average), num: true },
+  ], points));
 }
 
 function symbol(coin) {

@@ -221,7 +221,8 @@ call moved from local Airflow to the cloud.
   `snapshot_date`. SVG trends break at missing dates (D052). The browser builds the
   share ring, volume bars, price moves and stablecoin labels from those same responses
   (`ui/market-data.js` and `ui/market.js`, D058). Picking a coin opens a separate
-  drawer and loads only its trend for a multi-day window (D059). The drawer plots
+  drawer and loads only its trend, for a period picked in the drawer itself (D059,
+  D069). The drawer plots
   price and its stored moving average on one USD axis. The page keeps figures for the
   latest day apart from a *Change over time* section, which holds the window picker and
   everything it changes. Market cap change compares the same coins on both dates (D068).
