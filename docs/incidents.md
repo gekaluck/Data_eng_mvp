@@ -1312,3 +1312,21 @@ appeared on only one date. The SQL guardrail accepted the comparison.
 
 **Status** — Open. Golden set `2026-12-21.1` adds the original wording, two fixed rank
 comparisons and a price comparison. Measure the current behavior before changing the agent.
+
+## I50 — A 44-day rank change passed the 45-day reference three times
+
+**2026-12-21** · Found reviewing the [Sonnet 5.5 Fast baseline](../ai_agent/eval/reports/lookbacks-sonnet-5-5-fast.json)
+
+All three `trap-rank-45d-fixed` trials passed. Replaying their SQL on the pinned snapshot
+showed Nov 7 to Dec 21, 44 elapsed days. The reference compares Nov 6 to Dec 21. Two queries
+excluded Nov 6 with a strict lower bound and one subtracted 44 days. All three used each
+coin's first and last available rows, so a coin missing either endpoint could still qualify.
+
+The question's wording, “over the 45 days ending”, allows a 45-date inclusive window.
+The reference expects 45 elapsed days. It grades names and signed changes only. UNUS SED LEO
+was 17th and Monero 12th on both Nov 6 and Nov 7, so the answers matched at +5 and −4
+even though several other ranks differed.
+
+**Status** — Open. Keep the original baseline. A future case should explicitly ask for dates
+exactly 45 days apart and include both dates in the expected output, ideally on a snapshot
+where moving the start date changes the winners.

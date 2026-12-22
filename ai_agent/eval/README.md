@@ -171,6 +171,22 @@ Run just these four with the no-cost oracle. For an approved model run, replace
   --case trap-rank-45d-latest --case trap-rank-45d-fixed --case trap-rank-30d-fixed --case trap-btc-price-23d
 ```
 
+The [oracle](reports/lookbacks-oracle.md) passed 4/4. On the same Iceberg snapshots,
+[Sonnet 5.5 Fast](reports/lookbacks-sonnet-5-5-fast.md) passed 9/12 by result equivalence
+with prompt `agent-loop-v4` and grader-v4. All trials were conclusive. This is a targeted
+baseline for four questions, not an estimate across the full dev set.
+
+| Question | Grader | Review of the generated SQL |
+|---|---:|---|
+| Original 45 days ago | 0/3 | All refused at PLAN before drafting SQL (I49) |
+| Fixed 45 days | 3/3 | All used Nov 7 instead of the reference's Nov 6. The extremes happened to match (I50) |
+| Fixed 30 days | 3/3 | Stored change matched the independent reference, including both tied fallers |
+| Bitcoin over 23 days | 3/3 | All compared Nov 28 with Dec 21 and reported a 23.64% decline |
+
+Only 6/12 met the reference's exact date convention on inspection. The fixed question
+changes both the date wording and the output instructions. These trials cannot isolate
+which change prevented refusal. See the [trial SQL and refusals](reports/lookbacks-sonnet-5-5-fast.json).
+
 ## Files
 
 | File | Role |
