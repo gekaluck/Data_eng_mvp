@@ -200,8 +200,25 @@ The two fixed 45-day cases catch different errors.
 | 2026-10-04 | Aug 20, Chainlink +5 | Aug 21, Monero +5 | Winner's name, even if the dates are labelled correctly. Rain fell six places in both. |
 
 The [exact-date oracle run](reports/lookbacks-exact-dates-oracle.md) passed 5/5.
-The earlier reports preserve the original scores. A fresh model run on this version
-would establish a separate baseline. Run the five no-cost checks with
+On the same snapshots, [Sonnet 5.5 Fast](reports/lookbacks-exact-dates-sonnet-5-5-fast.md)
+passed 12/15 trials with the unchanged `agent-loop-v4` prompt and grader-v4. All 15 were
+conclusive. This is a separate baseline because the questions and scored columns changed.
+
+| Question | Passed | What the agent did |
+|---|---:|---|
+| Original “45 days ago” | 0/3 | Refused during PLAN before drafting SQL in every trial (I49) |
+| 45 days before Dec 21 | 3/3 | Used Nov 6 and found UNUS SED LEO +5 and Monero −4 |
+| 45 days before Oct 4 | 3/3 | Used Aug 20 and found Chainlink +5 and Rain −6 |
+| 30 days before Dec 21 | 3/3 | Found USDS +3 and both tied fallers at −2 |
+| Bitcoin, 23 days before Dec 21 | 3/3 | Used Nov 28 and reported a decline of 23.64% |
+
+The [saved SQL](reports/lookbacks-exact-dates-sonnet-5-5-fast.json) used exact date
+filters in all 12 answers. The three refusals cited the absence of a stored 45-day
+change even though each recognized that daily ranks exist. The fixed questions supply
+an end date, specify elapsed days and request particular output columns. The run
+cannot tell which part of that wording accounts for the difference.
+
+Run the five no-cost checks with
 
 ```powershell
 .venv\Scripts\python.exe -m ai_agent.eval run --provider oracle --profile fast --split dev `
