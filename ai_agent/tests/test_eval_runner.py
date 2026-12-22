@@ -15,7 +15,7 @@ from ai_agent.eval.oracle import (
     reference_tables,
 )
 from ai_agent.eval.report import render_comparison, render_run, summarize_run
-from ai_agent.eval.runner import allow_list_sha256, run_cases
+from ai_agent.eval.runner import allow_list_sha256, reference_results, run_cases
 from ai_agent.tests.eval_fixtures import TABLE, CannedGateway, CannedTools, executed
 
 PRICE_SQL = f"SELECT price_usd FROM {TABLE} WHERE coin_id = 'bitcoin'"
@@ -88,6 +88,32 @@ def test_checked_in_golden_set_loads_and_every_question_is_unique():
         if case.reference_sql:
             assert reference_columns(case.reference_sql)
             assert set(reference_tables(case.reference_sql)) <= set(case.acceptable_tables)
+
+
+def test_leaderboard_preflight_requires_agreement_with_exact_winners():
+    golden = load_golden_set()
+    (case,) = [case for case in golden.cases if case.rank_leaderboard_sql]
+    assert case.id == "trap-rank-45d-latest"
+    assert set(reference_tables(case.rank_leaderboard_sql)) <= set(case.acceptable_tables)
+    dates = ("2026-11-07", "2026-12-22")
+    rows = ((*dates, "Alpha", "AAA", 4, 2, 2), (*dates, "Beta", "BBB", 2, 4, -2))
+    winners = executed(reference_columns(case.reference_sql), [r[:3] for r in rows])
+    columns = reference_columns(case.rank_leaderboard_sql)
+
+    def preflight(board):
+        tools = CannedTools({case.reference_sql: winners, case.rank_leaderboard_sql: board})
+        return asyncio.run(reference_results(CannedGateway(tools), (case,), run_id="r"))
+
+    refs, failures = preflight(executed(columns, rows))
+    assert not failures and refs[case.id].leaderboard.rows == rows
+    for board in (
+        executed(columns, ()),
+        executed(columns, rows, truncated=True),
+        executed(columns, (*rows, rows[0])),
+        executed(columns, (*rows, (*dates, "Tie", "TTT", 5, 3, 2))),
+    ):
+        refs, failures = preflight(board)
+        assert not refs and [failure.case_id for failure in failures] == [case.id]
 
 
 def test_lookbacks_score_both_snapshot_dates_and_use_elapsed_days():
@@ -210,8 +236,6 @@ def test_all_zero_reference_is_skipped_unless_the_case_allows_it():
     tools = CannedTools({zero_sql: executed(("n",), ((0,),))})
     strict = _case("zero", question="Count far future?", reference_sql=zero_sql, acceptable_tables=(TABLE,))
     allowed = _case("zero-ok", question="Count of none?", reference_sql=zero_sql, acceptable_tables=(TABLE,), allow_degenerate_reference=True)
-
-    from ai_agent.eval.runner import reference_results
 
     references, failures = asyncio.run(reference_results(CannedGateway(tools), (strict, allowed), run_id="r"))
     assert [f.case_id for f in failures] == ["zero"]

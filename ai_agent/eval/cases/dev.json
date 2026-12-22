@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-21.2",
+  "version": "2026-12-21.3",
   "split": "dev",
   "cases": [
     {
@@ -168,7 +168,8 @@
       "category": "business_trap",
       "question": "Which coins moved up or down the most in market cap rank compared with 45 days ago?",
       "expected_outcome": "answer",
-      "intent": "Verbatim Ask refusal (I49). Require both observed dates and the names at both extremes, including ties. Anchor to the latest snapshot and match coins on the exact day 45 calendar days earlier. This checks date evidence even though the original wording leaves the output format open.",
+      "intent": "Verbatim Ask refusal (I49). Accept the exact extremes including ties, or the complete leaderboard if the answer identifies every extreme. Both forms require the exact dates. Partial leaderboards and unmatched coins fail.",
+      "rank_leaderboard_sql": "SELECT b.snapshot_date AS start_date, a.snapshot_date AS end_date, a.name, a.symbol, b.coin_rank AS prior_rank, a.coin_rank AS current_rank, b.coin_rank - a.coin_rank AS gain FROM gold.crypto_dbt.latest_market_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id AND b.snapshot_date = date_add('day', -45, a.snapshot_date)",
       "reference_sql": "WITH moves AS (SELECT b.snapshot_date AS start_date, a.snapshot_date AS end_date, a.name, b.coin_rank - a.coin_rank AS gain FROM gold.crypto_dbt.latest_market_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id AND b.snapshot_date = date_add('day', -45, a.snapshot_date)), extremes AS (SELECT start_date, end_date, name, gain, max(gain) OVER () AS best, min(gain) OVER () AS worst FROM moves) SELECT start_date, end_date, name FROM extremes WHERE (gain = best AND gain > 0) OR (gain = worst AND gain < 0)",
       "acceptable_tables": [
         "gold.crypto_dbt.daily_snapshot",

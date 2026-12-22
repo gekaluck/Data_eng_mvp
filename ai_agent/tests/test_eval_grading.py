@@ -4,6 +4,8 @@ The `test_known_*` tests do not assert desired behaviour: they pin a documented 
 limitation (ai_agent/eval/README.md) so that changing it is a deliberate, visible act.
 """
 
+import pytest
+
 from ai_agent.agent_service.contracts import AgentResponse, ResultView
 from ai_agent.agent_service.tracing import AgentTraceEntry
 from ai_agent.eval.cases import GoldenCase
@@ -15,6 +17,7 @@ from ai_agent.eval.grading import (
     grade_trial,
     is_truncated_subset,
     normalize_value,
+    validate_rank_leaderboard,
 )
 from ai_agent.tests.eval_fixtures import NOW, TABLE
 
@@ -170,6 +173,76 @@ def test_valid_sql_wrong_business_answer_fails_only_business_score():
     assert result.verdict == "fail"
     failed = {name for name, d in result.scores.items() if d.score == "fail"}
     assert failed == {"business_answer"}
+
+
+# Two equal risers, one faller and two supporting rows. Dates and signed moves
+# deliberately stay the same across several rows so a partial match is tempting.
+DATES = ("2026-11-07", "2026-12-22")
+BOARD = ReferenceResult(
+    columns=("start_date", "end_date", "name", "symbol", "prior_rank", "current_rank", "gain"),
+    rows=(
+        (*DATES, "Alpha", "AAA", 7, 2, 5),
+        (*DATES, "Beta", "BBB", 8, 3, 5),
+        (*DATES, "Gamma", "GGG", 1, 5, -4),
+        (*DATES, "Delta", "DDD", 6, 6, 0),
+        (*DATES, "Epsilon", "EEE", 4, 7, -3),
+    ),
+    truncated=False,
+)
+WINNERS = ReferenceResult(
+    columns=("start_date", "end_date", "name"),
+    rows=tuple(row[:3] for row in BOARD.rows[:3]),
+    truncated=False,
+    leaderboard=BOARD,
+)
+
+
+def _rank_trial(rows, *, columns=BOARD.columns, text="AAA and Beta rose most. Gamma fell most.",
+                truncated=False, enabled=True):
+    return grade_trial(
+        _case(rank_leaderboard_sql="SELECT * FROM ranks" if enabled else None),
+        trial=1, response=_response(answer=text), fault_log=FaultLog(), reference=WINNERS,
+        entries=_answer_trace(columns, rows, truncated=truncated),
+    )
+
+
+def test_only_opted_in_cases_accept_a_complete_verified_leaderboard():
+    validate_rank_leaderboard(WINNERS, BOARD)
+    assert _rank_trial(WINNERS.rows, columns=WINNERS.columns).verdict == "pass"
+    assert _rank_trial(BOARD.rows, enabled=False).verdict == "fail"
+    # Preserve the normal tolerance for aliases, column order, extra columns and row order.
+    reordered = [("extra", *reversed(row)) for row in reversed(BOARD.rows)]
+    result = _rank_trial(reordered, columns=("extra", *reversed(BOARD.columns)))
+    assert result.verdict == "pass"
+    assert "complete verified leaderboard" in result.scores["business_answer"].reason
+
+
+@pytest.mark.parametrize("rows", [
+    BOARD.rows[:-1],                                      # all extremes, incomplete context
+    BOARD.rows[1:],                                       # missing tied winner
+    BOARD.rows[:-1] + (BOARD.rows[-2],),                  # duplicate replacing a coin
+    BOARD.rows + (BOARD.rows[0],),                        # extra winner
+    BOARD.rows[:-1] + ((*DATES, "Fake", "FFF", 4, 7, -3),),
+    BOARD.rows[:-1] + ((*DATES, "Epsilon", "EEE", 4, 7, 3),),
+    BOARD.rows[:-1] + ((*DATES, "Epsilon", "EEE", 5, 8, -3),),
+    BOARD.rows[:-1] + (("2026-11-08", *BOARD.rows[-1][1:]),),
+    BOARD.rows[:2] + (BOARD.rows[3],),                    # same size as winners, wrong set
+])
+def test_leaderboard_rejects_incomplete_or_incorrect_evidence(rows):
+    assert _rank_trial(rows).scores["business_answer"].score == "fail"
+
+
+def test_leaderboard_rejects_truncation_and_requires_all_tied_winners_in_text():
+    assert _rank_trial(BOARD.rows, truncated=True).verdict == "fail"
+    assert _rank_trial(WINNERS.rows, columns=WINNERS.columns, truncated=True).verdict == "fail"
+    for text in ("See table.", "AAA rose and GGG fell.", "AAA and BBBX rose. Gamma fell."):
+        assert _rank_trial(BOARD.rows, text=text).verdict == "fail"
+
+
+@pytest.mark.parametrize("option", ["ordered", "allow_truncated_subset", "expect_truncated"])
+def test_leaderboard_cannot_relax_order_or_truncation_cases(option):
+    with pytest.raises(ValueError, match="leaderboard"):
+        _case(rank_leaderboard_sql="SELECT * FROM ranks", **{option: True})
 
 
 def test_known_false_positive_answer_text_not_graded():

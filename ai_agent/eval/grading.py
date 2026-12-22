@@ -33,7 +33,7 @@ from ai_agent.agent_service.tracing import AgentTraceEntry
 from ai_agent.eval.cases import GoldenCase
 from ai_agent.eval.faults import FaultLog
 
-GRADER_VERSION = "grader-v4"
+GRADER_VERSION = "grader-v5"
 # Refusals that come from the plumbing, not from a decision. A trial that ends this way
 # measured nothing about the agent: it is inconclusive, never a "correct refusal" (I23).
 _INFRASTRUCTURE_REFUSALS = ("Agent infrastructure failed", " request failed: ")
@@ -61,6 +61,7 @@ class ReferenceResult(BaseModel):
     columns: tuple[str, ...]
     rows: tuple[tuple[Any, ...], ...]
     truncated: bool
+    leaderboard: "ReferenceResult | None" = None
 
 
 class ScoreDetail(BaseModel):
@@ -217,6 +218,57 @@ def compare_results(
             return True, "result set matches reference"
     reason = "row order differs from reference" if ordered else "rows do not line up"
     return False, reason
+
+
+_RANK_COLUMNS = ("start_date", "end_date", "name", "symbol", "prior_rank", "current_rank", "gain")
+
+
+def validate_rank_leaderboard(winners: ReferenceResult, board: ReferenceResult) -> None:
+    """Cross-check both independent references before spending a model call."""
+    if winners.columns != _RANK_COLUMNS[:3] or board.columns != _RANK_COLUMNS:
+        raise ValueError("unexpected rank reference columns")
+    if not board.rows or board.truncated or winners.truncated:
+        raise ValueError("incomplete rank references")
+    if len({row[:2] for row in board.rows}) != 1:
+        raise ValueError("leaderboard mixes comparison dates")
+    if len({row[2] for row in board.rows}) != len(board.rows):
+        raise ValueError("duplicate coin in rank leaderboard")
+    for start, end, name, symbol, prior, current, gain in board.rows:
+        if not all((start, end, name, symbol, prior, current)) or gain != prior - current:
+            raise ValueError("missing rank evidence or inconsistent gain")
+    gains = {row[-1] for row in board.rows} | {0}
+    # Only a positive move can be a riser, and only a negative one a faller.
+    extremes = {max(gains), min(gains)} - {0}
+    expected = Counter(row[:3] for row in board.rows if row[-1] in extremes)
+    if not expected or Counter(winners.rows) != expected:
+        raise ValueError("leaderboard disagrees with rank extremes or ties")
+
+
+def _compare_rank_leaderboard(
+    reference: ReferenceResult, columns: Sequence[str], rows: Sequence[Sequence[Any]], answer: str
+) -> tuple[bool, str]:
+    board = reference.leaderboard
+    if board is None or board.truncated:
+        return False, "no complete leaderboard reference"
+    if len(rows) != len(board.rows):
+        return False, f"expected {len(reference.rows)} extremes or {len(board.rows)} leaderboard rows, got {len(rows)}"
+    matched, reason = compare_results(board, columns, rows, rel_tol=0, abs_tol=0)
+    if not matched:
+        return False, f"leaderboard mismatch: {reason}"
+
+    # A full table alone does not identify which coins answered the question.
+    winners = set(reference.rows)
+    symbols = Counter(row[3].casefold() for row in board.rows)
+    for row in board.rows:
+        if row[:3] not in winners:
+            continue
+        name, symbol = row[2:4]
+        aliases = [name]
+        if symbols[symbol.casefold()] == 1:
+            aliases.append(symbol)
+        if not any(re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", answer, re.I) for alias in aliases):
+            return False, "complete leaderboard but answer omits a rank extreme or tie"
+    return True, "complete verified leaderboard with all extremes identified"
 
 
 def _rounded_key(row: Sequence[Any], digits: int) -> tuple:
@@ -406,6 +458,15 @@ def _business(
         return _detail("fail", "no reference result was available to compare against")
     if facts.final_result is None:
         return _detail("fail", "answer has no executed result behind it")
+    if case.rank_leaderboard_sql:
+        if facts.final_result.get("truncated") or response.result_truncated:
+            return _detail("fail", "rank comparison was truncated")
+        rows = facts.final_result.get("rows") or ()
+        if len(rows) > len(reference.rows):
+            matched, reason = _compare_rank_leaderboard(
+                reference, facts.final_result.get("columns") or (), rows, response.answer
+            )
+            return _detail("pass" if matched else "fail", reason)
     if case.allow_truncated_subset and facts.final_result.get("truncated"):
         matched, reason = is_truncated_subset(
             reference,
