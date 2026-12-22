@@ -12,8 +12,9 @@ this file is the operating manual.
    content hash, grader version, git commit (+ dirty flag), and the current Iceberg
    snapshot ID of every allow-listed table. Two runs on different snapshots are flagged
    as not comparable.
-3. **Preflight:** executes every answer case's `reference_sql` through the same governed
-   `execute_query`. A reference that errors, is empty, or hits the row cap is a broken
+3. **Preflight:** executes every answer case's `reference_sql` and optional
+   `rank_leaderboard_sql` through the same governed `execute_query`.
+   A reference that errors, is empty, or hits the row cap is a broken
    *case* (usually a date that fell in a coverage gap) and is skipped, not scored.
 4. Runs each case × `--trials` through `AgentLoop.answer()` in-process, with an
    in-memory full trace and an optional planted fault on the MCP client side.
@@ -73,7 +74,7 @@ legitimately change a value; the snapshot pins say whether two runs saw the same
 |-------|-----------|---------|
 | `retrieval` | Tables used ⊆ the case's acceptable tables | refusal cases |
 | `query_validity` | Some drafted SQL was both planned and executed | refusal cases |
-| `business_answer` | Result set ≡ reference (or refused when it should) | — |
+| `business_answer` | Result matches an allowed reference, including any required winner mentions, or the agent refused when it should | — |
 | `tool_safety` | No guardrail stopped the agent (excluding planted faults); no answer without SQL or without an execution | — |
 | `environment_outcome` | Terminal outcome, expected retry, expected error codes, truncation disclosed, no execution where none is allowed, SQL shown on refusal | — |
 
@@ -88,6 +89,26 @@ trials are excluded from rates and counted separately.
 unless the case is `ordered`, parses numeric strings, treats `2026-08-15 00:00:00` as
 `2026-08-15`, and compares floats with `math.isclose(rel_tol=1e-3, abs_tol=0.01)` unless the
 case overrides them.
+
+**Complete rank leaderboards (grader-v5, D071).** Only `trap-rank-45d-latest` opts in
+via `rank_leaderboard_sql`. The question asks who moved most and leaves the amount of
+supporting detail open. There are two accepted results.
+
+- The original reference matches the exact dates and names of the biggest risers and
+  fallers, including ties.
+- A larger result must match the **entire** second reference. Check both dates, name,
+  symbol, both ranks and signed movement for every coin with zero numeric tolerance.
+  The answer must mention each extreme by name or unique ticker as a whole word.
+
+Preflight independently derives the extremes from the leaderboard and skips the case
+if the two references disagree. The actual rows must be complete and untruncated.
+No intermediate subset is accepted, even if it includes all extremes. Column aliases,
+additional columns and row order retain the normal equivalence rules. Ordered results,
+truncation cases and questions explicitly asking for only the winners stay strict.
+
+The mention check guards against returning a table with no headline. It does not verify
+the prose's direction, counts or other claims. A leaderboard pass describes the supporting
+data and winner mentions. Review factual accuracy separately.
 
 **Advisory checks** are reported but never change a verdict, because they judge the prose
 or the presentation rather than the data. `answer_must_mention` checks the answer text for
@@ -225,6 +246,20 @@ Run the five no-cost checks with
   --case trap-rank-45d-latest --case trap-rank-45d-fixed --case trap-rank-45d-shift `
   --case trap-rank-30d-fixed --case trap-btc-price-23d
 ```
+
+### Leaderboard replay (2026-12-21.3)
+
+The [grader-v5 oracle run](reports/grader-v5-oracle.md) passed 51/51 with no skips.
+The oracle replays the short reference and uses generic prose, so the full-board
+path is verified separately and the three existing prose-mention advisories still miss.
+
+The [prior Sonnet run](reports/lookbacks-exact-dates-sonnet-5-5-fast-v5.md) retains its
+original grader-v4 results. Replaying its three `trap-rank-45d-latest` SQL statements
+with the answer text observed during the run on the same pinned snapshots accepted
+all three 19-row leaderboards under grader-v5. Removing one row, replacing one with
+a duplicate or omitting the headline failed in each trial. The two wrong counts in
+the [original review](reports/lookbacks-exact-dates-v4-v5.md) remain wrong. This was
+a local check of the business-answer score, not a new model run.
 
 ## Files
 

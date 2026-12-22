@@ -1330,3 +1330,19 @@ even though several other ranks differed.
 **Status** — Open. Keep the original baseline. A future case should explicitly ask for dates
 exactly 45 days apart and include both dates in the expected output, ideally on a snapshot
 where moving the start date changes the winners.
+
+## I51 — A complete leaderboard failed on row count while two prose errors went unscored
+
+**2026-12-21** · Found in the [PLAN v5 comparison](../ai_agent/eval/reports/lookbacks-exact-dates-v4-v5.md).
+
+The original 45-day question went from three refusals to three answers. All three
+still failed with `row count 19 != reference 2`. The agent identified both extremes
+and returned every matched coin. The old reference allowed only the two extremes.
+
+**Resolution** — D071 allows a separately verified full leaderboard for this question.
+Replaying the three saved queries against the same snapshots passed the new check.
+All nine negative controls failed as intended.
+
+**Still open** — Six coins held their rank. The three answers reported seven, six and
+five respectively. A correct table and a mention of each winner are insufficient to
+validate those counts. The original reports keep their original scores.

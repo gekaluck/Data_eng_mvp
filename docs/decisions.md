@@ -2928,3 +2928,24 @@ cache key includes the model.
 
 **Revisit if**: an eval run shows `fast` doing worse than its Sonnet 5 results, or answers start
 stopping at the token cap.
+
+## D071 — Allow a second exact reference for open-ended rank comparisons
+
+**2026-12-21** · Accepted for grader-v5 and golden set `2026-12-21.3` (I51).
+
+**Decision** — Keep exact row matching by default. The open-ended 45-day case can
+also accept a complete leaderboard. Execute both reference queries through MCP and
+verify that the full board yields the same extremes, including ties. Require all the
+leaderboard's dates, identities, ranks and signed moves, and a mention of every
+extreme by name or unique symbol. Only this case opts in. The agent is unchanged.
+
+**Why** — The user accepted either the winners alone or the complete comparison.
+Matching a subset of the returned rows would let duplicates, invented supporting data
+and arbitrary omissions through. A fixed row cap would also assume the same coins are
+tracked on every date. The second reference measures coverage at query time.
+
+**Alternatives** — Accepting any superset loses the guarantees above. Changing the
+question to demand only the winners removes the original planning regression case.
+
+**Revisit if** — More cases need other result shapes, or claim-level grading can verify
+the direction and counts in prose. The current mention check establishes presence only.

@@ -554,3 +554,10 @@ that mattered happened to hold the same ranks on both possible starting days. Be
 changing the agent, I made the dates part of the answer the eval checks. I also found
 a second example where the biggest rise is five places either way, but moving the start
 from August 20 to 21 switches the winner from Chainlink to Monero.
+
+After the planning change, the score stayed at 12/15. I nearly missed that the three
+refusals had become three answers with the right movers. The grader wanted two rows
+and the agent showed its work for all nineteen coins. Now the grader accepts either
+the exact winners or a complete comparison it can verify independently (D071). The
+next problem is in a sentence the user never asked for. How many coins held their
+rank? The same data produced three different counts in prose (I51).
