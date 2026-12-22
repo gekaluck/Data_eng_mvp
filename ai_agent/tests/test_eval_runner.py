@@ -2,9 +2,12 @@
 
 import asyncio
 import json
+import re
+from datetime import date, timedelta
 
 from ai_agent.eval.cases import GoldenCase, GoldenSet, load_golden_set
 from ai_agent.eval.faults import FaultInjectingGateway
+from ai_agent.eval.grading import ReferenceResult, compare_results
 from ai_agent.eval.oracle import (
     OracleProvider,
     oracle_view,
@@ -85,6 +88,49 @@ def test_checked_in_golden_set_loads_and_every_question_is_unique():
         if case.reference_sql:
             assert reference_columns(case.reference_sql)
             assert set(reference_tables(case.reference_sql)) <= set(case.acceptable_tables)
+
+
+def test_lookbacks_score_both_snapshot_dates_and_use_elapsed_days():
+    dev = {case.id: case for case in load_golden_set().select(splits=("dev",))}
+    fixed = {
+        "trap-rank-45d-fixed": ("2026-12-21", 45),
+        "trap-rank-45d-shift": ("2026-10-04", 45),
+        "trap-rank-30d-fixed": ("2026-12-21", 30),
+        "trap-btc-price-23d": ("2026-12-21", 23),
+    }
+    for case_id in (*fixed, "trap-rank-45d-latest"):
+        assert {"start_date", "end_date"} <= set(reference_columns(dev[case_id].reference_sql))
+    for case_id, (end, days) in fixed.items():
+        case = dev[case_id]
+        start = date.fromisoformat(end) - timedelta(days=days)
+        assert end in case.question and f"exactly {days} calendar days" in case.question
+        assert set(re.findall(r"DATE '(.*?)'", case.reference_sql)) == {start.isoformat(), end}
+
+
+def test_lookback_rejects_wrong_dates_even_when_both_movers_match():
+    # I50: the three saved trials all returned these names and moves starting Nov 7.
+    (case,) = load_golden_set().select(splits=("dev",), case_ids=("trap-rank-45d-fixed",))
+    columns = reference_columns(case.reference_sql)
+    assert columns == ("start_date", "end_date", "name", "gain")
+    movers = (("UNUS SED LEO", 5), ("Monero", -4))
+    rows = tuple(("2026-11-06", "2026-12-21", *move) for move in movers)
+    ref = ReferenceResult(columns=columns, rows=rows, truncated=False)
+    assert compare_results(ref, columns, rows)[0]
+    assert not compare_results(ref, ("name", "gain"), movers)[0]
+    for start, end in (("2026-11-07", "2026-12-21"), ("2026-11-06", "2026-12-20")):
+        shifted = tuple((start, end, *move) for move in movers)
+        assert not compare_results(ref, columns, shifted)[0]
+
+
+def test_lookback_rejects_shifted_winner_even_with_correct_dates_and_gains():
+    (case,) = load_golden_set().select(splits=("dev",), case_ids=("trap-rank-45d-shift",))
+    columns = reference_columns(case.reference_sql)
+    assert columns == ("start_date", "end_date", "name", "gain")
+    dates = ("2026-08-20", "2026-10-04")
+    rows = ((*dates, "Chainlink", 5), (*dates, "Rain", -6))
+    ref = ReferenceResult(columns=columns, rows=rows, truncated=False)
+    # Aug 21 gives Monero the same five-place gain. Correct labels alone cannot pass.
+    assert not compare_results(ref, columns, ((*dates, "Monero", 5), rows[1]))[0]
 
 
 def test_oracle_run_scores_every_conclusive_case_and_pins_the_run():
@@ -179,8 +225,6 @@ LOCAL_GOLD_COVERAGE = ("2026-01-14", "2026-12-21")
 
 
 def test_case_dates_stay_inside_local_gold_coverage():
-    import re
-
     first, last = LOCAL_GOLD_COVERAGE
     for case in load_golden_set().cases:
         text = " ".join(filter(None, (case.question, case.reference_sql, case.probe_sql)))

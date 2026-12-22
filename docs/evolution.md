@@ -546,3 +546,11 @@ The automatic commentary went back behind a button until it has earned its place
 
 The coin panel then got a period picker of its own (D069). It was meant as the last Market
 feature, and it was cheap because the endpoint had taken a window from the start.
+
+Changing “30 days ago” to “45 days ago” in Ask exposed two different problems. The
+planner refused to calculate a change it could derive (I49). When given an end date, it
+answered and passed three times, starting a day late every time (I50). The two coins
+that mattered happened to hold the same ranks on both possible starting days. Before
+changing the agent, I made the dates part of the answer the eval checks. I also found
+a second example where the biggest rise is five places either way, but moving the start
+from August 20 to 21 switches the winner from Chainlink to Monero.

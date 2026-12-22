@@ -163,14 +163,6 @@ ties. Both end on 2026-12-21. Only the 30-day change has a dedicated column. Bot
 derive ranks from daily observations matched by coin ID. The Bitcoin case asks for a 23-day
 percentage change to test another metric. The 17 held-out questions are unchanged.
 
-Run just these four with the no-cost oracle. For an approved model run, replace
-`--provider oracle` with `--provider claude --trials 3`.
-
-```powershell
-.venv\Scripts\python.exe -m ai_agent.eval run --provider oracle --profile fast --split dev `
-  --case trap-rank-45d-latest --case trap-rank-45d-fixed --case trap-rank-30d-fixed --case trap-btc-price-23d
-```
-
 The [oracle](reports/lookbacks-oracle.md) passed 4/4. On the same Iceberg snapshots,
 [Sonnet 5.5 Fast](reports/lookbacks-sonnet-5-5-fast.md) passed 9/12 by result equivalence
 with prompt `agent-loop-v4` and grader-v4. All trials were conclusive. This is a targeted
@@ -186,6 +178,35 @@ baseline for four questions, not an estimate across the full dev set.
 Only 6/12 met the reference's exact date convention on inspection. The fixed question
 changes both the date wording and the output instructions. These trials cannot isolate
 which change prevented refusal. See the [trial SQL and refusals](reports/lookbacks-sonnet-5-5-fast.json).
+
+### Exact comparison dates (2026-12-21.2)
+
+All five lookback references now return the observed start and end dates on each row.
+The existing business-answer check requires both date values. A missing date column or
+an endpoint one day off fails even if the winners and changes match. This checks the
+returned evidence. It cannot establish which rows a query used if it supplies literal
+date labels and happens to get the same answer.
+
+The four fixed questions explicitly ask for both dates exactly N calendar days apart.
+The original Ask question stays verbatim to preserve the planning test. Its result must
+also include the dates, so distinguish missing date evidence from a refusal when reviewing
+a failure. Missing reference dates still cause a preflight skip.
+
+The two fixed 45-day cases catch different errors.
+
+| End date | Exact start | Start one day late | What catches the error |
+|---|---|---|---|
+| 2026-12-21 | Nov 6, UNUS SED LEO +5 | Nov 7, UNUS SED LEO +5 | Start date. Replaying all three saved I50 queries failed this check. |
+| 2026-10-04 | Aug 20, Chainlink +5 | Aug 21, Monero +5 | Winner's name, even if the dates are labelled correctly. Rain fell six places in both. |
+
+The earlier reports preserve the original questions and scores. A fresh model run on
+this version would establish a separate baseline. Run the five no-cost checks with
+
+```powershell
+.venv\Scripts\python.exe -m ai_agent.eval run --provider oracle --profile fast --split dev `
+  --case trap-rank-45d-latest --case trap-rank-45d-fixed --case trap-rank-45d-shift `
+  --case trap-rank-30d-fixed --case trap-btc-price-23d
+```
 
 ## Files
 

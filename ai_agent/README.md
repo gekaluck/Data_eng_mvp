@@ -5,7 +5,7 @@
 > are exposed over MCP stdio and loopback streamable HTTP. A separate loopback FastAPI
 > service turns one natural-language question into an answer or visible refusal. It also
 > writes a complete ordered local trace by default. A golden-set eval harness (`eval/`)
-> scores the loop on 33 dev and 17 held-out cases, including planted faults. See `eval/README.md`.
+> scores the loop on 34 dev and 17 held-out cases, including planted faults. See `eval/README.md`.
 
 ## Purpose
 
