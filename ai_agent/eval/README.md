@@ -199,8 +199,9 @@ The two fixed 45-day cases catch different errors.
 | 2026-12-21 | Nov 6, UNUS SED LEO +5 | Nov 7, UNUS SED LEO +5 | Start date. Replaying all three saved I50 queries failed this check. |
 | 2026-10-04 | Aug 20, Chainlink +5 | Aug 21, Monero +5 | Winner's name, even if the dates are labelled correctly. Rain fell six places in both. |
 
-The earlier reports preserve the original questions and scores. A fresh model run on
-this version would establish a separate baseline. Run the five no-cost checks with
+The [exact-date oracle run](reports/lookbacks-exact-dates-oracle.md) passed 5/5.
+The earlier reports preserve the original scores. A fresh model run on this version
+would establish a separate baseline. Run the five no-cost checks with
 
 ```powershell
 .venv\Scripts\python.exe -m ai_agent.eval run --provider oracle --profile fast --split dev `
