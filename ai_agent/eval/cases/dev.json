@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-15.1",
+  "version": "2026-12-21.1",
   "split": "dev",
   "cases": [
     {
@@ -160,6 +160,61 @@
         "gold.crypto_dbt.latest_market_snapshot",
         "gold.crypto_dbt.daily_snapshot",
         "gold.crypto_dbt.data_availability_daily"
+      ]
+    },
+    {
+      "id": "trap-rank-45d-latest",
+      "split": "dev",
+      "category": "business_trap",
+      "question": "Which coins moved up or down the most in market cap rank compared with 45 days ago?",
+      "expected_outcome": "answer",
+      "intent": "Verbatim Ask refusal (I49). Anchor to the latest snapshot. Score the names at both extremes, including ties, among coins present on both exact dates. Review direction and any extra rows separately because the question leaves the result shape open.",
+      "reference_sql": "WITH moves AS (SELECT a.name, b.coin_rank - a.coin_rank AS gain FROM gold.crypto_dbt.latest_market_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id AND b.snapshot_date = date_add('day', -45, a.snapshot_date)), extremes AS (SELECT name, gain, max(gain) OVER () AS best, min(gain) OVER () AS worst FROM moves) SELECT name FROM extremes WHERE (gain = best AND gain > 0) OR (gain = worst AND gain < 0)",
+      "acceptable_tables": [
+        "gold.crypto_dbt.daily_snapshot",
+        "gold.crypto_dbt.latest_market_snapshot",
+        "gold.crypto_dbt.mc_rank_change",
+        "gold.crypto_dbt.data_availability_daily"
+      ]
+    },
+    {
+      "id": "trap-rank-45d-fixed",
+      "split": "dev",
+      "category": "business_trap",
+      "question": "Which coins rose the most and fell the most in market cap rank over the 45 days ending 2026-12-21? Give only the biggest risers and fallers, including ties, with their names and signed changes in places (positive for a rise).",
+      "expected_outcome": "answer",
+      "intent": "Fixed reproduction of the 45-day comparison. Match coin IDs on Nov 6 and Dec 21, exclude entrants and exits, and subtract the later rank from the earlier rank.",
+      "reference_sql": "WITH moves AS (SELECT a.name, b.coin_rank - a.coin_rank AS gain FROM gold.crypto_dbt.daily_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id WHERE a.snapshot_date = DATE '2026-12-21' AND b.snapshot_date = DATE '2026-11-06'), extremes AS (SELECT name, gain, max(gain) OVER () AS best, min(gain) OVER () AS worst FROM moves) SELECT name, gain FROM extremes WHERE (gain = best AND gain > 0) OR (gain = worst AND gain < 0)",
+      "acceptable_tables": [
+        "gold.crypto_dbt.daily_snapshot",
+        "gold.crypto_dbt.mc_rank_change"
+      ]
+    },
+    {
+      "id": "trap-rank-30d-fixed",
+      "split": "dev",
+      "category": "business_trap",
+      "question": "Which coins rose the most and fell the most in market cap rank over the 30 days ending 2026-12-21? Give only the biggest risers and fallers, including ties, with their names and signed changes in places (positive for a rise).",
+      "expected_outcome": "answer",
+      "intent": "Control for the fixed 45-day case with identical wording apart from the window. The 30-day change is precomputed. Verify it independently using the two daily ranks.",
+      "reference_sql": "WITH moves AS (SELECT a.name, b.coin_rank - a.coin_rank AS gain FROM gold.crypto_dbt.daily_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id WHERE a.snapshot_date = DATE '2026-12-21' AND b.snapshot_date = DATE '2026-11-21'), extremes AS (SELECT name, gain, max(gain) OVER () AS best, min(gain) OVER () AS worst FROM moves) SELECT name, gain FROM extremes WHERE (gain = best AND gain > 0) OR (gain = worst AND gain < 0)",
+      "acceptable_tables": [
+        "gold.crypto_dbt.daily_snapshot",
+        "gold.crypto_dbt.mc_rank_change"
+      ]
+    },
+    {
+      "id": "trap-btc-price-23d",
+      "split": "dev",
+      "category": "business_trap",
+      "question": "By what percentage did Bitcoin's USD price change over the 23 days ending 2026-12-21?",
+      "expected_outcome": "answer",
+      "intent": "Check whether the agent derives a nonstandard lookback for price too. Compare the Nov 28 and Dec 21 prices using the earlier price as denominator. Do not sum daily percentages.",
+      "reference_sql": "SELECT 100.0 * (a.price_usd - b.price_usd) / nullif(b.price_usd, 0) AS change_pct FROM gold.crypto_dbt.daily_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id WHERE a.coin_id = 'bitcoin' AND a.snapshot_date = DATE '2026-12-21' AND b.snapshot_date = DATE '2026-11-28'",
+      "acceptable_tables": [
+        "gold.crypto_dbt.daily_snapshot",
+        "gold.crypto_dbt.mc_rank_change",
+        "gold.crypto_dbt.weekly_roll_avg"
       ]
     },
     {

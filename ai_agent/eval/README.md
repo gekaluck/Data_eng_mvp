@@ -63,7 +63,7 @@ checks or the loop. `heldout.json` is scored and reported, never used to pick a 
 or editing cases bumps `version`; a held-out case that was used to diagnose a failure moves
 to `dev` in the next version and is replaced.
 
-Questions use fixed historical dates, so answers do not move as daily capture adds data.
+Most questions use fixed historical dates. Latest-snapshot questions move with new captures.
 Ground truth is re-executed each run rather than frozen, because a dbt rebuild can
 legitimately change a value; the snapshot pins say whether two runs saw the same data.
 
@@ -149,6 +149,27 @@ filled `columns` on its charts, and `check_result_view` then allowed column orde
 only. That rule was stricter than it needed to be, so `columns` now orders the table under
 any view. A replay of the three questions after the fix kept all three views. The full run
 has not been repeated on the fixed check.
+
+### Custom lookbacks (2026-12-21.1)
+
+Four dev cases reproduce a Fast refusal (I49). `trap-rank-45d-latest` keeps the exact
+question. Its reference uses the latest available snapshot and the day exactly 45 calendar
+days earlier. A missing comparison date produces an empty reference and a preflight skip.
+The grader expects one name per tied extreme. Inspect the SQL and answer for direction,
+symbols, and longer leaderboards before interpreting a mismatch as a reasoning error.
+
+The fixed 45-day and 30-day questions explicitly request names and signed moves, including
+ties. Both end on 2026-12-21. Only the 30-day change has a dedicated column. Both references
+derive ranks from daily observations matched by coin ID. The Bitcoin case asks for a 23-day
+percentage change to test another metric. The 17 held-out questions are unchanged.
+
+Run just these four with the no-cost oracle. For an approved model run, replace
+`--provider oracle` with `--provider claude --trials 3`.
+
+```powershell
+.venv\Scripts\python.exe -m ai_agent.eval run --provider oracle --profile fast --split dev `
+  --case trap-rank-45d-latest --case trap-rank-45d-fixed --case trap-rank-30d-fixed --case trap-btc-price-23d
+```
 
 ## Files
 

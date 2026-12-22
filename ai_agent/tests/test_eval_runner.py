@@ -174,8 +174,8 @@ def test_all_zero_reference_is_skipped_unless_the_case_allows_it():
 
 # Local Gold coverage when the set was written (I22). A case dated outside it measures
 # the pipeline's lag, not the agent. Move the upper bound only after Gold has caught up.
-# Raised from 2026-08-10 for golden set 2026-12-15.1 (D057): Gold ran to 2026-12-14 then.
-LOCAL_GOLD_COVERAGE = ("2026-01-14", "2026-12-14")
+# The lookback baseline (I49) verified Gold through 2026-12-21.
+LOCAL_GOLD_COVERAGE = ("2026-01-14", "2026-12-21")
 
 
 def test_case_dates_stay_inside_local_gold_coverage():

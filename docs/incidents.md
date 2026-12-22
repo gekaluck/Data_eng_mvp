@@ -1297,3 +1297,18 @@ hit this, because its facts already say "last 14 days".
 
 **Lesson**: whatever the model may quote has to be where the check looks. A rejection shown to the
 reader as "not shown" is worth reading: here the check was wrong, not the model.
+
+## I49 — Ask refused a 45-day rank comparison before querying the data
+
+**2026-12-21** · Reproduced in the UI, recorded for evaluation. Agent behavior unchanged.
+
+Fast (Sonnet 5.5, agent-loop-v4) said rank changes were available only for 14 and 30 days.
+The request trace ends at PLAN after schema discovery. The planner treated the two stored
+changes as a limit on comparisons even though it identified daily ranks in its explanation.
+
+A read-only query through the same Fast MCP tools matched 19 coins across Nov 6 and Dec 21.
+UNUS SED LEO rose from 17 to 12 and Monero fell from 12 to 16. Cardano and Ethena USDe each
+appeared on only one date. The SQL guardrail accepted the comparison.
+
+**Status** — Open. Golden set `2026-12-21.1` adds the original wording, two fixed rank
+comparisons and a price comparison. Measure the current behavior before changing the agent.
