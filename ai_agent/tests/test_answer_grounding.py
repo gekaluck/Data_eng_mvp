@@ -295,6 +295,43 @@ def test_top_n_and_date_caveats_require_evidence():
     assert not supported_caveat("The two dates are 44 days apart.", facts, sql)
 
 
+def test_dated_count_requires_all_members_ranks_and_consistent_examples():
+    text = (
+        "6 coins held the same market cap rank from 2026-11-07 to 2026-12-22: "
+        "Bitcoin (1), Ethereum (2), Tether USDt (3), Solana (7), TRON (8) and Lido Staked ETH (10). "
+        "The other 13 of the 19 coins present on both dates changed rank, "
+        "for example USDC moved from 6 to 4 and Monero from 12 to 16."
+    )
+    assert _ask(text)[0].answer == text
+    for before, after in [
+        ("6 coins", "7 coins"),
+        ("11-07", "11-06"),
+        ("Ethereum (2)", "Bitcoin (1)"),
+        ("TRON (8)", "TRON (7)"),
+        ("Solana (7), ", ""),
+        ("other 13", "other 12"),
+        ("19 coins", "20 coins"),
+        ("6 to 4", "4 to 6"),
+    ]:
+        assert _ask(text.replace(before, after))[0].answer == VERIFIED
+
+
+def test_alternate_rank_columns_retain_winners_and_check_row_counts():
+    columns = (
+        "comparison_snapshot_date",
+        *COLUMNS[1:3],
+        "past_coin_rank",
+        *COLUMNS[4:],
+    )
+    facts = evidence_for(columns, ROWS, False)
+    assert facts.summary == VERIFIED
+    caveat = "Only coins present on both 2026-11-07 and 2026-12-22 are included; the result has 19 rows."
+    assert supported_caveat(caveat, facts, None)
+    for old, new in [("19 rows", "18 rows"), ("11-07", "11-08")]:
+        assert not supported_caveat(caveat.replace(old, new), facts, None)
+    assert not supported_caveat("Bitcoin has 19 rows.", facts, None)
+
+
 def test_rounded_price_claim_checks_filter_dates_units_sign_and_denominator():
     columns = (
         "start_date",
@@ -307,6 +344,9 @@ def test_rounded_price_claim_checks_filter_dates_units_sign_and_denominator():
     text = "Bitcoin's USD price fell about 12.35% between the two snapshot dates: from $1,000.00 on 2026-11-07 to $876.54 on 2026-12-22 (45 calendar days apart)."
     sql = "SELECT * FROM t WHERE coin_id='bitcoin'"
     assert supported_answer(text, facts, sql)
+    precise = text.replace("12.35%", "12.35% (-12.3457%)")
+    assert supported_answer(precise, facts, sql)
+    assert not supported_answer(precise.replace("-12.3457", "+12.3457"), facts, sql)
     for before, after in [
         ("Bitcoin", "Ethereum"),
         ("fell", "rose"),

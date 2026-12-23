@@ -1404,3 +1404,10 @@ of coins and ranks. The advisory failed all six because the wording fell outside
 its grammar. The fallback replaced 20 of 21 drafts, once losing the winners
 because the query used unfamiliar date and rank aliases. Keep these examples
 for offline regression checks. The validator and original scores are unchanged.
+
+**Follow-up (v8)** — Check the dated total, every named coin and rank, the
+changed count and any example transitions against the rows. Recognize
+`comparison_snapshot_date` and `past_coin_rank` when reconstructing winners.
+The offline replay now recognizes all six counts. One inconsistent draft still
+requires replacement. Keep the original drafts alongside altered negative
+examples so accepting a paraphrase cannot silently excuse an arithmetic error.

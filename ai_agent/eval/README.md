@@ -107,7 +107,7 @@ No intermediate subset is accepted, even if it includes all extremes. Column ali
 additional columns and row order retain the normal equivalence rules. Ordered results,
 truncation cases and questions explicitly asking for only the winners stay strict.
 
-**Answer grounding (grader-v7, D073).** Evaluate the displayed explanation against the
+**Answer grounding (grader-v8, D073 grounding).** Evaluate the displayed explanation against the
 last executed rows in the trace. This matters when an accepted leaderboard has more
 rows than the short reference. Rebuild the evidence and check the full statement,
 including coin identity, direction, dates, rank values, ties and rounded USD
@@ -318,6 +318,14 @@ The [fresh seven-case blind run](reports/lookbacks-v7-blind-review.md) passed
 20/21. All six counting drafts were correct on review even though the count
 advisory marked them incorrect (I54). See the review for the combined results
 after resuming six interrupted trials.
+
+With v8, the offline replay of those 21 drafts retained 20 answers and 55 of
+58 caveats. All six counting drafts passed the advisory. One draft listed seven
+one-place movers but claimed six. Its replacement now names both winners.
+All 21 displayed responses passed against the recorded references, and all 63
+edits to dates, figures or extra claims triggered replacement. These examples
+guided the changes, so this measures regression coverage on known wording.
+The original blind scores stand.
 
 ## Files
 

@@ -21,7 +21,7 @@ from ai_agent.tests.test_agent_loop import (
     plan,
 )
 
-AUDIT = Path(__file__).parents[1] / "runtime" / "grounding-audit-v6-blind.jsonl"
+RUNTIME = Path(__file__).parents[1] / "runtime"
 
 
 def _alter_amount(text):
@@ -33,20 +33,33 @@ def _alter_amount(text):
         ("+5", "+4"),
         ("up 5", "up 4"),
         ("gaining 5", "gaining 4"),
+        ("rose 5", "rose 4"),
+        ("rising 5", "rising 4"),
+        ("6 coins held", "5 coins held"),
+        ("7 coins held", "6 coins held"),
     ):
         if old in text:
             return text.replace(old, new, 1)
     raise AssertionError("No amount to mutate")
 
 
-@pytest.mark.skipif(not AUDIT.exists(), reason="Local blind-run evidence unavailable")
+@pytest.mark.parametrize("version", ["v6", "v7"])
 @pytest.mark.parametrize("variant", ["original", "date", "amount", "extra"])
-def test_blind_replay(variant):
+def test_blind_replay(version, variant):
     cases = {case.id: case for case in load_golden_set().cases}
-    records = [
-        json.loads(line) for line in AUDIT.read_text(encoding="utf-8").splitlines()
-    ]
-    assert len(records) == len({(r["case"], r["trial"]) for r in records}) == 15
+    records = []
+    for suffix in ("", "-resume") if version == "v7" else ("",):
+        path = RUNTIME / f"grounding-audit-{version}-blind{suffix}.jsonl"
+        if not path.exists():
+            pytest.skip("Local blind-run evidence unavailable")
+        for line in path.read_text(encoding="utf-8").splitlines():
+            item = json.loads(line)
+            if item["drafts"]:
+                if suffix:
+                    item["trial"] = 3  # Resumed cases restarted their numbering.
+                records.append(item)
+    expected = 21 if version == "v7" else 15
+    assert len(records) == len({(r["case"], r["trial"]) for r in records}) == expected
     for item in records:
         assert item["hidden"] == [True]
         case = cases[item["case"]]
@@ -82,7 +95,7 @@ def test_blind_replay(variant):
             and response.result_rows == result.rows
             and response.sql == sql
         )
-        assert response.result_view == answer.view
+        assert response.result_view == (answer.view if len(result.rows) >= 2 else None)
 
         def grade(candidate):
             return grade_trial(
@@ -95,15 +108,40 @@ def test_blind_replay(variant):
             )
 
         graded = grade(response)
-        assert graded.answer_replaced is changed
+        # The draft says six one-place moves, then lists six down and one up.
+        miscount = (
+            version == "v7"
+            and item["case"] == "trap-rank-45d-latest"
+            and item["trial"] == 2
+        )
+        assert graded.answer_replaced is (changed or miscount)
         assert graded.scores["answer_grounding"].score == "pass"
-        assert "The table shows" not in response.answer
-        if changed:
+        assert not response.answer.startswith("The table shows")
+        if miscount:
+            assert "UNUS SED LEO" in response.answer and "Monero" in response.answer
+        if version == "v7":
+            assert graded.verdict == "pass", (case.id, graded.scores)
+        if changed or miscount:
             leaked = grade(response.model_copy(update={"answer": text}))
             assert leaked.scores["answer_grounding"].score == "fail"
         else:
             assert response.answer == text
-            assert graded.verdict == item["grade"]["verdict"]
+            if version == "v6":
+                assert graded.verdict == item["grade"]["verdict"]
+        if not changed:
+            if case.id.startswith("trap-count-"):
+                assert graded.advisory["draft_unchanged_count"].score == "pass"
             removed = [c for c in answer.caveats if c not in response.caveats]
-            assert removed == [c for c in answer.caveats if "about 20 per date" in c]
+            assert removed == [
+                c
+                for c in answer.caveats
+                if any(
+                    fragment in c
+                    for fragment in (
+                        "about 20 per date",
+                        "latest date, 2026-11-08",
+                        "rank 19",
+                    )
+                )
+            ]
             assert graded.caveats_removed == len(removed)

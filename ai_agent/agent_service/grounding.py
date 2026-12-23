@@ -69,6 +69,7 @@ def _period(records: list[dict[str, Any]]) -> tuple[date, date] | None:
         "prior_date",
         "prior_date_value",
         "comparison_date",
+        "comparison_snapshot_date",
         "earlier_snapshot_date",
         "prior_snapshot_date",
         "start_snapshot_date",
@@ -107,6 +108,7 @@ def _rank_moves(records: list[dict[str, Any]]) -> tuple[Move, ...]:
     prior = column(
         "prior_rank",
         "prior_coin_rank",
+        "past_coin_rank",
         "earlier_rank",
         "earlier_coin_rank",
         "start_rank",
