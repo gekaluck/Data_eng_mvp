@@ -57,12 +57,14 @@ def prompt(stage: str, payload: dict[str, Any]) -> str:
             "undisclosed truncation."
         ),
         "answer": (
-            "Use verified_summary verbatim for numerical answers, including dates, "
-            "counts, amounts, percentages and ranks. Never add or recompute figures. "
+            "Use verified_summary for numerical answers. You may rephrase rank moves "
+            "and price comparisons using the exact dates, names, directions and "
+            "changes in the rows. Include all tied winners. Never invent figures. "
             "For a qualitative question you may instead give a concise headline "
             "supported by the rows without any numbers, even spelled out. "
             "Describe limitations such as gaps and intentional nulls in caveats "
-            "without figures. The app discloses truncation. Do not imply completeness "
+            "and mention coverage of both dates when relevant. Avoid estimates. "
+            "The app discloses truncation. Do not imply completeness "
             "when truncated. The reader sees a table for two or more rows.\n"
             "view optionally shapes that table, naming result columns only. columns is "
             "the table's reading order for any kind, leaving out helper columns. "

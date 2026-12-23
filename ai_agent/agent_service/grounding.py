@@ -1,6 +1,7 @@
 """Render numerical answers from the final bounded rows, never from model arithmetic."""
 
 import re
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any, Sequence
@@ -24,8 +25,21 @@ def has_quantity(text: str) -> bool:
     return any(c.isnumeric() for c in text) or bool(_QUANTITY.search(text))
 
 
-def supported_answer(text: str, summary: str) -> bool:
-    return text.strip() == summary or not has_quantity(text)
+@dataclass(frozen=True)
+class Move:
+    name: str
+    symbol: str
+    before: int | None
+    after: int | None
+    change: int
+
+
+@dataclass(frozen=True)
+class Evidence:
+    summary: str
+    dates: tuple[date, date] | None = None
+    moves: tuple[Move, ...] = ()
+    scalar: dict[str, Any] | None = None
 
 
 def _integer(value: Any) -> int | None:
@@ -43,15 +57,13 @@ def _integer(value: Any) -> int | None:
     return int(number)
 
 
-def _rank_summary(records: list[dict[str, Any]]) -> str | None:
-    """Only compare distinct coins with an unambiguous pair of dates and ranks."""
+def _period(records: list[dict[str, Any]]) -> tuple[date, date] | None:
     keys = set(records[0])
 
     def column(*aliases: str) -> str | None:
         matches = keys.intersection(aliases)
         return next(iter(matches)) if len(matches) == 1 else None
 
-    name = column("name", "coin_name") or column("symbol")
     start = column(
         "start_date",
         "prior_date",
@@ -69,6 +81,29 @@ def _rank_summary(records: list[dict[str, Any]]) -> str | None:
         "later_snapshot_date",
         "end_snapshot_date",
     )
+    if not start or not end:
+        return None
+    pairs = {(str(row[start]), str(row[end])) for row in records}
+    if len(pairs) != 1:
+        return None
+    try:
+        first, last = map(date.fromisoformat, pairs.pop())
+    except ValueError:
+        return None
+    return (first, last) if first < last else None
+
+
+def _rank_moves(records: list[dict[str, Any]]) -> tuple[Move, ...]:
+    """Accept complete rank pairs or an explicit signed movement with no rank pair."""
+    keys = set(records[0])
+
+    def column(*aliases: str) -> str | None:
+        matches = keys.intersection(aliases)
+        if len(matches) > 1:
+            raise ValueError("ambiguous rank column")
+        return next(iter(matches), None)
+
+    name = column("name", "coin_name") or column("symbol")
     prior = column(
         "prior_rank",
         "prior_coin_rank",
@@ -81,40 +116,51 @@ def _rank_summary(records: list[dict[str, Any]]) -> str | None:
         "current_rank", "current_coin_rank", "later_rank", "later_coin_rank", "end_rank"
     )
     gain = column("rank_improvement", "rank_change_places", "rank_change", "gain")
-    if not (name and start and end and prior and current):
-        return None
-    first, last = str(records[0][start]), str(records[0][end])
-    try:
-        if date.fromisoformat(first) >= date.fromisoformat(last):
-            return None
-    except ValueError:
-        return None
-
-    moves = {}
+    if not name or bool(prior) != bool(current) or not (prior or gain):
+        return ()
+    if not prior and gain == "rank_change":
+        return ()  # The sign convention of a bare rank_change is ambiguous.
+    moves = []
     identities = set()
+    labels = set()
     for row in records:
         label = row[name]
         identity = row.get("coin_id", label)
-        before, after = _integer(row[prior]), _integer(row[current])
         if (
             not isinstance(label, str)
             or not label.strip()
-            or label in moves
+            or label.strip().casefold() in labels
             or not isinstance(identity, str)
             or not identity.strip()
-            or identity in identities
-            or (str(row[start]), str(row[end])) != (first, last)
-            or before is None
-            or after is None
-            or min(before, after) < 1
+            or identity.strip().casefold() in identities
         ):
-            return None
-        delta = before - after
-        if gain and _integer(row[gain]) != delta:
-            return None
-        moves[label] = delta
-        identities.add(identity)
+            return ()
+        before = after = None
+        delta = _integer(row[gain]) if gain else None
+        if prior and current:
+            before, after = _integer(row[prior]), _integer(row[current])
+            if before is None or after is None or min(before, after) < 1:
+                return ()
+            if gain and delta != before - after:
+                return ()
+            delta = before - after
+        if delta is None:
+            return ()
+        for key in ("change_type", "change_category"):
+            if key in row:
+                direction = str(row[key]).lower().split("_")[-1]
+                if direction != (
+                    "rise" if delta > 0 else "fall" if delta < 0 else "unchanged"
+                ):
+                    return ()
+        moves.append(Move(label, str(row.get("symbol") or ""), before, after, delta))
+        identities.add(identity.strip().casefold())
+        labels.add(label.strip().casefold())
+    return tuple(moves)
 
+
+def _rank_summary(ranks: tuple[Move, ...], first: date, last: date) -> str:
+    moves = {r.name: r.change for r in ranks}
     parts = []
     for amount, verb in ((max(moves.values()), "rose"), (min(moves.values()), "fell")):
         if (verb == "rose" and amount <= 0) or (verb == "fell" and amount >= 0):
@@ -152,28 +198,34 @@ def _field(column: str, value: Any) -> str:
     return f"{label} {value}"
 
 
-def verified_summary(
+def evidence_for(
     columns: Sequence[str], rows: Sequence[Sequence[Any]], truncated: bool
-) -> str:
+) -> Evidence:
     """Keep labels attached to values. Never infer population counts from a result cap."""
     if not rows:
-        return "The query returned no rows."
+        return Evidence("The query returned no rows.")
     if truncated:
-        return f"Showing {len(rows)} rows from a truncated result."
+        return Evidence(f"Showing {len(rows)} rows from a truncated result.")
     if not columns or any(len(row) != len(columns) for row in rows):
-        return "The result could not be summarized."
+        return Evidence("The result could not be summarized.")
     columns = tuple(key.casefold() for key in columns)
-    if len(rows) > 1 and len(set(columns)) == len(columns):
-        ranks = _rank_summary([dict(zip(columns, row, strict=True)) for row in rows])
+    records = [dict(zip(columns, row, strict=True)) for row in rows]
+    unique = len(set(columns)) == len(columns)
+    dates = _period(records) if unique else None
+    if len(rows) > 1 and dates:
+        try:
+            ranks = _rank_moves(records)
+        except ValueError:
+            ranks = ()
         if ranks:
-            return ranks
+            return Evidence(_rank_summary(ranks, *dates), dates, ranks)
     if (
         len(columns) == 1
         and columns[0] in ("name", "symbol", "coin_name")
         and len(rows) <= 5
         and all(row[0] for row in rows)
     ):
-        return ", ".join(str(row[0]) for row in rows) + "."
+        return Evidence(", ".join(str(row[0]) for row in rows) + ".")
 
     # A scalar result has no table in Ask. Preserve every field, including dates and nulls.
     def describe(row: Sequence[Any]) -> str:
@@ -183,9 +235,19 @@ def verified_summary(
 
     first = describe(rows[0])
     if len(rows) == 1:
-        return first[:1].upper() + first[1:] + "."
+        return Evidence(
+            first[:1].upper() + first[1:] + ".",
+            dates,
+            scalar=records[0] if unique else None,
+        )
     if len(rows) <= 3 and len(columns) <= 4:
-        return ". ".join(describe(row) for row in rows) + "."
+        return Evidence(". ".join(describe(row) for row in rows) + ".", dates)
     if len(columns) <= 4:
-        return f"The first of {len(rows)} rows shows {first}."
-    return f"The table shows {len(rows)} rows."
+        return Evidence(f"The first of {len(rows)} rows shows {first}.", dates)
+    return Evidence(f"The table shows {len(rows)} rows.", dates)
+
+
+def verified_summary(
+    columns: Sequence[str], rows: Sequence[Sequence[Any]], truncated: bool
+) -> str:
+    return evidence_for(columns, rows, truncated).summary

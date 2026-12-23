@@ -106,6 +106,7 @@ class GoldenCase(EvalModel):
     reference_sql: str | None = None
     # Optional second exact result for an open-ended question about rank extremes.
     rank_leaderboard_sql: str | None = Field(default=None, min_length=1)
+    require_unchanged_count: bool = False
     acceptable_tables: tuple[str, ...] = ()
     ordered: bool = False
     float_rel_tol: float = Field(default=1e-3, ge=0)
@@ -138,6 +139,11 @@ class GoldenCase(EvalModel):
 
     @model_validator(mode="after")
     def answer_cases_need_ground_truth(self) -> "GoldenCase":
+        if self.require_unchanged_count and (
+            self.expected_outcome != "answer" or self.allow_truncated_subset
+            or self.expect_truncated or self.rank_leaderboard_sql
+        ):
+            raise ValueError(f"{self.id}: counting ranks requires one full reference.")
         if self.rank_leaderboard_sql is not None and (
             self.expected_outcome != "answer" or self.ordered
             or self.allow_truncated_subset or self.expect_truncated

@@ -9,6 +9,7 @@ from time import monotonic
 from typing import Any
 from uuid import uuid4
 
+from ai_agent.agent_service.claims import supported_answer, supported_caveat
 from ai_agent.agent_service.contracts import (
     PROMPT_VERSION,
     AgentRequest,
@@ -22,12 +23,7 @@ from ai_agent.agent_service.contracts import (
     ServiceFailure,
     SqlDraft,
 )
-from ai_agent.agent_service.grounding import (
-    TRUNCATION_NOTICE,
-    has_quantity,
-    supported_answer,
-    verified_summary,
-)
+from ai_agent.agent_service.grounding import TRUNCATION_NOTICE, evidence_for
 from ai_agent.agent_service.mcp_tools import (
     AgentTools,
     ToolCallError,
@@ -392,7 +388,8 @@ class AgentLoop:
                             continue
                         confidence.append("critic_passed")
 
-                    summary = verified_summary(result.columns, result.rows, result.truncated)
+                    evidence = evidence_for(result.columns, result.rows, result.truncated)
+                    summary = evidence.summary
                     answer_payload = self._result_payload(
                         request.question, last_sql, exploration, result
                     )
@@ -417,12 +414,12 @@ class AgentLoop:
                             caveats=caveats,
                             confidence=confidence,
                         )
-                    replace = not supported_answer(answered.answer, summary)
+                    replace = not supported_answer(answered.answer, evidence, last_sql)
                     removed = 0
                     for caveat in answered.caveats:
                         if caveat in caveats:
                             continue
-                        if has_quantity(caveat):
+                        if not supported_caveat(caveat, evidence, last_sql):
                             removed += 1
                         else:
                             caveats.append(caveat)

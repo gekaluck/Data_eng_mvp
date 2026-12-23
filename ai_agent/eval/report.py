@@ -46,7 +46,13 @@ def summarize(trials: list[dict[str, Any]]) -> dict[str, Any]:
         for case_id, verdicts in sorted(by_case.items())
     }
 
+    observed = [t for t in conclusive if t.get("answer_replaced") is not None
+                and t.get("caveats_removed") is not None]
     return {
+        "observed_drafts": len(observed),
+        "answer_replacement_rate": _rate(sum(t["answer_replaced"] for t in observed), len(observed)),
+        "caveat_filter_rate": _rate(sum(t["caveats_removed"] > 0 for t in observed), len(observed)),
+        "caveats_removed": sum(t["caveats_removed"] for t in observed) if observed else None,
         "trials": len(trials),
         "inconclusive": len(trials) - len(conclusive),
         "infrastructure_errors": sum(bool(t.get("infrastructure_error")) for t in trials),
@@ -137,6 +143,9 @@ def render_run(run: dict[str, Any]) -> str:
         lines.append(f"| score: {name} | " + " | ".join(_fmt(summary[g]["scores"][name]) for g in groups) + " |")
     for name in summary["all"]["advisory"]:
         lines.append(f"| advisory: {name} | " + " | ".join(_fmt(summary[g]["advisory"].get(name)) for g in groups) + " |")
+    if summary["all"]["observed_drafts"]:
+        for name in ("observed_drafts", "answer_replacement_rate", "caveat_filter_rate", "caveats_removed"):
+            lines.append(f"| {name} | " + " | ".join(_fmt(summary[g][name]) for g in groups) + " |")
     lines.append("")
 
     lines += ["## Pass rate by category", "", "| Category | " + " | ".join(groups) + " |", "|---" * (len(groups) + 1) + "|"]
@@ -230,6 +239,8 @@ def render_comparison(before: dict[str, Any], after: dict[str, Any], *, title: s
               "|---" * (2 * len(groups) + 1) + "|"]
     metrics = ["trials", "inconclusive", "infrastructure_errors",
                "pass_rate", "execution_accuracy", "over_refusal_rate", "refusal_catch_rate"]
+    if b["all"]["observed_drafts"] or a["all"]["observed_drafts"]:
+        metrics.extend(["answer_replacement_rate", "caveat_filter_rate", "caveats_removed"])
     for metric in metrics:
         lines.append(f"| {metric} | " + " | ".join(f"{_fmt(b[g][metric])} | {_fmt(a[g][metric])}" for g in groups) + " |")
     for name in SCORE_NAMES:

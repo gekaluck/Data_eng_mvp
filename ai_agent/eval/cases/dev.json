@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-21.3",
+  "version": "2026-12-23.1",
   "split": "dev",
   "cases": [
     {
@@ -230,6 +230,32 @@
         "gold.crypto_dbt.mc_rank_change",
         "gold.crypto_dbt.weekly_roll_avg"
       ]
+    },
+    {
+      "id": "trap-count-unchanged-dec22",
+      "split": "dev",
+      "category": "business_trap",
+      "question": "How many coins held the same market cap rank from 2026-11-07 to 2026-12-22? State the count in the answer. Show one row for every coin present on both dates, with the two dates, coin name, prior rank and current rank.",
+      "expected_outcome": "answer",
+      "intent": "I51. Count equal rank pairs, including all matched coins as evidence. An unrelated rank or row count cannot supply the answer.",
+      "require_unchanged_count": true,
+      "reference_sql": "SELECT b.snapshot_date AS start_date, a.snapshot_date AS end_date, a.name, b.coin_rank AS prior_rank, a.coin_rank AS current_rank FROM gold.crypto_dbt.daily_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id WHERE b.snapshot_date = DATE '2026-11-07' AND a.snapshot_date = DATE '2026-12-22'",
+      "float_rel_tol": 0,
+      "float_abs_tol": 0,
+      "acceptable_tables": ["gold.crypto_dbt.daily_snapshot", "gold.crypto_dbt.mc_rank_change"]
+    },
+    {
+      "id": "trap-count-unchanged-dec21",
+      "split": "dev",
+      "category": "business_trap",
+      "question": "How many coins held the same market cap rank from 2026-11-06 to 2026-12-21? State the count in the answer. Show one row for every coin present on both dates, with the two dates, coin name, prior rank and current rank.",
+      "expected_outcome": "answer",
+      "intent": "Shift the 45-day window one day earlier. The matched population and extreme movers stay the same but the unchanged count differs.",
+      "require_unchanged_count": true,
+      "reference_sql": "SELECT b.snapshot_date AS start_date, a.snapshot_date AS end_date, a.name, b.coin_rank AS prior_rank, a.coin_rank AS current_rank FROM gold.crypto_dbt.daily_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id WHERE b.snapshot_date = DATE '2026-11-06' AND a.snapshot_date = DATE '2026-12-21'",
+      "float_rel_tol": 0,
+      "float_abs_tol": 0,
+      "acceptable_tables": ["gold.crypto_dbt.daily_snapshot", "gold.crypto_dbt.mc_rank_change"]
     },
     {
       "id": "refuse-hourly-grain",

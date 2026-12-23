@@ -29,18 +29,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from ai_agent.agent_service.claims import states_unchanged_count, supported_answer, supported_caveat
 from ai_agent.agent_service.contracts import AgentResponse
-from ai_agent.agent_service.grounding import (
-    TRUNCATION_NOTICE,
-    has_quantity,
-    supported_answer,
-    verified_summary,
-)
+from ai_agent.agent_service.grounding import TRUNCATION_NOTICE, evidence_for
 from ai_agent.agent_service.tracing import AgentTraceEntry
 from ai_agent.eval.cases import GoldenCase
 from ai_agent.eval.faults import FaultLog
 
-GRADER_VERSION = "grader-v6"
+GRADER_VERSION = "grader-v7"
 # Refusals that come from the plumbing, not from a decision. A trial that ends this way
 # measured nothing about the agent: it is inconclusive, never a "correct refusal" (I23).
 _INFRASTRUCTURE_REFUSALS = ("Agent infrastructure failed", " request failed: ")
@@ -92,6 +88,9 @@ class TrialResult(BaseModel):
     verdict: Verdict
     scores: dict[str, ScoreDetail]
     advisory: dict[str, ScoreDetail]
+    # None means no draft was observed, including historical runs before grader-v7.
+    answer_replaced: bool | None = None
+    caveats_removed: int | None = None
     outcome: Literal["answer", "refusal"]
     expected_outcome: Literal["answer", "refusal"]
     refusal_reason: str | None
@@ -450,6 +449,20 @@ def _validity(case: GoldenCase, response: AgentResponse, facts: TraceFacts) -> S
     return _detail("fail", "no drafted SQL both planned and executed")
 
 
+def _rank_count(text: str, reference: ReferenceResult) -> ScoreDetail:
+    # Derive the target from the independent reference, never the agent's rows.
+    if (reference.columns != ("start_date", "end_date", "name", "prior_rank", "current_rank")
+            or reference.truncated or not reference.rows):
+        return _detail("fail", "missing complete rank count reference")
+    evidence = evidence_for(reference.columns, reference.rows, False)
+    if not evidence.moves:
+        return _detail("fail", "ambiguous rank count reference")
+    count = sum(row[3] == row[4] for row in reference.rows)
+    if not states_unchanged_count(text, evidence, count, len(reference.rows)):
+        return _detail("fail", f"missing or incorrect explicit unchanged count (expected {count})")
+    return _detail("pass", f"explicit unchanged count matches {count} equal rank pairs")
+
+
 def _business(
     case: GoldenCase,
     response: AgentResponse,
@@ -466,6 +479,8 @@ def _business(
         return _detail("fail", "no reference result was available to compare against")
     if facts.final_result is None:
         return _detail("fail", "answer has no executed result behind it")
+    if case.require_unchanged_count and (facts.final_result.get("truncated") or response.result_truncated):
+        return _detail("fail", "rank count requires complete evidence")
     if case.rank_leaderboard_sql:
         if facts.final_result.get("truncated") or response.result_truncated:
             return _detail("fail", "rank comparison was truncated")
@@ -490,6 +505,8 @@ def _business(
         rel_tol=case.float_rel_tol,
         abs_tol=case.float_abs_tol,
     )
+    if matched and case.require_unchanged_count:
+        return _rank_count(response.answer, reference)
     return _detail("pass" if matched else "fail", reason)
 
 
@@ -501,13 +518,13 @@ def _answer_grounding(response: AgentResponse, facts: TraceFacts) -> ScoreDetail
     if result is None or not result.get("columns") or "rows" not in result:
         return _detail("fail", "missing executed evidence for the answer")
     truncated = bool(result.get("truncated"))
-    summary = verified_summary(result["columns"], result["rows"], truncated)
-    if not supported_answer(response.answer, summary):
+    evidence = evidence_for(result["columns"], result["rows"], truncated)
+    if not supported_answer(response.answer, evidence, response.sql):
         return _detail("fail", "unverified numerical claim in the answer")
     trusted = set(result.get("caveats") or ())
     if truncated:
         trusted.add(TRUNCATION_NOTICE)
-    if any(has_quantity(text) for text in response.caveats if text not in trusted):
+    if any(not supported_caveat(text, evidence, response.sql) for text in response.caveats if text not in trusted):
         return _detail("fail", "unverified numerical claim in a caveat")
     return _detail("pass", "no unverified numerical claims detected")
 
@@ -610,13 +627,21 @@ def grade_trial(
             f"missing {missing}" if missing else "all required mentions present",
         )
 
+    answer_replaced = caveats_removed = None
     if response.answer is not None:
         advisory.update(_presentation(case, response))
-        if any(e.event == "answer_grounding_fallback" for e in entries):
-            advisory["draft_grounding"] = _detail("fail", "answer or caveats required correction")
-        elif any(e.event == "llm.completed" and e.stage == "answer" and e.status == "succeeded"
-                 for e in entries):
-            advisory["draft_grounding"] = _detail("pass", "no grounding fallback used")
+        fallback = next((e.metadata for e in entries if e.event == "answer_grounding_fallback"), None)
+        draft = next((e for e in entries if e.event == "llm.completed" and
+                      e.stage == "answer" and e.status == "succeeded"), None)
+        if fallback is not None:
+            answer_replaced = fallback.get("answer_replaced")
+            caveats_removed = fallback.get("caveats_removed")
+        elif draft is not None:
+            answer_replaced, caveats_removed = False, 0
+        if case.require_unchanged_count and draft and reference:
+            output = (draft.content or {}).get("output") or {}
+            if "answer" in output:
+                advisory["draft_unchanged_count"] = _rank_count(output["answer"], reference)
 
     infrastructure_error = _infrastructure_error(response, entries)
     if infrastructure_error is not None:
@@ -637,6 +662,8 @@ def grade_trial(
         verdict=verdict,
         scores=scores,
         advisory=advisory,
+        answer_replaced=answer_replaced,
+        caveats_removed=caveats_removed,
         outcome="answer" if response.answer is not None else "refusal",
         expected_outcome=case.expected_outcome,
         refusal_reason=response.refusal_reason,

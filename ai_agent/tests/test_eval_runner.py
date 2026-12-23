@@ -198,8 +198,26 @@ def test_reports_before_grounding_have_no_inferred_score():
     run = _run(OracleProvider(CASES), _tools()).model_dump(mode="json")
     for trial in run["trials"]:
         trial["scores"].pop("answer_grounding")
+        trial.pop("answer_replaced")
+        trial.pop("caveats_removed")
     assert summarize_run(run)["all"]["scores"]["answer_grounding"] is None
+    assert "answer_replacement_rate" not in render_run(run)
     assert "## Pins" in render_run(run)
+
+
+def test_replacement_and_caveat_rates_exclude_refusals_and_count_distinct_actions():
+    run = _run(OracleProvider(CASES), _tools()).model_dump(mode="json")
+    answers = [t for t in run["trials"] if t["outcome"] == "answer"]
+    assert len(answers) == 2
+    answers[0]["answer_replaced"] = True
+    answers[0]["caveats_removed"] = 1
+    answers[1]["caveats_removed"] = 2
+    summary = summarize_run(run)["all"]
+    assert summary["observed_drafts"] == 2
+    assert summary["answer_replacement_rate"] == 0.5
+    assert summary["caveat_filter_rate"] == 1.0
+    assert summary["caveats_removed"] == 3
+    assert "answer_replacement_rate" in render_run(run)
 
 
 def test_report_and_comparison_render():
@@ -252,8 +270,8 @@ def test_all_zero_reference_is_skipped_unless_the_case_allows_it():
 
 # Local Gold coverage when the set was written (I22). A case dated outside it measures
 # the pipeline's lag, not the agent. Move the upper bound only after Gold has caught up.
-# The lookback baseline (I49) verified Gold through 2026-12-21.
-LOCAL_GOLD_COVERAGE = ("2026-01-14", "2026-12-21")
+# The rank count preflight verified MAX(snapshot_date) on 2026-12-23.
+LOCAL_GOLD_COVERAGE = ("2026-01-14", "2026-12-23")
 
 
 def test_case_dates_stay_inside_local_gold_coverage():

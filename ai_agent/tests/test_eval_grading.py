@@ -256,6 +256,33 @@ def test_correct_table_with_wrong_prose_fails_grounding():
     assert result.advisory["answer_text_mentions"].score == "fail"
 
 
+def test_count_requires_explicit_correct_text_and_all_rows_even_after_fallback():
+    reference = ReferenceResult(
+        columns=("start_date", "end_date", "name", "prior_rank", "current_rank"),
+        rows=tuple((a, b, name, prior, current) for a, b, name, _, prior, current, _ in BOARD.rows),
+        truncated=False,
+    )
+
+    def score(text, rows=reference.rows, truncated=False):
+        entries = _answer_trace(reference.columns, rows, truncated=truncated)
+        entries.append(_entry(7, "llm.completed", stage="answer", status="succeeded",
+                              content={"output": {"answer": "Five coins were unchanged."}}))
+        entries.append(_entry(8, "answer_grounding_fallback", stage="answer",
+                              metadata={"answer_replaced": True, "caveats_removed": 0}))
+        return grade_trial(
+            _case(require_unchanged_count=True), trial=1, response=_response(answer=text),
+            entries=entries, fault_log=FaultLog(), reference=reference,
+        )
+
+    result = score("One of the 5 coins kept the same rank.")
+    assert result.verdict == "pass"
+    assert result.advisory["draft_unchanged_count"].score == "fail"
+    for text in ("See table.", "Five coins were unchanged.", "Rank 1 stayed put."):
+        assert score(text).scores["business_answer"].score == "fail"
+    assert score("1 kept the same rank.", reference.rows[:-1]).verdict == "fail"
+    assert score("1 kept the same rank.", truncated=True).verdict == "fail"
+
+
 def test_presentation_checks_are_advisory_and_never_change_the_verdict():
     """D057: excessive detail and a missing chart are advisory even for verified facts."""
     ref = ReferenceResult(columns=("price_usd",), rows=((65000.5,),), truncated=False)
