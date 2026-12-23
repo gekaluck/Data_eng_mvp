@@ -232,12 +232,24 @@ textarea::placeholder { color: var(--muted); }
 }
 @keyframes breathe { to { opacity: 0.45; } }
 
-.answer { margin: 0; white-space: pre-wrap; font-size: 1.0625rem; }
+.answer-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  flex-wrap: wrap; gap: 0.25rem 1rem; margin-bottom: 0.5rem;
+}
+.answer-head h3 { margin: 0; color: var(--answered); font-size: 0.9375rem; }
+.answer-head .meta { margin: 0; gap: 0.125rem 0.75rem; }
+.answer {
+  margin: 0; max-width: 72ch; white-space: pre-wrap; text-wrap: pretty;
+  font-size: 1.0625rem; line-height: 1.6;
+}
+.partial-result {
+  margin: 0.75rem 0 0; padding: 0.5rem 0.75rem; border-radius: 6px;
+  color: var(--refused); background: var(--refused-wash); font-size: 0.875rem;
+}
 
 /* the result rows under an answer (D057) */
-.result-view { margin-top: 0.875rem; }
+.result-view { margin-top: 0.5rem; }
 .result-chart { overflow-x: auto; margin-bottom: 0.75rem; }
-.result-view .note { margin-top: 0.375rem; }
 
 .refusal-title { margin: 0 0 0.25rem; font-weight: 700; color: var(--refused); }
 .refusal-reason { margin: 0; white-space: pre-wrap; }
@@ -256,7 +268,6 @@ textarea::placeholder { color: var(--muted); }
 .evidence {
   margin-top: 0.75rem;
   border-top: 1px solid var(--rule);
-  padding-top: 0.5rem;
 }
 
 .evidence summary {
@@ -264,17 +275,32 @@ textarea::placeholder { color: var(--muted); }
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--answered);
-  width: fit-content;
 }
+.evidence > summary {
+  display: flex; align-items: center; gap: 0.75rem;
+  min-height: 2.75rem; padding: 0.5rem 0;
+}
+.evidence > summary::-webkit-details-marker { display: none; }
+.evidence > summary::after {
+  content: ""; width: 0.45rem; height: 0.45rem; flex: none; margin: 0 0.25rem 0 auto;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.evidence[open] > summary::after { transform: rotate(225deg); }
+.evidence-counts { color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
+.evidence summary:hover { text-decoration: underline; text-underline-offset: 3px; }
 .refused .evidence summary, .failed .evidence summary { color: var(--refused); }
 
-.evidence-body { padding-top: 0.25rem; }
+.evidence-body { padding: 0.25rem 0 0.875rem; }
+.answered .evidence-body { border-bottom: 1px solid var(--rule); }
+.original-rows { margin-top: 1rem; }
+.original-rows .table-wrap { margin-top: 0.5rem; }
 
-.evidence h3 {
+.evidence h4 {
   margin: 1rem 0 0.375rem;
   font-size: 0.875rem;
   font-weight: 600;
 }
+.evidence-body > h4:first-child, .evidence-body > .heading-row:first-child h4 { margin-top: 0; }
 
 .heading-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
 

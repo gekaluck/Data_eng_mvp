@@ -181,8 +181,16 @@ const FAILURE_TITLES = {
 function renderEnvelope(container, data, asked, retry) {
   if (data.answer) {
     container.classList.add("answered");
-    container.appendChild(el("p", "answer", data.answer));
+    const header = el("div", "answer-head");
+    header.append(el("h3", null, "Answer"), renderMeta(data, asked));
+    container.append(header, el("p", "answer", data.answer));
+    if (data.result_truncated) {
+      const count = (data.result_rows || []).length;
+      container.appendChild(el("p", "partial-result", `Partial result · Only the first ${plural(count, "row")} shown.`));
+    }
+    container.appendChild(renderEvidence(data));
     renderResult(container, data);
+    return;
   } else if (data.service_failure) {
     const failure = data.service_failure;
     renderError(container, failure.message, retry, {
@@ -238,16 +246,27 @@ function renderEvidence(data) {
 
   const details = el("details", "evidence");
   const summaryParts = [];
-  if (data.sql) summaryParts.push("query");
-  if (data.result_stats) summaryParts.push(plural(rows.length, "row"));
+  if (data.result_stats || rows.length) summaryParts.push(plural(rows.length, "row"));
   if (caveats.length) summaryParts.push(plural(caveats.length, "caveat"));
-  details.appendChild(el("summary", null,
-    summaryParts.length ? `Evidence: ${summaryParts.join(", ")}` : "Request details"));
+  if (data.sql) summaryParts.push("SQL");
+  const summary = el("summary");
+  summary.appendChild(el("span", null, summaryParts.length ? "Evidence" : "Request details"));
+  if (summaryParts.length) {
+    summary.appendChild(el("span", "evidence-counts", summaryParts.join(" · ")));
+  }
+  details.appendChild(summary);
 
   const body = el("div", "evidence-body");
 
+  if (caveats.length) {
+    body.appendChild(el("h4", null, "Caveats"));
+    const list = el("ul", "caveats");
+    for (const caveat of caveats) list.appendChild(el("li", null, caveat));
+    body.appendChild(list);
+  }
+
   if ((data.confidence || []).length) {
-    body.appendChild(el("h3", null, "Checks passed"));
+    body.appendChild(el("h4", null, "Checks passed"));
     const list = el("ul", "checks");
     for (const check of data.confidence) list.appendChild(el("li", null, humanize(check)));
     body.appendChild(list);
@@ -255,7 +274,7 @@ function renderEvidence(data) {
 
   if (data.sql) {
     const heading = el("div", "heading-row");
-    heading.appendChild(el("h3", null, "Query"));
+    heading.appendChild(el("h4", null, "SQL query"));
     heading.appendChild(copyButton(data.sql));
     body.appendChild(heading);
     body.appendChild(el("pre", "sql", data.sql));
@@ -265,25 +284,24 @@ function renderEvidence(data) {
     if (data.result_stats) body.appendChild(el("p", "stats", describeStats(data.result_stats)));
   }
 
-  if (data.result_stats) {
-    body.appendChild(el("h3", null, "Rows returned"));
-    body.appendChild(renderTable(data.result_columns || [], rows));
-    if (data.result_truncated) {
-      body.appendChild(
-        el("p", "note", `Showing the first ${rows.length} rows; the query returned more.`)
-      );
+  if (data.result_stats || rows.length) {
+    // A multi-row answer already shows a formatted table. Keep the raw values
+    // available without filling the screen with a second copy.
+    const raw = renderTable(data.result_columns || [], rows);
+    if (data.answer && rows.length >= 2) {
+      const original = el("details", "original-rows");
+      original.append(el("summary", null, "Original rows and columns"), raw);
+      body.appendChild(original);
+    } else {
+      body.append(el("h4", null, "Rows returned"), raw);
+    }
+    if (data.result_truncated && !data.answer) {
+      body.appendChild(el("p", "note", `Only the first ${plural(rows.length, "row")} shown.`));
     }
   }
 
-  if (caveats.length) {
-    body.appendChild(el("h3", null, "Caveats"));
-    const list = el("ul", "caveats");
-    for (const caveat of caveats) list.appendChild(el("li", null, caveat));
-    body.appendChild(list);
-  }
-
   // For matching an answer to its trace and audit records.
-  body.appendChild(el("h3", null, "Request"));
+  body.appendChild(el("h4", null, "Request"));
   body.appendChild(el("p", "stats", `${data.model_id} · ${data.request_id}`));
 
   details.appendChild(body);

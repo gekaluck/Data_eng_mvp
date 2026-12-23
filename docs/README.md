@@ -17,6 +17,7 @@ mislead you.
 | What broke, and what did it teach us? | [`incidents.md`](incidents.md) | I1–I20, plus the hardening items they produced |
 | What is the short story of this project? | [`journey.md`](journey.md) | Start here if you are new. One sitting |
 | Is it finished, and which decisions held up? | [`project-assessment.md`](project-assessment.md) | Dated review, 2026-12-23 |
+| What remains for the Ask interface? | [`ask-ui-follow-up.md`](ask-ui-follow-up.md) | Planned guidance for unanswered questions and data coverage |
 | How did the project get here? | [`evolution.md`](evolution.md) | The narrative spine, and the draft for a future write-up |
 | How do I operate it / debug a symptom? | [`runbook.md`](runbook.md) | First checks by symptom |
 | How does the daily cloud capture work? | [`autonomous-daily-capture.md`](autonomous-daily-capture.md) | GitHub Actions → S3 |

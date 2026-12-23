@@ -579,3 +579,10 @@ Wrapping up meant looking at the interface as someone seeing it for the first ti
 nothing on it said what the project was, and an answer I had paid for vanished on reload. So the
 last interface work was an About page, saved answers and a sortable coin table (D073), and no new
 charts.
+
+The last blind run caught the validator being too strict. All six counting
+answers were right. One other answer listed seven movers and called them six.
+Replaying the same drafts offline kept the six counts and replaced the bad
+headline with both winners. That was enough to stop spending on this question.
+The remaining work was about reading the answer. Evidence now sits above the
+table, so the reader can see how many rows and caveats came with it (D074).

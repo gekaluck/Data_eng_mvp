@@ -3033,3 +3033,17 @@ so. Saved figures are from the day they were asked, so each one shows its date.
   another branch at the time.
 
 **Revisit if**: the page is hosted for other people, or a cancelled question's cost matters.
+
+## D074 — Put Evidence between the answer and its results
+
+**2026-12-23** · Applies to fresh and saved Ask replies.
+
+Keep the answer and any truncation warning visible. Show row and caveat
+counts before a reader scrolls through a long table. Open Evidence to see
+caveats first, followed by checks, SQL and request details. Keep the original
+multi-row values in their own disclosure so the formatted table only appears
+once by default.
+
+Putting Evidence below the table made it easy to miss limitations. Expanding
+every detail by default pushed the results off screen. Revisit if readers
+regularly overlook a caveat that changes the interpretation of an answer.

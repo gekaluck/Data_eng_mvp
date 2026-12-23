@@ -1431,3 +1431,11 @@ rest, and `bar-layout.test.mjs` checks negative, positive and mixed data.
 
 **Lesson**: "which coins fell most" is an ordinary question, but the chart had only been looked at
 with gains or a mix. Check a chart with every sign its data can have.
+
+## I55 — Clear wraps inside a word on a narrow saved-answer header
+
+**2026-12-23** · Open. At 390 CSS pixels in Chrome, the saved-answer heading
+and its note squeeze the Clear button. The conversation allows breaks anywhere,
+so the label splits across two lines. Let the header wrap as a group and reserve
+space for the button in the next history pass. Check the longer confirmation
+label too. A page can fit the viewport while individual controls still wrap.
