@@ -574,3 +574,8 @@ explanation became “The table shows 2 rows.” The validator now checks which 
 moved, by how much and on which dates (D073). I also turned the old counting
 mistake into a direct question. Moving a 45-day window by a day leaves nineteen
 matched coins and the same winners, but the unchanged count goes from seven to six.
+
+Wrapping up meant looking at the interface as someone seeing it for the first time. It worked, but
+nothing on it said what the project was, and an answer I had paid for vanished on reload. So the
+last interface work was an About page, saved answers and a sortable coin table (D073), and no new
+charts.

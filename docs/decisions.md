@@ -2929,6 +2929,8 @@ cache key includes the model.
 **Revisit if**: an eval run shows `fast` doing worse than its Sonnet 5 results, or answers start
 stopping at the token cap.
 
+> The two parallel branches both recorded D073. Use **D073 grounding** for numerical verification and **D073 UI** for browser storage. Both original entries are preserved below.
+
 ## D071 — Allow a second exact reference for open-ended rank comparisons
 
 **2026-12-21** · Accepted for grader-v5 and golden set `2026-12-21.3` (I51).
@@ -3003,3 +3005,31 @@ of supported phrases lets us test wrong relationships by changing one fact at a 
 **Revisit if** — Other query shapes or wording account for frequent correct drafts
 being replaced. The grammar covers a subset of English. The SQL result still
 needs a separate business check, especially when the query omits rows.
+
+## D073 — Answers are saved in the browser, and the question box sits above them
+**Date**: 2026-12-23
+**Status**: accepted (amends D049)
+
+D071 and D072 are used on `feat/answer-grounding`.
+
+**Decision**: Ask saves its newest 20 answers in this browser's `localStorage` and lists them,
+collapsed, after a reload. The question box is now above the answers, newest first. Cancel stops
+the page waiting for an answer. Outages and cancelled questions aren't saved.
+
+**Why**:
+
+- Each answer costs a model call, and a reload threw it away.
+- With saved answers above it, the box would open far down the page.
+- `localStorage` needs no store, endpoint or cleanup job.
+
+**What it doesn't do**: Cancel can't stop work the service has already started, and the page says
+so. Saved figures are from the day they were asked, so each one shows its date.
+
+**Alternatives considered**:
+
+- **Save on the server**: works across browsers, but needs a store and a retention rule for one
+  local user.
+- **Make Cancel stop the agent too**: needs changes to the agent loop, which was being changed on
+  another branch at the time.
+
+**Revisit if**: the page is hosted for other people, or a cancelled question's cost matters.

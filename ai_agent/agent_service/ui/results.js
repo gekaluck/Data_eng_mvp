@@ -25,10 +25,16 @@ export function renderResult(container, data) {
   if (view && (view.kind === "line" || view.kind === "bar")) {
     const chart = el("div", "result-chart");
     section.appendChild(chart);
-    const drawn = view.kind === "line"
-      ? drawLine(chart, columns, rows, view)
-      : drawBars(chart, columns, rows, view);
-    if (!drawn) chart.remove();
+    const draw = view.kind === "line" ? drawLine : drawBars;
+    if (draw(chart, columns, rows, view)) {
+      // An answer can arrive while another tab is open, when the chart has no width yet.
+      let width = chart.clientWidth;
+      new ResizeObserver(() => {
+        if (!chart.clientWidth || chart.clientWidth === width) return;
+        width = chart.clientWidth;
+        draw(chart, columns, rows, view);
+      }).observe(chart);
+    } else chart.remove();
   }
 
   // The view's column order applies under a chart too; empty means every column.
