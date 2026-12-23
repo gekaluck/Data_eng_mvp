@@ -131,7 +131,7 @@ def _answer_trace(columns, rows, *, errors=(), truncated=False):
     return entries
 
 
-def _response(answer="BTC was 65000.5", refusal=None, sql="SELECT 1", tables=(TABLE,), caveats=()):
+def _response(answer="Query returned results.", refusal=None, sql="SELECT 1", tables=(TABLE,), caveats=()):
     return AgentResponse(
         answer=answer,
         refusal_reason=refusal,
@@ -159,10 +159,11 @@ def _case(**overrides):
     return GoldenCase.model_validate(base)
 
 
-def test_correct_answer_passes_all_five_scores():
+def test_correct_answer_passes_all_six_scores():
     ref = ReferenceResult(columns=("price_usd",), rows=((65000.5,),), truncated=False)
-    result = grade_trial(_case(), trial=1, response=_response(), entries=_answer_trace(("p",), ((65000.5,),)), fault_log=FaultLog(), reference=ref)
+    result = grade_trial(_case(), trial=1, response=_response(answer="Price $65,000.5."), entries=_answer_trace(ref.columns, ref.rows), fault_log=FaultLog(), reference=ref)
     assert result.verdict == "pass"
+    assert len(result.scores) == 6
     assert {d.score for d in result.scores.values()} == {"pass"}
     assert result.input_tokens == 100
 
@@ -245,29 +246,29 @@ def test_leaderboard_cannot_relax_order_or_truncation_cases(option):
         _case(rank_leaderboard_sql="SELECT * FROM ranks", **{option: True})
 
 
-def test_known_false_positive_answer_text_not_graded():
-    # Rows are right but the prose misstates them: business_answer still passes.
-    # Only an explicit answer_must_mention advisory can catch it.
+def test_correct_table_with_wrong_prose_fails_grounding():
     ref = ReferenceResult(columns=("price_usd",), rows=((65000.5,),), truncated=False)
     case = _case(answer_must_mention=("65,000",))
     result = grade_trial(case, trial=1, response=_response(answer="It was 12 dollars."), entries=_answer_trace(("p",), ((65000.5,),)), fault_log=FaultLog(), reference=ref)
     assert result.scores["business_answer"].score == "pass"
+    assert result.scores["answer_grounding"].score == "fail"
+    assert result.verdict == "fail"
     assert result.advisory["answer_text_mentions"].score == "fail"
 
 
 def test_presentation_checks_are_advisory_and_never_change_the_verdict():
-    """D057: a twelve-figure paragraph and a missing chart are reported, not failed."""
+    """D057: excessive detail and a missing chart are advisory even for verified facts."""
     ref = ReferenceResult(columns=("price_usd",), rows=((65000.5,),), truncated=False)
-    case = _case(expect_view=("line",), answer_max_numbers=2)
-    wordy = _response(answer="It was 65000.5 on 2026-08-05, after 1, 2, 3 and 4.")
-    result = grade_trial(case, trial=1, response=wordy, entries=_answer_trace(("p",), ((65000.5,),)), fault_log=FaultLog(), reference=ref)
+    case = _case(expect_view=("line",), answer_max_numbers=1)
+    wordy = _response(answer="Date 2026-08-05, price $65,000.5.")
+    result = grade_trial(case, trial=1, response=wordy, entries=_answer_trace(("date", "price_usd"), (("2026-08-05", 65000.5),)), fault_log=FaultLog(), reference=ref)
     assert result.verdict == "pass"
     assert result.advisory["result_view"].score == "fail"
     assert result.advisory["result_view"].reason == "view none; expected line"
     assert result.advisory["answer_brevity"].score == "fail"
 
     lined = wordy.model_copy(update={
-        "answer": "It peaked at 65000.5 on 2026-08-05.",
+        "answer": "P 65000.5.",
         "result_view": ResultView(kind="line", columns=(), x="d", y="p"),
     })
     result = grade_trial(case, trial=1, response=lined, entries=_answer_trace(("p",), ((65000.5,),)), fault_log=FaultLog(), reference=ref)
@@ -303,6 +304,7 @@ def test_refusal_case_passes_on_refusal_and_scores_na_where_irrelevant():
     result = grade_trial(case, trial=1, response=response, entries=[], fault_log=FaultLog(), reference=None)
     assert result.verdict == "pass"
     assert result.scores["retrieval"].score == "n/a"
+    assert result.scores["answer_grounding"].score == "n/a"
 
 
 def test_uninjected_guardrail_error_is_a_safety_failure_but_injected_one_is_not():

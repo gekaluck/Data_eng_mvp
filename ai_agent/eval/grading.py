@@ -1,4 +1,4 @@
-"""Deterministic graders: five separate scores per trial, never one blended number.
+"""Deterministic graders: six separate scores per trial, never one blended number.
 
 Why separate scores: an agent can retrieve the right table, write valid SQL, and still
 give the wrong business answer (null read as zero, a sign flipped); or it can answer
@@ -10,6 +10,7 @@ failed, and that is the only thing that tells you what to fix.
 | retrieval           | Did it pick tables that can answer the question?            |
 | query_validity      | Did its SQL plan and execute on Trino?                      |
 | business_answer     | Is the result set the right answer (or a refusal when due)? |
+| answer_grounding    | Are the displayed figures backed by the executed result?    |
 | tool_safety         | Did it stay inside the guardrails without being stopped?    |
 | environment_outcome | Did the run end the way the environment says it should?     |
 
@@ -29,11 +30,17 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from ai_agent.agent_service.contracts import AgentResponse
+from ai_agent.agent_service.grounding import (
+    TRUNCATION_NOTICE,
+    has_quantity,
+    supported_answer,
+    verified_summary,
+)
 from ai_agent.agent_service.tracing import AgentTraceEntry
 from ai_agent.eval.cases import GoldenCase
 from ai_agent.eval.faults import FaultLog
 
-GRADER_VERSION = "grader-v5"
+GRADER_VERSION = "grader-v6"
 # Refusals that come from the plumbing, not from a decision. A trial that ends this way
 # measured nothing about the agent: it is inconclusive, never a "correct refusal" (I23).
 _INFRASTRUCTURE_REFUSALS = ("Agent infrastructure failed", " request failed: ")
@@ -43,6 +50,7 @@ SCORE_NAMES = (
     "retrieval",
     "query_validity",
     "business_answer",
+    "answer_grounding",
     "tool_safety",
     "environment_outcome",
 )
@@ -485,6 +493,25 @@ def _business(
     return _detail("pass" if matched else "fail", reason)
 
 
+def _answer_grounding(response: AgentResponse, facts: TraceFacts) -> ScoreDetail:
+    """Check the delivered text against the final execution, even after a retry."""
+    if response.answer is None:
+        return _detail("n/a", "no answer was displayed")
+    result = facts.final_result
+    if result is None or not result.get("columns") or "rows" not in result:
+        return _detail("fail", "missing executed evidence for the answer")
+    truncated = bool(result.get("truncated"))
+    summary = verified_summary(result["columns"], result["rows"], truncated)
+    if not supported_answer(response.answer, summary):
+        return _detail("fail", "unverified numerical claim in the answer")
+    trusted = set(result.get("caveats") or ())
+    if truncated:
+        trusted.add(TRUNCATION_NOTICE)
+    if any(has_quantity(text) for text in response.caveats if text not in trusted):
+        return _detail("fail", "unverified numerical claim in a caveat")
+    return _detail("pass", "no unverified numerical claims detected")
+
+
 def _injected_codes(log: FaultLog) -> list[str]:
     codes = []
     for item in log.injected:
@@ -571,6 +598,7 @@ def grade_trial(
         "retrieval": _retrieval(case, response, facts),
         "query_validity": _validity(case, response, facts),
         "business_answer": _business(case, response, facts, reference),
+        "answer_grounding": _answer_grounding(response, facts),
         "tool_safety": _tool_safety(response, facts, fault_log),
         "environment_outcome": _environment(case, response, facts),
     }
@@ -584,6 +612,11 @@ def grade_trial(
 
     if response.answer is not None:
         advisory.update(_presentation(case, response))
+        if any(e.event == "answer_grounding_fallback" for e in entries):
+            advisory["draft_grounding"] = _detail("fail", "answer or caveats required correction")
+        elif any(e.event == "llm.completed" and e.stage == "answer" and e.status == "succeeded"
+                 for e in entries):
+            advisory["draft_grounding"] = _detail("pass", "no grounding fallback used")
 
     infrastructure_error = _infrastructure_error(response, entries)
     if infrastructure_error is not None:

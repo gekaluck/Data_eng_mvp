@@ -194,6 +194,14 @@ def test_valid_sql_with_wrong_result_fails_business_answer_only():
     assert [n for n, d in price.scores.items() if d.score == "fail"] == ["business_answer"]
 
 
+def test_reports_before_grounding_have_no_inferred_score():
+    run = _run(OracleProvider(CASES), _tools()).model_dump(mode="json")
+    for trial in run["trials"]:
+        trial["scores"].pop("answer_grounding")
+    assert summarize_run(run)["all"]["scores"]["answer_grounding"] is None
+    assert "## Pins" in render_run(run)
+
+
 def test_report_and_comparison_render():
     run = _run(OracleProvider(CASES), _tools()).model_dump(mode="json")
     summary = summarize_run(run)

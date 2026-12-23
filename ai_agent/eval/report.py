@@ -21,7 +21,8 @@ def summarize(trials: list[dict[str, Any]]) -> dict[str, Any]:
 
     scores = {}
     for name in SCORE_NAMES:
-        applicable = [t for t in conclusive if t["scores"][name]["score"] != "n/a"]
+        # Older reports predate answer_grounding. Never infer a pass for an absent score.
+        applicable = [t for t in conclusive if name in t["scores"] and t["scores"][name]["score"] != "n/a"]
         passed = sum(t["scores"][name]["score"] == "pass" for t in applicable)
         scores[name] = _rate(passed, len(applicable))
 

@@ -97,7 +97,7 @@ class OracleProvider:
             output = CriticDecision(verdict="pass", reason="Oracle: reference SQL.")
         else:
             output = AnswerDecision(
-                answer="Oracle answer from the reference result.",
+                answer=json.loads(prompt.split("\n\nINPUT_JSON:\n", 1)[1])["verified_summary"],
                 caveats=(),
                 view=oracle_view(case, sql),
             )
