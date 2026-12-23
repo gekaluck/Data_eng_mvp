@@ -1370,3 +1370,21 @@ The conservative quantity detector removed 25 of 38 model caveats. The word
 The agent and grader are unchanged. Report the two actions separately in future
 evals and test valid coverage caveats before changing the filter. A fallback
 event alone cannot establish a numerical mistake.
+
+## I53 — Grounding replaced correct rank explanations with a row count
+
+**2026-12-23** · [Blind Sonnet 5.5 Fast review](../ai_agent/eval/reports/lookbacks-v6-blind-review.md).
+
+**Symptom** — Three correct drafts became “The table shows 2 rows.” All three
+passed the automated checks. In the October 4 case the user lost the headline
+that Chainlink rose five places and Rain fell six.
+
+**Cause** — The drafts differed from the required numerical wording. The SQL
+returned the dates, names and signed changes but omitted the individual ranks.
+The renderer needs both ranks to compute moves and falls back to the row count
+for a wide result. The grounding score accepts this accurate but incomplete text.
+
+**Status** — Open. The experiment kept the fallback unchanged. A regression
+check should require the final headline to retain the named extremes and their
+signed changes when the result supports them. Test ties and incomplete rows
+before expanding the renderer.

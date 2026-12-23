@@ -287,6 +287,11 @@ The [December 23 Sonnet 5.5 Fast comparison](reports/lookbacks-exact-dates-v5-v6
 found that all 15 drafts copied the verified summary. Every fallback event was
 for caveats alone. See I52 for the implications for the advisory.
 
+In the [blind follow-up](reports/lookbacks-v6-blind-review.md), the ANSWER
+prompt omitted the prepared summary and the fallback remained active.
+All 15 drafts had correct figures on review. The fallback replaced every
+main answer, including three where the replacement gave only a row count (I53).
+
 ## Files
 
 | File | Role |
