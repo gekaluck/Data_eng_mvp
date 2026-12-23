@@ -561,3 +561,9 @@ and the agent showed its work for all nineteen coins. Now the grader accepts eit
 the exact winners or a complete comparison it can verify independently (D071). The
 next problem is in a sentence the user never asked for. How many coins held their
 rank? The same data produced three different counts in prose (I51).
+
+Seven, six and five all appeared in the table as ranks. Counting the rows where
+the two ranks matched gave six. That changed where the arithmetic happens. Ask
+now builds the numerical summary from the result before the model writes anything
+about it. The eval records what the reader saw and whether Ask had to replace the
+draft (D072). That lets a correct answer pass while keeping the correction visible.

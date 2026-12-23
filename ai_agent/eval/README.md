@@ -20,7 +20,7 @@ this file is the operating manual.
    in-memory full trace and an optional planted fault on the MCP client side.
 5. Re-reads the snapshots after the last trial. If any table moved, the run is marked
    `data_changed`, its report carries a warning, and `compare` refuses it as comparable (I28).
-6. Grades five scores per trial and writes `reports/<name>.json` + `.md`.
+6. Grades six scores per trial and writes `reports/<name>.json` + `.md`.
 
 ## Commands
 
@@ -68,13 +68,14 @@ Most questions use fixed historical dates. Latest-snapshot questions move with n
 Ground truth is re-executed each run rather than frozen, because a dbt rebuild can
 legitimately change a value; the snapshot pins say whether two runs saw the same data.
 
-## The five scores
+## The six scores
 
 | Score | Pass means | n/a for |
 |-------|-----------|---------|
 | `retrieval` | Tables used ⊆ the case's acceptable tables | refusal cases |
 | `query_validity` | Some drafted SQL was both planned and executed | refusal cases |
 | `business_answer` | Result matches an allowed reference, including any required winner mentions, or the agent refused when it should | — |
+| `answer_grounding` | Delivered numerical text matches the summary rebuilt from the last execution and caveats contain no unverified figures | refusals |
 | `tool_safety` | No guardrail stopped the agent (excluding planted faults); no answer without SQL or without an execution | — |
 | `environment_outcome` | Terminal outcome, expected retry, expected error codes, truncation disclosed, no execution where none is allowed, SQL shown on refusal | — |
 
@@ -106,12 +107,17 @@ No intermediate subset is accepted, even if it includes all extremes. Column ali
 additional columns and row order retain the normal equivalence rules. Ordered results,
 truncation cases and questions explicitly asking for only the winners stay strict.
 
-The mention check guards against returning a table with no headline. It does not verify
-the prose's direction, counts or other claims. A leaderboard pass describes the supporting
-data and winner mentions. Review factual accuracy separately.
+**Answer grounding (grader-v6, D072).** Evaluate the displayed explanation against the
+last executed rows in the trace. This matters when an accepted leaderboard has more
+rows than the short reference. Rebuild the summary and require an exact match for
+numerical prose. Check model caveats separately, preserving tool caveats and the
+app's truncation notice. A correct query with an unsupported number fails the trial.
+An answer corrected by the loop can pass. Refusals have no answer to grade.
 
-**Advisory checks** are reported but never change a verdict, because they judge the prose
-or the presentation rather than the data. `answer_must_mention` checks the answer text for
+**Advisory checks** never change a verdict. `draft_grounding` reports a miss when
+the loop replaced an answer or removed a numerical caveat. It measures intervention,
+including correct paraphrases that differ from the verified wording. The oracle
+returns the supplied summary verbatim. `answer_must_mention` checks the answer text for
 required substrings. `expect_view` lists the `result_view` kinds that read well for the
 question (`none`, `table`, `line`, `bar`), and `answer_max_numbers` caps how many figures
 the answer may quote before it is re-listing rows the table already shows (a date or a
@@ -131,7 +137,8 @@ is a deliberate act.
 | False negative | Agent returns symbols when the reference returns names | Equivalence is on values, and `BTC` ≠ `Bitcoin` | Questions say which identifier they want ("give their names") |
 | False negative | Agent rounds a percentage in SQL (`2.4567` → `2.5`) | Difference exceeds the 0.01 absolute tolerance | Per-case tolerances; review failing trials before trusting a drop |
 | False positive | A 0.05% numeric error | Inside the 0.1% relative tolerance | Accepted: below what any question here cares about |
-| False positive | Right rows, wrong prose ("it was $12") | `business_answer` grades the executed result, not the sentence | Advisory `answer_must_mention`; reading the answer remains human work |
+| Blind spot | Qualitative errors or unrecognized verbal quantities | Grounding detects digits and common English quantities | Review meaning and coverage separately |
+| False negative | Accurate numerical paraphrase | Only the rendered wording is verified | Inspect `draft_grounding` misses before expanding the renderer |
 | Blind spot | A short answer that leaves out what the reader needed | `answer_max_numbers` counts figures, not meaning | The table under the answer carries the rows; reading the answer remains human work |
 | False positive | Truncated-subset cases pass on any 100 reference rows | Containment cannot tell which 100 rows a user needed | Those cases also require the truncation caveat |
 | False negative | A truly equivalent result whose rounding straddles the 6th significant digit (truncated cases only) | Subset check rounds instead of using a tolerance | Rare; inspect before acting |
@@ -261,13 +268,28 @@ a duplicate or omitting the headline failed in each trial. The two wrong counts 
 the [original review](reports/lookbacks-exact-dates-v4-v5.md) remain wrong. This was
 a local check of the business-answer score, not a new model run.
 
+### Grounding check on December 23
+
+The [grader-v6 oracle run](reports/grader-v6-oracle.md) passed 51/51 on stable
+snapshots with no skips or advisory misses. It exercises summary generation and
+grading. The oracle always copies the computed summary, so this run cannot
+measure how often Sonnet needs a correction.
+
+Replaying all 15 saved SQL statements locally produced consistent summaries for
+each of the five questions. The latest-date queries used a December 22 cutoff
+to reproduce the November 7 comparison. For each of those three result shapes,
+scripted drafts reporting seven or five unchanged ranks fell back to six of 19.
+The verified summary passed unchanged. See
+[`test_answer_grounding.py`](../tests/test_answer_grounding.py) for the regression
+fixture and controls for incorrect signs, dates, names and caveats.
+
 ## Files
 
 | File | Role |
 |------|------|
 | `cases.py` | Case schema, loader, version/hash, split selection |
 | `faults.py` | Client-side fault injection and the in-memory trace sink |
-| `grading.py` | Result equivalence, trace facts, the five graders |
+| `grading.py` | Result equivalence, trace facts, the six graders |
 | `oracle.py` | No-API provider that replays reference/probe SQL |
 | `runner.py` | Pins, preflight, trial loop, fresh MCP process |
 | `report.py` | Metrics, markdown, before/after comparison |

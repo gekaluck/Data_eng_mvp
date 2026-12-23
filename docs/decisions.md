@@ -2949,3 +2949,30 @@ question to demand only the winners removes the original planning regression cas
 
 **Revisit if** — More cases need other result shapes, or claim-level grading can verify
 the direction and counts in prose. The current mention check establishes presence only.
+
+## D072 — Build numerical Ask answers from the final query result
+
+**2026-12-23** · Accepted for `agent-loop-v6` and `grader-v6` (I51).
+
+**Decision** — Give ANSWER a deterministic summary. Keep that exact text or a
+headline with no detected quantities. Replace other numerical prose with the summary
+and remove numerical model caveats. Preserve system disclosures and evidence.
+Score the delivered answer separately from the SQL result. Record draft corrections
+as an advisory so a successful fallback remains visible.
+
+**Why** — Three drafts counted seven, six and five unchanged ranks over the same
+nineteen rows. All three numbers occur in the rank columns. Only six rows have equal
+prior and current ranks. For recognized rank comparisons, compute every signed
+move from the pair of ranks and retain every tied extreme. Limit the claim to
+the coins shown. If the dates, names or ranks are ambiguous, avoid inferring
+winners. A truncated result gets a disclosure and the displayed row count.
+
+**Alternatives** — Matching numbers anywhere in the rows permits the wrong count,
+entity or sign. Prompt instructions alone leave the original failure possible.
+Another model call adds cost and has no independent ground truth.
+
+**Revisit if** — Correct paraphrases trigger frequent replacements or generic table
+summaries obscure the answer. Add tested renderers for those shapes. The detector
+covers digits and common English quantities. Qualitative errors and unrecognized
+wording remain possible. The runtime and grader share a renderer, so regression tests
+must assert expected text against independently counted fixtures.

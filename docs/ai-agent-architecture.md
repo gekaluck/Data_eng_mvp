@@ -207,7 +207,8 @@ stateDiagram-v2
     CHECK --> DRAFT : checks fail (retry, budget left)
     CRITIC --> ANSWER : verdict pass
     CRITIC --> DRAFT : verdict fail (1 refinement)
-    ANSWER --> [*]
+    ANSWER --> GROUND
+    GROUND --> [*]
     PLAN --> REFUSE : question out of scope
     VALIDATE --> REFUSE : budget exhausted
     EXECUTE --> REFUSE : budget exhausted
@@ -217,6 +218,12 @@ stateDiagram-v2
 ```
 
 **States.** `PLAN`: classify the question, shortlist tables via `list_tables` plus every allow-listed table's live column names from `get_table_schema` (free; I24 — descriptions alone made PLAN refuse columns that exist; a table whose read fails is shown as unavailable rather than failing the request, I27); refuse immediately if Gold can't plausibly answer it, but never over whether a date has data, which PLAN cannot see. `EXPLORE`: `get_model_docs`, the already-loaded schema, `sample_rows` only when value formats are genuinely ambiguous. `DRAFT`: generate SQL with schema + docs in context. `VALIDATE`: `explain_query` — catches syntax/semantic errors without spending a scan. `EXECUTE`: `execute_query`. `CHECK` (deterministic): execution succeeded; result non-empty when the question implies data should exist; column count/types plausible for the question shape; truncation noted. `CRITIC` (thorough only): second LLM call with `{question, sql, result_sample, schemas_used}` → `{verdict: pass|fail, reason}`; a fail buys exactly one refinement attempt, then refusal.
+
+**ANSWER and grounding (D072).** The loop builds `verified_summary` from the last
+successful result and gives it to ANSWER. After generation, the loop replaces
+numerical prose that differs from that summary and filters numerical model caveats.
+This runs on both profiles without another model call. A fallback preserves
+execution evidence, system caveats and the independent view check.
 
 **Terminal contract.** Every terminal state emits the same envelope: `{answer | refusal_reason, sql, tables_used, result_stats, result_columns[], result_rows[], result_truncated, result_view?, caveats[], confidence: passed_checks[], service_failure?, profile, request_id, model_id, prompt_version}`. Exactly one of answer/refusal is non-blank. Best-effort SQL is shown whenever drafting reached SQL, including refusal (R3) — the user is never asked to trust an invisible query or a fabricated placeholder. The rows the last execution returned travel with the envelope (already capped by `execute_query`), so a caller can show the evidence without reading the trace; they are empty when no execution's result belongs to the final SQL (D049). `result_view` is the answer stage's optional presentation hint (`table` with a column order, or one `line`/`bar` with `x`/`y` columns); the loop drops it, with a `result_view_rejected` trace event, unless it fits the returned rows, and the answer never depends on it (D057). `service_failure` (`{service: model | data | agent, message, retryable}`) is set only on a refusal caused by an outage: the model API call failed, MCP never answered, or an unexpected error escaped the loop. `refusal_reason` keeps the raw error, which the eval grader matches on (D065).
 
@@ -292,8 +299,9 @@ What it adds beyond the plan above:
 - **Ground truth re-executed** each run through governed `execute_query`; extra pins for
   Iceberg snapshot IDs per table, golden-set content hash, grader version and git commit.
   Runs over different snapshots are reported as not comparable.
-- **Five scores per trial** instead of one: retrieval, query validity, business answer, tool
-  safety, environment outcome. Trials that never reached their planted fault, or that ended
+- **Six scores per trial** cover retrieval, query validity, business answer, answer grounding,
+  tool safety and environment outcome. The draft grounding advisory tracks corrections.
+  Trials that never reached their planted fault, or that ended
   in an infrastructure error, are *inconclusive* rather than pass/fail (I23).
 - **Oracle provider.** Replays reference SQL with no API calls; it must score 100% before a
   paid run counts. It found I22.

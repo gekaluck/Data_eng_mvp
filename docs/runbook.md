@@ -874,6 +874,12 @@ First checks:
   model may not ask for one. If it asked and the view didn't fit the rows, the trace has a
   `result_view_rejected` event with the reason (filter `agent-trace.jsonl` by the
   `request_id`). The answer is unaffected either way.
+- **Ask shows a generic summary or drops a caveat.** Filter the same trace by
+  `request_id` for `answer_grounding_fallback`. The metadata fields `answer_replaced`
+  and `caveats_removed` distinguish the two actions. In a full trace, compare
+  ANSWER's `verified_summary` input, its draft and the terminal response. A
+  correct paraphrase can also trigger this event. Check the executed column names
+  and truncation flag before debugging a missing rank comparison (D072).
 
 ### The Market tab shows an error or looks wrong
 

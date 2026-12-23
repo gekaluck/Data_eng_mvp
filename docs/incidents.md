@@ -1346,3 +1346,9 @@ All nine negative controls failed as intended.
 **Still open** — Six coins held their rank. The three answers reported seven, six and
 five respectively. A correct table and a mention of each winner are insufficient to
 validate those counts. The original reports keep their original scores.
+
+**Follow-up, 2026-12-23 (D072)** — Replayed the three SQL shapes with the latest
+date capped at December 22. All three returned 19 rows and produced six unchanged
+ranks. On each result, injected drafts reporting seven or five were replaced.
+The verified summary passed through unchanged. These checks used local Trino and
+scripted drafts. The original model runs retain their scores.
