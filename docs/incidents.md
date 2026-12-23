@@ -1297,3 +1297,21 @@ hit this, because its facts already say "last 14 days".
 
 **Lesson**: whatever the model may quote has to be where the check looks. A rejection shown to the
 reader as "not shown" is worth reading: here the check was wrong, not the model.
+
+## I54 — Chart names jumped to the right when every value was negative
+
+**2026-12-23** · Found while reviewing the interface, fixed in the same branch
+
+I49 to I53 are used on `feat/answer-grounding`.
+
+An answer listing the coins that fell most drew its bars with the names on the right. With
+any gain in the list, the names were on the left.
+
+**Root cause**: each name was drawn on the opposite side of zero from its bar. A special case
+for all-negative data moved zero to the right edge, and the names went with it.
+
+**Fix**: names have their own column on the left, whatever the sign. `barLayout()` works out the
+rest, and `bar-layout.test.mjs` checks negative, positive and mixed data.
+
+**Lesson**: "which coins fell most" is an ordinary question, but the chart had only been looked at
+with gains or a mix. Check a chart with every sign its data can have.

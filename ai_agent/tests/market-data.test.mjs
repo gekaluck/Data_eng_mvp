@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { seriesRuns } from "../agent_service/ui/charts.js";
 import {
-  assetColor, assetIcon, breakdown, capChange, changeLabel, changes, isStable, matchingCoins, periodStart, priceSummary, volumeChange,
+  assetColor, assetIcon, breakdown, capChange, changeLabel, changes, isStable, matchingCoins, periodStart, priceSummary, sortRows, volumeChange,
 } from "../agent_service/ui/market-data.js";
 
 test("the average breaks for missing values and dates without breaking valid prices", () => {
@@ -152,4 +152,13 @@ test("a coin's change runs from the first price in the period", () => {
   const points = [{ date: "a", value: 80 }, { date: "b", value: 50 }, { date: "c", value: 100 }];
   assert.deepEqual(priceSummary(points), { since: "a", change: 25, low: 50, high: 100 });
   assert.equal(priceSummary(points.slice(2)).change, null);
+});
+
+test("sorting coins keeps missing values last in both directions", () => {
+  const rows = [{ n: "b", v: 2 }, { n: "x", v: null }, { n: "a", v: -1 }, { n: "c", v: 5 }, { n: "y" }];
+  const names = (value, descending) => sortRows(rows, value, descending).map((r) => r.n).join("");
+  assert.equal(names((r) => r.v, true), "cbaxy");
+  assert.equal(names((r) => r.v, false), "abcxy");
+  assert.equal(names((r) => r.n, false), "abcxy");
+  assert.equal(rows[0].n, "b", "the original order is left alone");
 });

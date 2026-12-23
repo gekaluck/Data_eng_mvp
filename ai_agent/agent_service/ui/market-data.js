@@ -17,6 +17,19 @@ export function matchingCoins(latest, query, stableOnly) {
   );
 }
 
+// A sorted copy. Rows without a value go last in both directions, so they never look like
+// the lowest or the highest.
+export function sortRows(rows, value, descending) {
+  const present = rows.filter((row) => value(row) != null);
+  const absent = rows.filter((row) => value(row) == null);
+  present.sort((a, b) => {
+    const [x, y] = [value(a), value(b)];
+    const order = typeof x === "string" ? x.localeCompare(y) : x - y;
+    return descending ? -order : order;
+  });
+  return [...present, ...absent];
+}
+
 // The local artwork and chart accents belong to individual coins, not share groups.
 const assets = {
   bitcoin: { icon: "btc", color: "#ed8611" },

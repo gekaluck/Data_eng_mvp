@@ -68,8 +68,8 @@ lands (D027).
                     v
               local web UI at /ui/
               (static page served by the same app:
-               Ask tab -> agent; Market and Data health
-               tabs -> fixed view queries via MCP, no model)
+               Ask tab -> agent; Market, Data health and
+               About -> fixed view queries via MCP, no model)
 
   After the dbt Gold tests pass (optional, D062):
   Gold + dbt artifacts --> export_gold --> S3 capture bucket, gold-export/
@@ -200,8 +200,10 @@ call moved from local Airflow to the cloud.
 - The same agent process serves a local web UI at `http://127.0.0.1:8010/ui/` (`/`
   redirects there): one static HTML/CSS/JS page under `ai_agent/agent_service/ui/`, no
   build step, no extra process, no external requests. It combines Ask with fixed
-  Market and Data health views. Each Ask request is independent. History lives in
-  the page, and the evidence can include checks, SQL, Trino stats, returned rows
+  Market and Data health views, plus an About page that explains the project. Each Ask
+  request is independent. The newest 20 answers are saved in the browser's `localStorage`
+  and listed under the question box after a reload; the server keeps none (D073). Cancel
+  stops the page waiting, not the agent. The evidence can include checks, SQL, Trino stats, returned rows
   and caveats. Answers with two or
   more rows show them as a formatted table under the answer, plus one line or bar chart
   when the model asks for one and the rows support it (D057). Model and data text
@@ -225,7 +227,8 @@ call moved from local Airflow to the cloud.
   D069). The drawer plots
   price and its stored moving average on one USD axis. The page keeps figures for the
   latest day apart from a *Change over time* section, which holds the window picker and
-  everything it changes. Market cap change compares the same coins on both dates (D068).
+  everything it changes. The coin table sorts by any column, with missing values last.
+  Market cap change compares the same coins on both dates (D068).
 - The Market tab's **Commentary** panel is where that tab calls a model (D061).
   `GET /v1/views/overview` returns the saved overview for the current figures (or
   `not_written`) without calling it; `POST` writes one with a single Sonnet call over a
@@ -237,6 +240,8 @@ call moved from local Airflow to the cloud.
   days grouped into runs of one state, the latest day's row count per table, and the lag
   behind today's UTC date. Missing stretches are matched against a short list of known
   gaps with their decision or incident; anything else shows as unexplained (D055)
+- The **About** tab is static text plus three coverage figures from that same health
+  endpoint (`ui/about.js`), so it still explains the project when the data is unavailable
 
 #### Which Gold tables feed the UI
 

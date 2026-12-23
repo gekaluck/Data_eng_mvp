@@ -27,6 +27,9 @@ skips the pipeline tests.
 | Web UI | All three tabs load with no console errors; nothing overflows sideways on Market at 375 px |
 | Credentials in Git history | No Anthropic, AWS or GitHub key patterns, but the current Jupyter token is there. A `.env` with default local passwords was committed on Feb 6 and removed on Feb 11 |
 
+The interface gaps found in this review were fixed the same day on `feat/ui-wrap-up`: saved
+answers, Cancel, chart names, a sortable coin table and an About tab ([D073](decisions.md)).
+
 Not checked: a fresh clone on a clean machine, Superset, and live model answers. Ask's
 layout was checked with a saved answer.
 
@@ -87,7 +90,6 @@ write it down as a known limit.
    folder gets linting and a compile check.
 5. **Follow the README on a fresh clone once.** The README itself says a full run from
    scratch isn't verified.
-
 6. **Change the Jupyter token and keep local services local.** The token in use appears in
    two commits from March and April, and this repository is public. `docker-compose.yml` also
    publishes its ports on every network interface, including Jupyter, which can run code, and

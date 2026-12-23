@@ -840,9 +840,11 @@ checks passed, SQL, Trino stats, returned rows (nulls shown as `null`) and cavea
 answer with two or more rows also shows them formatted in a table right under it, and
 sometimes a line or bar chart the model asked for (D057).
 
-The page holds history only in the browser tab, so a reload clears it. Each question goes
-to the agent on its own, and the agent never sees earlier ones. The `request ...` shown under
-each reply is the `request_id` to filter `ai_agent/runtime/agent-trace.jsonl` and
+The newest 20 answers are saved in this browser and listed under **Earlier answers** after a
+reload; **Clear** deletes them (D073). Each question goes to the agent on its own, and the agent
+never sees earlier ones. **Cancel** only stops the page waiting: the agent may still finish, and
+its trace shows whether it did. The **Request** line at the end of Evidence has the model and the
+`request_id` to filter `ai_agent/runtime/agent-trace.jsonl` and
 `query-audit.jsonl` by.
 
 First checks:
@@ -945,8 +947,8 @@ First checks:
   day with data in the window, so it is left out of both ends (D068). The trend's hover
   readout and its table show the count for each day.
   To check the browser calculations locally with Node 22.7 or later, run
-  `node --test ai_agent/tests/market-data.test.mjs ai_agent/tests/results-format.test.mjs`
-  from the repo root. The second file covers the units in tables under answers (I40).
+  `node --test "ai_agent/tests/*.test.mjs"` from the repo root. `results-format.test.mjs`
+  covers the units in tables under answers (I40).
 - **No coin chart on first load**. Open a price or volume bar or an All coins
   row. The drawer opens on the page's window, or 14 days
   when that is 1 day. Its own picker changes only that coin (D069). Press Escape to return to the same row (D059).
