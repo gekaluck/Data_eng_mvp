@@ -1352,3 +1352,21 @@ date capped at December 22. All three returned 19 rows and produced six unchange
 ranks. On each result, injected drafts reporting seven or five were replaced.
 The verified summary passed through unchanged. These checks used local Trino and
 scripted drafts. The original model runs retain their scores.
+
+## I52 — Every grounding advisory failed while every main answer was correct
+
+**2026-12-23** · [Sonnet 5.5 Fast, 15 lookback trials](../ai_agent/eval/reports/lookbacks-exact-dates-v5-v6.md).
+
+**Symptom** — All 15 trials passed and all 15 draft grounding advisories failed.
+The answer writer copied the verified summary in every case. An independent
+calculation from the daily snapshots confirmed all 15 main answers.
+
+**Cause** — The advisory combines main answer replacement with caveat removal.
+The conservative quantity detector removed 25 of 38 model caveats. The word
+“both” triggered 19 removals, including accurate descriptions of date coverage.
+“Two” accounted for four and “45” for two. No main answer was replaced.
+
+**Status** — The comparison separates these outcomes using trace metadata.
+The agent and grader are unchanged. Report the two actions separately in future
+evals and test valid coverage caveats before changing the filter. A fallback
+event alone cannot establish a numerical mistake.

@@ -283,6 +283,10 @@ The verified summary passed unchanged. See
 [`test_answer_grounding.py`](../tests/test_answer_grounding.py) for the regression
 fixture and controls for incorrect signs, dates, names and caveats.
 
+The [December 23 Sonnet 5.5 Fast comparison](reports/lookbacks-exact-dates-v5-v6.md)
+found that all 15 drafts copied the verified summary. Every fallback event was
+for caveats alone. See I52 for the implications for the advisory.
+
 ## Files
 
 | File | Role |
