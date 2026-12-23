@@ -84,8 +84,8 @@ A full run from a fresh clone hasn't been tested yet.
 - An S3 bucket that the capture job fills. The pipeline gets its data only from there, so set it up
   first: [one-time setup](docs/autonomous-daily-capture.md#one-time-setup-you). The scheduled job
   runs in your own copy of the repository, with Actions turned on.
-- For the web interface: Python 3.12. Ask also needs an Anthropic sign-in or API key, and each
-  question is a paid model call.
+- For the web interface: Python 3.12 and an Anthropic sign-in or API key. It won't start without one,
+  even if you only want the pages that don't use a model. Each question in Ask is a paid model call.
 
 The commands below are for PowerShell. The `Makefile` covers the Docker ones elsewhere.
 
@@ -123,15 +123,21 @@ Start the data service, and leave it running:
 .venv\Scripts\python.exe -m ai_agent.mcp_server --transport streamable-http
 ```
 
+Sign in to Anthropic once with the `ant` command-line tool. The
+[runbook](docs/runbook.md#run-and-check-the-owned-natural-language-agent) covers installing it, or
+using an API key instead:
+
+```powershell
+ant auth login
+```
+
 In a second terminal, start the agent and its web page:
 
 ```powershell
 .venv\Scripts\python.exe -m ai_agent.agent_service
 ```
 
-Open http://127.0.0.1:8010. Market, Data health and About work without a model. For Ask, first sign in
-with `ant auth login` or set an API key, as described in the
-[runbook](docs/runbook.md#run-and-check-the-owned-natural-language-agent).
+Open http://127.0.0.1:8010. Only Ask, and writing a new Market commentary, call the model.
 
 ### Services
 
