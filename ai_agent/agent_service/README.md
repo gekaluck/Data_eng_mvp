@@ -12,11 +12,14 @@ Pydantic; deterministic checks then require the exact declared result shape, onl
 tables, a non-empty result when promised, and explicit truncation disclosure.
 
 On both profiles, ANSWER receives a summary rendered from the final rows (D072).
-If the draft quotes figures outside that exact summary, Ask serves the summary
-instead. It drops model caveats containing figures and keeps the tool caveats,
-truncation notice, SQL, rows and any valid chart. This adds no query or model call.
-The check covers digits and common English quantities. Qualitative statements
-and the meaning of the SQL still need separate review.
+Ask also accepts supported English paraphrases of rank movements, unchanged
+counts and USD price comparisons (D073). It verifies the complete numerical
+claim, including any dates, units, direction, endpoints and ties. A draft with
+an unsupported figure falls back to the computed summary. Caveats are checked
+individually so a supported coverage note can survive an answer replacement.
+The loop preserves tool caveats, truncation notice, SQL, rows and valid views.
+This adds no query or model call. New phrasings may still trigger replacements,
+and qualitative statements and SQL semantics need separate review.
 
 The loop is served locally by FastAPI at `POST /v1/questions`. Every call ends in the same
 typed envelope with exactly one of `answer` or `refusal_reason`, plus visible SQL, tables,

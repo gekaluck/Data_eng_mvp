@@ -878,8 +878,13 @@ First checks:
   `request_id` for `answer_grounding_fallback`. The metadata fields `answer_replaced`
   and `caveats_removed` distinguish the two actions. In a full trace, compare
   ANSWER's `verified_summary` input, its draft and the terminal response. A
-  correct paraphrase can also trigger this event. Check the executed column names
-  and truncation flag before debugging a missing rank comparison (D072).
+  correct paraphrase outside the supported wording can still trigger this event.
+  For missing rank headlines check the two dates and distinct identities, then
+  inspect the before/after ranks or explicit signed change and the truncation flag.
+  For a filtered top-N note, check the SQL ordering and limit. To replay the
+  saved local blind drafts, run
+  `.\.venv\Scripts\python.exe -m pytest ai_agent/tests/test_blind_replay.py -q`.
+  It skips when the original ignored audit file is absent (D073).
 
 ### The Market tab shows an error or looks wrong
 

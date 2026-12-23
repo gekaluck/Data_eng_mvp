@@ -2976,3 +2976,30 @@ summaries obscure the answer. Add tested renderers for those shapes. The detecto
 covers digits and common English quantities. Qualitative errors and unrecognized
 wording remain possible. The runtime and grader share a renderer, so regression tests
 must assert expected text against independently counted fixtures.
+
+## D073 — Verify numerical relationships and report each fallback action
+
+**2026-12-23** · Supersedes D072's exact-wording requirement for supported claims
+in `agent-loop-v7` and `grader-v7` (I52, I53).
+
+**Decision** — Accept a numerical paraphrase only when all its clauses match
+supported evidence. Bind the coin to its movement, direction, dates and optional
+rank endpoints. Verify ties and unchanged counts from the rows. When both rank
+columns are absent, allow explicit signed changes but never infer endpoints.
+Check two-decimal USD comparisons against the unrounded prices. Preserve
+supported date coverage and SQL limit caveats independently. Keep the verified
+summary as the fallback.
+
+**Why** — All 15 blind drafts had correct numbers. Exact matching replaced all
+15, including three useful answers that became row counts. The single advisory
+also hid the difference between rewriting the main answer and dropping a caveat.
+The reports now count these actions separately. Two fixed-date counting questions
+measure the specific mistake behind I51 even if the loop repairs the draft.
+
+**Alternatives** — A list of permitted numbers accepts swapped names or signs.
+An extra judge adds cost without supplying independent evidence. A bounded set
+of supported phrases lets us test wrong relationships by changing one fact at a time.
+
+**Revisit if** — Other query shapes or wording account for frequent correct drafts
+being replaced. The grammar covers a subset of English. The SQL result still
+needs a separate business check, especially when the query omits rows.

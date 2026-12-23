@@ -219,11 +219,14 @@ stateDiagram-v2
 
 **States.** `PLAN`: classify the question, shortlist tables via `list_tables` plus every allow-listed table's live column names from `get_table_schema` (free; I24 — descriptions alone made PLAN refuse columns that exist; a table whose read fails is shown as unavailable rather than failing the request, I27); refuse immediately if Gold can't plausibly answer it, but never over whether a date has data, which PLAN cannot see. `EXPLORE`: `get_model_docs`, the already-loaded schema, `sample_rows` only when value formats are genuinely ambiguous. `DRAFT`: generate SQL with schema + docs in context. `VALIDATE`: `explain_query` — catches syntax/semantic errors without spending a scan. `EXECUTE`: `execute_query`. `CHECK` (deterministic): execution succeeded; result non-empty when the question implies data should exist; column count/types plausible for the question shape; truncation noted. `CRITIC` (thorough only): second LLM call with `{question, sql, result_sample, schemas_used}` → `{verdict: pass|fail, reason}`; a fail buys exactly one refinement attempt, then refusal.
 
-**ANSWER and grounding (D072).** The loop builds `verified_summary` from the last
-successful result and gives it to ANSWER. After generation, the loop replaces
-numerical prose that differs from that summary and filters numerical model caveats.
-This runs on both profiles without another model call. A fallback preserves
-execution evidence, system caveats and the independent view check.
+**ANSWER and grounding (D072, D073).** The loop builds `verified_summary` from
+the last successful result and gives it to ANSWER. It accepts the summary,
+qualitative headlines and supported numerical paraphrases. The local validator
+checks rank moves, dates, counts, ties and rounded USD comparisons. It inspects
+the executed SQL for the coin filter or an explicit top-N ordering when needed.
+An unsupported numerical answer falls back to the summary. The validator
+checks each model caveat independently. Both profiles preserve execution
+evidence, system caveats and the view check without another model call.
 
 **Terminal contract.** Every terminal state emits the same envelope: `{answer | refusal_reason, sql, tables_used, result_stats, result_columns[], result_rows[], result_truncated, result_view?, caveats[], confidence: passed_checks[], service_failure?, profile, request_id, model_id, prompt_version}`. Exactly one of answer/refusal is non-blank. Best-effort SQL is shown whenever drafting reached SQL, including refusal (R3) — the user is never asked to trust an invisible query or a fabricated placeholder. The rows the last execution returned travel with the envelope (already capped by `execute_query`), so a caller can show the evidence without reading the trace; they are empty when no execution's result belongs to the final SQL (D049). `result_view` is the answer stage's optional presentation hint (`table` with a column order, or one `line`/`bar` with `x`/`y` columns); the loop drops it, with a `result_view_rejected` trace event, unless it fits the returned rows, and the answer never depends on it (D057). `service_failure` (`{service: model | data | agent, message, retryable}`) is set only on a refusal caused by an outage: the model API call failed, MCP never answered, or an unexpected error escaped the loop. `refusal_reason` keeps the raw error, which the eval grader matches on (D065).
 
@@ -289,7 +292,7 @@ in-process — the method behind `POST /v1/questions` — because the grader nee
 rows (only the full trace carries them) and fault injection needs the MCP client boundary.
 What it adds beyond the plan above:
 
-- **Split.** 43 cases in `dev.json` (26, may inform changes) and `heldout.json` (17, scored only),
+- **Split.** 53 cases in `dev.json` (36, may inform changes) and `heldout.json` (17, scored only),
   one version string. Besides answerable/unanswerable they cover valid-SQL business traps,
   nonexistent columns, permission denial, schema drift, query limits, retries and partial
   failures.
@@ -300,7 +303,8 @@ What it adds beyond the plan above:
   Iceberg snapshot IDs per table, golden-set content hash, grader version and git commit.
   Runs over different snapshots are reported as not comparable.
 - **Six scores per trial** cover retrieval, query validity, business answer, answer grounding,
-  tool safety and environment outcome. The draft grounding advisory tracks corrections.
+  tool safety and environment outcome. Reports separate main answer replacements
+  from caveat filtering and track the original count on explicit counting cases.
   Trials that never reached their planted fault, or that ended
   in an infrastructure error, are *inconclusive* rather than pass/fail (I23).
 - **Oracle provider.** Replays reference SQL with no API calls; it must score 100% before a

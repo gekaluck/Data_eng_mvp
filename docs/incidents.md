@@ -1388,3 +1388,9 @@ for a wide result. The grounding score accepts this accurate but incomplete text
 check should require the final headline to retain the named extremes and their
 signed changes when the result supports them. Test ties and incomplete rows
 before expanding the renderer.
+
+**Follow-up, 2026-12-23 (D073)** — The local replay retained all 15 main drafts
+and 31 of 32 caveats. This includes the three lost headlines and the SQL top-ten
+disclosure. The ten rows did not establish the estimate of 20 coins per date, so
+the filter removed that caveat. All 45 altered answers triggered the fallback.
+The incomplete ten-row comparison still failed the independent business check.

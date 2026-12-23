@@ -567,3 +567,10 @@ the two ranks matched gave six. That changed where the arithmetic happens. Ask
 now builds the numerical summary from the result before the model writes anything
 about it. The eval records what the reader saw and whether Ask had to replace the
 draft (D072). That lets a correct answer pass while keeping the correction visible.
+
+Then I tried hiding the summary from the writer. All fifteen drafts got their
+figures right. My safeguard replaced every one of them. In three cases a useful
+explanation became “The table shows 2 rows.” The validator now checks which coin
+moved, by how much and on which dates (D073). I also turned the old counting
+mistake into a direct question. Moving a 45-day window by a day leaves nineteen
+matched coins and the same winners, but the unchanged count goes from seven to six.

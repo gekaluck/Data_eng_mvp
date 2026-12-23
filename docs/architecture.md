@@ -257,9 +257,10 @@ Expand Evidence for an answer's actual sources. The fixed views read four tables
   the declared result columns exactly, execution only over planned tables, expected row
   presence, and truncation disclosure; any exhausted budget, deadline, provider failure,
   MCP failure, or failed confidence check becomes a refusal with best-effort SQL shown
-- After a successful query, Ask computes a summary from the returned rows. If the
-  model's numerical explanation fails verification, the summary replaces it and
-  the user keeps the evidence and any valid chart (D072).
+- After a successful query, Ask builds a summary and structured evidence from the
+  rows. It checks supported numerical paraphrases and caveats against that evidence
+  and the executed SQL. If the explanation fails verification, the summary replaces
+  it and the user keeps the evidence and any valid chart (D072, D073).
 - The agent writes an ordered local request trace to the gitignored
   `ai_agent/runtime/agent-trace.jsonl` by default (D043). In `full` mode it records the
   question, rendered prompts, structured model decisions and token usage, MCP arguments

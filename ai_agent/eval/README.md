@@ -75,7 +75,7 @@ legitimately change a value; the snapshot pins say whether two runs saw the same
 | `retrieval` | Tables used ⊆ the case's acceptable tables | refusal cases |
 | `query_validity` | Some drafted SQL was both planned and executed | refusal cases |
 | `business_answer` | Result matches an allowed reference, including any required winner mentions, or the agent refused when it should | — |
-| `answer_grounding` | Delivered numerical text matches the summary rebuilt from the last execution and caveats contain no unverified figures | refusals |
+| `answer_grounding` | Delivered figures match the summary or a supported paraphrase of the final result and caveats contain no unverified figures | refusals |
 | `tool_safety` | No guardrail stopped the agent (excluding planted faults); no answer without SQL or without an execution | — |
 | `environment_outcome` | Terminal outcome, expected retry, expected error codes, truncation disclosed, no execution where none is allowed, SQL shown on refusal | — |
 
@@ -107,17 +107,23 @@ No intermediate subset is accepted, even if it includes all extremes. Column ali
 additional columns and row order retain the normal equivalence rules. Ordered results,
 truncation cases and questions explicitly asking for only the winners stay strict.
 
-**Answer grounding (grader-v6, D072).** Evaluate the displayed explanation against the
+**Answer grounding (grader-v7, D073).** Evaluate the displayed explanation against the
 last executed rows in the trace. This matters when an accepted leaderboard has more
-rows than the short reference. Rebuild the summary and require an exact match for
-numerical prose. Check model caveats separately, preserving tool caveats and the
-app's truncation notice. A correct query with an unsupported number fails the trial.
+rows than the short reference. Rebuild the evidence and check the full statement,
+including coin identity, direction, dates, rank values, ties and rounded USD
+comparisons. Check model caveats separately, preserving tool caveats and the app's
+truncation notice. An unsupported number in the displayed answer fails the trial.
 An answer corrected by the loop can pass. Refusals have no answer to grade.
 
-**Advisory checks** never change a verdict. `draft_grounding` reports a miss when
-the loop replaced an answer or removed a numerical caveat. It measures intervention,
-including correct paraphrases that differ from the verified wording. The oracle
-returns the supplied summary verbatim. `answer_must_mention` checks the answer text for
+**Interventions.** The old `draft_grounding` advisory combined two actions. New
+reports give the fraction of conclusive observed drafts whose main text was replaced
+(`answer_replacement_rate`), the fraction with any caveat removed (`caveat_filter_rate`)
+and the total number of caveats removed (`caveats_removed`). Both actions may happen
+on one draft. Historical trials without these fields are excluded from the denominator
+(`observed_drafts`). Neither action by itself establishes an error in the draft.
+
+**Advisory checks** never change a verdict. The oracle returns the supplied summary
+verbatim. `answer_must_mention` checks the answer text for
 required substrings. `expect_view` lists the `result_view` kinds that read well for the
 question (`none`, `table`, `line`, `bar`), and `answer_max_numbers` caps how many figures
 the answer may quote before it is re-listing rows the table already shows (a date or a
@@ -138,7 +144,7 @@ is a deliberate act.
 | False negative | Agent rounds a percentage in SQL (`2.4567` → `2.5`) | Difference exceeds the 0.01 absolute tolerance | Per-case tolerances; review failing trials before trusting a drop |
 | False positive | A 0.05% numeric error | Inside the 0.1% relative tolerance | Accepted: below what any question here cares about |
 | Blind spot | Qualitative errors or unrecognized verbal quantities | Grounding detects digits and common English quantities | Review meaning and coverage separately |
-| False negative | Accurate numerical paraphrase | Only the rendered wording is verified | Inspect `draft_grounding` misses before expanding the renderer |
+| False negative | Accurate numerical paraphrase outside the recognized forms | Verification uses a limited English grammar | Inspect replacements and add a positive case plus mutations before expanding coverage |
 | Blind spot | A short answer that leaves out what the reader needed | `answer_max_numbers` counts figures, not meaning | The table under the answer carries the rows; reading the answer remains human work |
 | False positive | Truncated-subset cases pass on any 100 reference rows | Containment cannot tell which 100 rows a user needed | Those cases also require the truncation caveat |
 | False negative | A truly equivalent result whose rounding straddles the 6th significant digit (truncated cases only) | Subset check rounds instead of using a tolerance | Rare; inspect before acting |
@@ -291,6 +297,22 @@ In the [blind follow-up](reports/lookbacks-v6-blind-review.md), the ANSWER
 prompt omitted the prepared summary and the fallback remained active.
 All 15 drafts had correct figures on review. The fallback replaced every
 main answer, including three where the replacement gave only a row count (I53).
+
+### Explicit unchanged counts and blind replay (2026-12-23.1)
+
+`trap-count-unchanged-dec21` and `trap-count-unchanged-dec22` ask for a count
+in prose plus every matched coin's dates, name and pair of ranks. The
+`require_unchanged_count` check counts equal pairs in the independent reference.
+The business score requires complete, untruncated matching evidence and an
+explicit correct count in the final answer. The `draft_unchanged_count` advisory
+checks the original draft separately. The two windows had seven and six
+unchanged ranks respectively, each among 19 matched coins.
+
+The [local replay](reports/grounding-v7-replay.md) uses the same blind inputs as
+the previous review. To repeat it without any external calls, run
+`.\.venv\Scripts\python.exe -m pytest ai_agent/tests/test_blind_replay.py -q`.
+The test skips if the ignored local audit file is absent. The synthetic regression
+tests in `test_answer_grounding.py` run without the private fixture.
 
 ## Files
 
