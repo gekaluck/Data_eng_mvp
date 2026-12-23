@@ -338,6 +338,19 @@ export function lineChart(container, {
   };
 }
 
+// Where zero sits and how many pixels one unit takes. Names keep a column on the left;
+// each side that has bars also keeps room for the value past the longest one. Zero goes
+// where the data puts it, so one long tail doesn't leave half the chart empty.
+const VALUE_ROOM = 58;
+export function barLayout(values, width, labelWidth) {
+  const maxPos = Math.max(0, ...values);
+  const maxNeg = Math.max(0, ...values.map((v) => -v));
+  const left = labelWidth + (maxNeg > 0 ? VALUE_ROOM : 0);
+  const right = width - (maxPos > 0 || maxNeg === 0 ? VALUE_ROOM : 8);
+  const scale = Math.max(right - left, 1) / Math.max(maxPos + maxNeg, 1e-9);
+  return { zeroX: left + maxNeg * scale, scale };
+}
+
 /**
  * Horizontal bars around zero, one per item, sorted by the caller.
  *
@@ -354,24 +367,9 @@ export function divergingBars(
   const width = Math.max(container.clientWidth, 280);
   const rowH = 26;
   const barH = 16;
-  // Names sit on the far side of zero, so when every bar is negative they need the room
-  // on the right instead.
-  const allNegative = items.every((i) => i.value < 0);
-  const margin = {
-    top: 6, bottom: 6,
-    left: allNegative ? 64 : labelWidth,
-    right: allNegative ? Math.max(64, labelWidth) : 64,
-  };
+  const margin = { top: 6, bottom: 6 };
   const height = margin.top + margin.bottom + items.length * rowH;
-  const plotW = width - margin.left - margin.right;
-
-  const values = items.map((i) => i.value);
-  // Zero sits where the data puts it: the plot spans the most negative to the most
-  // positive value, so one long tail doesn't leave half the chart empty.
-  const maxPos = Math.max(0, ...values);
-  const maxNeg = Math.max(0, ...values.map((v) => -v));
-  const scale = plotW / Math.max(maxPos + maxNeg, 1e-9);
-  const zeroX = margin.left + maxNeg * scale;
+  const { zeroX, scale } = barLayout(items.map((i) => i.value), width, labelWidth);
 
   const svg = svgEl("svg", {
     width, height, viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": label,
@@ -408,11 +406,10 @@ export function divergingBars(
       : `M${x0},${top}H${x1 + r}Q${x1},${top} ${x1},${top + r}V${bottom - r}Q${x1},${bottom} ${x1 + r},${bottom}H${x0}Z`;
     group.appendChild(svgEl("path", { d, fill: positive ? COLORS.up : COLORS.down, class: "bar" }));
 
-    // Name on the far side of zero from the bar; value just past the bar tip.
+    // Names line up on the left whatever the sign; the value sits just past the bar tip.
     group.appendChild(
       svgEl("text", {
-        x: positive ? zeroX - 6 : zeroX + 6, y: cy, "dominant-baseline": "middle",
-        "text-anchor": positive ? "end" : "start", class: "bar-name",
+        x: 0, y: cy, "dominant-baseline": "middle", class: "bar-name",
       }, item.label)
     );
     group.appendChild(

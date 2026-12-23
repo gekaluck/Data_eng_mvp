@@ -10,7 +10,7 @@
 // Every state is also named in the legend, the readout and the table below.
 
 import { makeTooltip } from "./charts.js";
-import { dataTable, el, fetchJson, panel } from "./dom.js";
+import { dataTable, el, fetchJson, panel, skeleton } from "./dom.js";
 import { dateRange, longDate, shortDate } from "./format.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -89,6 +89,7 @@ async function load() {
   state.loading = true;
   refresh.disabled = true;
   panels.classList.add("refreshing");
+  if (!state.view) panels.replaceChildren(skeleton(120, 420, 300));
   statusLine.textContent = "Loading…";
   delete statusLine.dataset.state;
   try {
@@ -99,6 +100,7 @@ async function load() {
       ? `Coverage through ${longDate(view.built_through)} · UTC capture dates`
       : "The coverage table is empty.";
   } catch (error) {
+    if (!state.view) panels.replaceChildren();
     statusLine.textContent = `Couldn't load the data health view. ${error.message}`;
     statusLine.dataset.state = "error";
   } finally {

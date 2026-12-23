@@ -23,7 +23,8 @@ the fixed queries in `views.py` through MCP, with no model (D052). Its Overview 
 and writes `/v1/views/overview` (`overview.py`): a short overview Claude writes from those
 same figures, checked so it quotes only them, and saved under `ai_agent/runtime/overviews/`
 (D061). Its Data health tab reads `GET /v1/views/health` from `health.py` the same way
-(D055).
+(D055). The About tab reuses it for its coverage figures. Answers are saved only in the browser
+(D073).
 See [`../../docs/runbook.md`](../../docs/runbook.md) for startup and manual checks, and
 [`../../docs/ai-agent-architecture.md`](../../docs/ai-agent-architecture.md) §5 for the
 authoritative design.

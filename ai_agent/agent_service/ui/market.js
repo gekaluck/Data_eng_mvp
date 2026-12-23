@@ -2,10 +2,10 @@
 // "Latest day" never changes with the window, and "Change over time" holds the window
 // picker and everything that follows it.
 import { lineChart } from "./charts.js";
-import { dataTable, el, fetchJson, panel, records, tableTwin } from "./dom.js";
+import { dataTable, el, fetchJson, panel, records, skeleton, tableTwin } from "./dom.js";
 import { longDate, money, shortDate } from "./format.js";
 import {
-  assetColor, assetIcon, breakdown, capChange, changeLabel, changes, isStable, matchingCoins, periodStart, priceSummary, volumeChange,
+  assetColor, assetIcon, breakdown, capChange, changeLabel, changes, isStable, matchingCoins, periodStart, priceSummary, sortRows, volumeChange,
 } from "./market-data.js";
 import { commentary } from "./overview.js";
 
@@ -18,11 +18,13 @@ const drawer = root.querySelector(".coin-detail");
 const select = drawer.querySelector("#coin");
 const findCoin = root.querySelector(".find-coin");
 const body = drawer.querySelector(".coin-body");
+const loading = root.querySelector(".market-loading");
+const retryButton = root.querySelector(".market-retry");
 // window: the days asked for. coin: the open drawer's coin_id. Both live in the URL hash.
 // search and stableOnly: the coin table's filters, kept when a new window redraws it.
 const state = {
   market: null, share: "market_cap_usd", window: 14, coin: null, pendingCoin: null,
-  search: "", stableOnly: false,
+  search: "", stableOnly: false, sort: { key: "rank", descending: false },
   // The open coin panel's own period. Starts at the page's window each time it opens.
   coinDays: 14,
 };
@@ -107,6 +109,11 @@ async function load(days) {
   const windowBody = part("window");
   windowBody.classList.add("refreshing");
   windowBody.setAttribute("aria-busy", "true");
+  retryButton.hidden = true;
+  if (!state.market) {
+    loading.replaceChildren(skeleton(104, 360, 420));
+    loading.hidden = false;
+  }
   statusLine.textContent = "Loading snapshots…";
   delete statusLine.dataset.state;
   try {
@@ -135,8 +142,11 @@ async function load(days) {
     const retained = previous?.anchor_date ? ` Showing the previous view through ${longDate(previous.anchor_date)}.` : "";
     statusLine.textContent = `Couldn't load the market data. ${error.message}${retained}`;
     statusLine.dataset.state = "error";
+    retryButton.hidden = false;
+    retryButton.onclick = () => load(days);
   } finally {
     if (request === marketRequest) {
+      loading.hidden = true;
       windowBody.classList.remove("refreshing");
       windowBody.setAttribute("aria-busy", "false");
     }
@@ -609,28 +619,42 @@ function snapshotTable(latest, moves, days, pick) {
   const results = el("div", "snapshot-rows");
   section.append(tools, results);
   const columns = [
-    { label: "Rank", value: (c) => c.coin_rank, num: true },
-    { label: "Coin", value: coinName },
-    { label: "Price", value: (c) => price(c, c.price_usd), num: true },
-    { label: "1 day", value: (c) => signed(c.price_change_pct), num: true },
+    // "sort" is the raw figure behind the text in "value". Names and ranks start ascending.
+    { key: "rank", label: "Rank", value: (c) => c.coin_rank, sort: (c) => c.coin_rank, up: true, num: true },
+    { key: "coin", label: "Coin", value: coinName, sort: (c) => c.name || c.symbol || c.coin_id, up: true },
+    { key: "price", label: "Price", value: (c) => price(c, c.price_usd), sort: (c) => c.price_usd, num: true },
+    { key: "day", label: "1 day", value: (c) => signed(c.price_change_pct), sort: (c) => c.price_change_pct, num: true },
   ];
+  const moveOf = (c) => moves.find((m) => m.coin_id === c.coin_id)?.change;
   if (days > 1) columns.push({
-    label: windowLabel(days), num: true, className: "window-column",
-    value: (c) => signed(moves.find((m) => m.coin_id === c.coin_id)?.change),
+    key: "window", label: windowLabel(days), num: true, className: "window-column",
+    value: (c) => signed(moveOf(c)), sort: moveOf,
   });
   columns.push(
-    { label: "Market cap", value: (c) => money(c.market_cap_usd), num: true },
-    { label: "24h volume", value: (c) => money(c.volume_usd_24hr), num: true },
-    { label: "Vol vs. avg", value: (c) => signed(volumeChange(c)), num: true },
-    { label: "Rank 14d", value: (c) => rankMove(c.mc_rank_diff_14d), num: true },
-    { label: "Rank 30d", value: (c) => rankMove(c.mc_rank_diff_30d), num: true }
+    { key: "cap", label: "Market cap", value: (c) => money(c.market_cap_usd), sort: (c) => c.market_cap_usd, num: true },
+    { key: "volume", label: "24h volume", value: (c) => money(c.volume_usd_24hr), sort: (c) => c.volume_usd_24hr, num: true },
+    { key: "average", label: "Vol vs. avg", value: (c) => signed(volumeChange(c)), sort: volumeChange, num: true },
+    { key: "rank14", label: "Rank 14d", value: (c) => rankMove(c.mc_rank_diff_14d), sort: (c) => c.mc_rank_diff_14d, num: true },
+    { key: "rank30", label: "Rank 30d", value: (c) => rankMove(c.mc_rank_diff_30d), sort: (c) => c.mc_rank_diff_30d, num: true }
   );
+  function onSort(key) {
+    const column = columns.find((c) => c.key === key);
+    state.sort = state.sort.key === key
+      ? { key, descending: !state.sort.descending }
+      : { key, descending: !column.up };
+    update();
+    // The header was redrawn, so give the keyboard its place back.
+    results.querySelector(`[data-sort="${key}"]`)?.focus({ preventScroll: true });
+  }
   function update() {
     state.search = search.value;
     state.stableOnly = stable.getAttribute("aria-pressed") === "true";
-    const rows = matchingCoins(latest, state.search, state.stableOnly);
+    // The one-day window has no window column to sort by, so it falls back to rank.
+    const by = columns.find((c) => c.key === state.sort.key) || columns[0];
+    const descending = by.key === state.sort.key && state.sort.descending;
+    const rows = sortRows(matchingCoins(latest, state.search, state.stableOnly), by.sort, descending);
     count.textContent = `${rows.length} of ${latest.length}`;
-    results.replaceChildren(rows.length ? dataTable(columns, rows, pick)
+    results.replaceChildren(rows.length ? dataTable(columns, rows, pick, { key: by.key, descending, onSort })
       : el("p", "no-matches", "No matches. Try a different name or clear the filters."));
   }
   search.oninput = update;

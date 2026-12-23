@@ -546,3 +546,8 @@ The automatic commentary went back behind a button until it has earned its place
 
 The coin panel then got a period picker of its own (D069). It was meant as the last Market
 feature, and it was cheap because the endpoint had taken a window from the start.
+
+Wrapping up meant looking at the interface as someone seeing it for the first time. It worked, but
+nothing on it said what the project was, and an answer I had paid for vanished on reload. So the
+last interface work was an About page, saved answers and a sortable coin table (D073), and no new
+charts.

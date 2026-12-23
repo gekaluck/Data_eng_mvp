@@ -36,7 +36,20 @@ export function tableTwin(columns, rows) {
   return details;
 }
 
-export function dataTable(columns, rows, onRow) {
+// Grey blocks in the shape of what is loading. Decorative: the status line says "Loading".
+export function skeleton(...heights) {
+  const box = el("div", "skeleton");
+  box.setAttribute("aria-hidden", "true");
+  for (const height of heights) {
+    const block = el("div");
+    block.style.height = `${height}px`;
+    box.append(block);
+  }
+  return box;
+}
+
+// sorting: { key, descending, onSort(key) }. A column with a "key" gets a header button.
+export function dataTable(columns, rows, onRow, sorting) {
   const wrap = el("div", "table-wrap");
   wrap.tabIndex = 0;
   const table = el("table");
@@ -45,7 +58,19 @@ export function dataTable(columns, rows, onRow) {
   // "className" adds a column-wide style on top.
   const cellClass = (column) =>
     [column.num ? "num" : column.wrap ? "wrap" : null, column.className].filter(Boolean).join(" ") || null;
-  for (const column of columns) head.appendChild(el("th", cellClass(column), column.label));
+  for (const column of columns) {
+    const th = el("th", cellClass(column));
+    if (sorting && column.key) {
+      const active = sorting.key === column.key;
+      if (active) th.setAttribute("aria-sort", sorting.descending ? "descending" : "ascending");
+      const button = el("button", "sort", column.label);
+      button.type = "button";
+      button.dataset.sort = column.key;
+      button.addEventListener("click", () => sorting.onSort(column.key));
+      th.append(button);
+    } else th.textContent = column.label;
+    head.appendChild(th);
+  }
   table.appendChild(el("thead")).appendChild(head);
   const body = el("tbody");
   for (const row of rows) {

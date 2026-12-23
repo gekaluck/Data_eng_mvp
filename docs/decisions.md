@@ -2928,3 +2928,31 @@ cache key includes the model.
 
 **Revisit if**: an eval run shows `fast` doing worse than its Sonnet 5 results, or answers start
 stopping at the token cap.
+
+## D073 — Answers are saved in the browser, and the question box sits above them
+**Date**: 2026-12-23
+**Status**: accepted (amends D049)
+
+D071 and D072 are used on `feat/answer-grounding`.
+
+**Decision**: Ask saves its newest 20 answers in this browser's `localStorage` and lists them,
+collapsed, after a reload. The question box is now above the answers, newest first. Cancel stops
+the page waiting for an answer. Outages and cancelled questions aren't saved.
+
+**Why**:
+
+- Each answer costs a model call, and a reload threw it away.
+- With saved answers above it, the box would open far down the page.
+- `localStorage` needs no store, endpoint or cleanup job.
+
+**What it doesn't do**: Cancel can't stop work the service has already started, and the page says
+so. Saved figures are from the day they were asked, so each one shows its date.
+
+**Alternatives considered**:
+
+- **Save on the server**: works across browsers, but needs a store and a retention rule for one
+  local user.
+- **Make Cancel stop the agent too**: needs changes to the agent loop, which was being changed on
+  another branch at the time.
+
+**Revisit if**: the page is hosted for other people, or a cancelled question's cost matters.

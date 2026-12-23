@@ -26,6 +26,9 @@
         <a href="#health" data-tab="health">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Data health
         </a>
+        <a href="#about" data-tab="about">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>About
+        </a>
       </nav>
       <p class="service" id="service-status" role="status">Checking the agent service&hellip;</p>
     </header>
@@ -35,12 +38,11 @@
         <div class="filters">
           <div>
             <h2>Ask the lakehouse</h2>
-            <p class="view-status">Explore Gold data in plain English. Each answer includes the evidence behind it.</p>
+            <p class="view-status">Explore Gold data in plain English. Each answer includes the evidence behind it. <a href="#about">How it works</a></p>
           </div>
         </div>
         <div class="ask-layout">
           <div class="conversation">
-            <section class="log" id="log" aria-live="polite" aria-label="Questions and answers"></section>
             <form class="composer" id="composer">
               <label class="visually-hidden" for="question">Your question</label>
               <textarea id="question" name="question" rows="3" maxlength="4000" required
@@ -61,7 +63,7 @@
               </div>
               <p class="hint">Enter to ask · Shift+Enter for a new line · Each question starts fresh</p>
             </form>
-            <section class="empty" id="empty">
+            <section class="empty" id="examples">
               <h3>Start with an example</h3>
               <p class="panel-note">Choose a question to edit before asking.</p>
               <ul class="examples">
@@ -70,6 +72,18 @@
                 <li><button type="button" class="example"><strong>Rank changes</strong><span>Which coins moved up the most in market cap rank compared with 30 days ago?</span></button></li>
                 <li><button type="button" class="example"><strong>Rolling averages</strong><span>What are the latest 7-snapshot averages for Solana’s price and volume?</span></button></li>
               </ul>
+            </section>
+            <!-- Newest first, right under the question box. -->
+            <section class="log" id="log" aria-live="polite" aria-label="Questions and answers"></section>
+            <section class="earlier" id="earlier" aria-labelledby="earlier-heading" hidden>
+              <div class="earlier-head">
+                <div>
+                  <h3 id="earlier-heading">Earlier answers</h3>
+                  <p class="panel-note">Saved in this browser only. Figures are from when you asked.</p>
+                </div>
+                <button type="button" class="clear-history" id="clear-history">Clear</button>
+              </div>
+              <div id="earlier-list"></div>
             </section>
           </div>
           <aside class="panel sources" aria-label="Gold tables available to the agent">
@@ -104,6 +118,8 @@
             </svg>Find coin
           </button>
         </div>
+        <div class="market-loading" hidden></div>
+        <button type="button" class="retry-question market-retry" hidden>Try again</button>
         <!-- The window picker sits inside the one section it controls (D068). -->
         <div class="panels" hidden>
           <section class="market-section" aria-labelledby="latest-heading">
@@ -130,8 +146,8 @@
             </div>
             <div class="section-body" data-part="window"></div>
           </section>
-          <div data-part="commentary"></div>
           <div data-part="coins"></div>
+          <div data-part="commentary"></div>
         </div>
         <dialog class="coin-detail" aria-labelledby="coin-heading">
           <div class="drawer-head">
@@ -159,6 +175,52 @@
         <div class="panels"></div>
         <p class="source-note">Coverage and row counts from <code>data_availability_daily</code></p>
       </section>
+
+      <section class="view" id="about" aria-label="About" hidden>
+        <div class="filters">
+          <div>
+            <h2>About this project</h2>
+            <p class="view-status">Daily crypto prices, collected and processed by a small data platform that you can question in plain English.</p>
+          </div>
+        </div>
+        <div class="panels">
+          <div class="metrics about-figures" aria-live="polite"></div>
+          <section class="panel">
+            <h2>From source to answer</h2>
+            <p class="panel-note">Collecting a day has to happen on time. Everything after that can catch up later.</p>
+            <ol class="flow">
+              <li><strong>Collect</strong><span>A scheduled cloud job saves one CoinCap snapshot a day, even when the main computer is off.</span></li>
+              <li><strong>Bronze</strong><span>Airflow copies each new day into local storage, close to how it arrived.</span></li>
+              <li><strong>Silver</strong><span>Spark cleans it into typed tables of coins and daily prices.</span></li>
+              <li><strong>Gold</strong><span>Spark and dbt each build the analysis tables, and tests compare the two.</span></li>
+              <li><strong>Guarded access</strong><span>Every read goes through a server that allows five tables and limits rows, time and data scanned.</span></li>
+              <li><strong>This page</strong><span>Ask uses an AI model. Market and Data health run fixed queries.</span></li>
+            </ol>
+          </section>
+          <div class="about-pair">
+            <section class="panel">
+              <h2>How it grew</h2>
+              <dl class="timeline">
+                <dt>Feb 2026</dt><dd>Started as a way to learn Airflow.</dd>
+                <dt>Mar – Apr</dt><dd>Became a three-layer platform, with Gold built twice to compare Spark and dbt.</dd>
+                <dt>Apr – Jul</dt><dd>Paused. Collection ran on a laptop, so 87 days of data were never collected.</dd>
+                <dt>July</dt><dd>Collection moved to the cloud, and quiet failures were made loud.</dd>
+                <dt>Aug – Nov</dt><dd>Guarded access and an AI agent were added, then a test suite for its answers.</dd>
+                <dt>December</dt><dd>This interface.</dd>
+              </dl>
+            </section>
+            <section class="panel">
+              <h2>Why you can check the answers</h2>
+              <ul class="reasons">
+                <li><strong>The query is shown.</strong> Open Evidence under any answer for its SQL, tables and rows.</li>
+                <li><strong>It can say no.</strong> When the data can’t support an answer, Ask is built to decline and give the reason.</li>
+                <li><strong>Gaps stay visible.</strong> Missing days aren’t filled in. <a href="#health">See every day collected</a></li>
+              </ul>
+              <p class="coverage">The full story is in the repository, in <code>docs/journey.md</code>.</p>
+            </section>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -166,7 +228,12 @@
     <article class="entry">
       <p class="question"></p>
       <div class="reply">
-        <p class="working">Working <span class="elapsed">0 s</span></p>
+        <div class="working">
+          <p><span class="pulse" aria-hidden="true"></span><span class="working-text">Working on your question</span></p>
+          <!-- Hidden from screen readers: a live region would read out every second. -->
+          <p class="elapsed" aria-hidden="true">0 s</p>
+          <button type="button" class="cancel-question">Cancel</button>
+        </div>
       </div>
     </article>
   </template>
