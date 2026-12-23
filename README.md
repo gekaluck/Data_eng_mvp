@@ -1,268 +1,246 @@
-# Crypto Lakehouse — Local Bronze/Silver/Gold Batch Platform
+# Crypto Lakehouse
 
-A self-contained, local-first **lakehouse** that ingests cryptocurrency market data
-and refines it through a medallion (Bronze → Silver → Gold) architecture. Everything
-runs on Docker Compose — no cloud account required — using the same open-source
-components you would reach for on a real platform: **Airflow, PySpark, Apache Iceberg,
-MinIO, Trino, and dbt**.
+A small data platform that collects daily crypto prices, refines them through Bronze, Silver and
+Gold layers, and answers questions about them in plain English. It runs on one computer with Docker
+Compose. Only the daily collection runs in the cloud, so a switched-off laptop doesn't leave a gap.
 
-It is a learning/portfolio project, but deliberately carries production-shaped
-concerns: explicit date propagation, separated regular vs. backfill flows, retries,
-idempotent single-date replays, data tests in the orchestrated path, and two parallel
-Gold implementations (Spark and dbt) kept side by side for comparison.
+I started it in February 2026 to learn Airflow. [How it grew from there](docs/journey.md).
 
-> **What's next:** the AI-agent layer now includes the governed Gold MCP boundary and a
-> local one-shot text-to-analytics service. The bounded loop uses pinned Claude 5 models,
-> validates and executes SQL only through MCP, and refuses when its confidence checks fail.
-> The execution-accuracy eval harness is next. See the
-> [Roadmap](#roadmap) and [`docs/ai-agent-architecture.md`](docs/ai-agent-architecture.md).
+![A question about falling prices, answered with a sentence, a bar chart and a table](docs/images/ask.png)
 
----
+![The Market page: total value, market share and the coins with the most trading](docs/images/market.png)
+
+## What's in it
+
+- **Collection that doesn't depend on my laptop.** A scheduled GitHub Actions job saves each day's
+  prices to S3. When the local stack starts, it catches up on every day it missed.
+- **A layered pipeline.** Airflow runs it, Spark cleans the data into Iceberg tables, and dbt and
+  Spark each build the Gold tables.
+- **An AI agent with limits enforced in code.** It can read five Gold tables through a server that caps
+  rows, time and data scanned. Every answer shows its SQL, and the agent declines when its checks fail.
+- **A web interface.** Ask questions, browse the market, and see which days have data. Missing days
+  stay visible instead of being filled in.
+- **A test set for the agent's answers.** It scores the figures and also whether the agent refuses
+  when it should.
 
 ## Architecture
 
 ```mermaid
 flowchart TB
-    API["CoinCap REST API"]
+    API["CoinCap API"]
 
-    subgraph ORCH["Orchestration — Apache Airflow"]
-        ROOT["coincap_regular_orchestrator<br/>(root DAG)"]
+    subgraph CLOUD["Cloud"]
+        CAPTURE["GitHub Actions<br/>one snapshot a day"]
+        S3["S3 bucket"]
     end
 
-    subgraph STORAGE["Object storage — MinIO (S3-compatible)"]
-        BRONZE["Bronze<br/>date-partitioned Parquet"]
-        SILVER["Silver<br/>Iceberg tables"]
-        GOLD["Gold<br/>Iceberg tables"]
+    subgraph LOCAL["Local, in Docker, run by Airflow"]
+        BRONZE["Bronze<br/>Parquet"]
+        SILVER["Silver<br/>Iceberg"]
+        GOLD["Gold<br/>Iceberg"]
+        TRINO["Trino<br/>SQL engine"]
+        SUPERSET["Superset<br/>optional"]
     end
 
-    CATALOG["Iceberg JDBC catalog<br/>(Postgres)"]
-
-    subgraph COMPUTE["Compute & transforms"]
-        SPARK["PySpark<br/>Bronze→Silver, Spark Gold"]
-        DBT["dbt<br/>SQL Gold + data tests"]
+    subgraph HOST["Local Python services"]
+        MCP["MCP server<br/>allowed tables, limits, audit log"]
+        APP["Agent and web interface"]
     end
 
-    TRINO["Trino<br/>SQL query engine"]
-    SUPERSET["Superset<br/>dashboards & exploration"]
-    MCP["MCP server<br/>metadata + governed query tools"]
-    AGENT["Owned agent service<br/>bounded NL-to-SQL loop"]
-    MCPCLIENT["MCP clients"]
+    CLAUDE["Claude API"]
 
-    API -->|ingest| BRONZE
-    ROOT -.orchestrates.-> SPARK
-    ROOT -.orchestrates.-> DBT
-    BRONZE -->|PySpark clean/type| SILVER
-    SILVER -->|Spark Gold| GOLD
-    SILVER -->|dbt Gold via Trino| GOLD
-    SPARK --- CATALOG
-    DBT --- TRINO
-    TRINO --- CATALOG
+    API --> CAPTURE --> S3
+    S3 -->|hourly sync| BRONZE
+    BRONZE -->|Spark| SILVER
+    SILVER -->|"Spark, and dbt through Trino"| GOLD
+    GOLD --> TRINO
+    TRINO --> MCP --> APP
     TRINO --> SUPERSET
-    TRINO -->|governed read-only calls| MCP
-    DBT -.published artifacts.-> MCP
-    MCP --> MCPCLIENT
-    MCP --> AGENT
-    SILVER -.metadata.- CATALOG
-    GOLD -.metadata.- CATALOG
+    APP <--> CLAUDE
 ```
 
-### Medallion flow
+| Layer | Format | Built by | What it holds |
+|---|---|---|---|
+| Bronze | Parquet, one folder per day | Airflow | Snapshots close to how they arrived |
+| Silver | Iceberg | Spark | Clean, typed coins and daily prices |
+| Gold | Iceberg | Spark and dbt | Tables ready for analysis |
 
-| Layer  | Format                     | Built by            | Modeling                         | Purpose                                   |
-|--------|----------------------------|---------------------|----------------------------------|-------------------------------------------|
-| Bronze | Parquet (date-partitioned) | Airflow + `requests`| None — source shape preserved    | Immutable landing zone / replay source    |
-| Silver | Iceberg                    | PySpark             | Entity-centric (≈3NF)            | Clean, typed, deduplicated tables         |
-| Gold   | Iceberg                    | PySpark **and** dbt | Analytical / dimensional         | Analysis-ready datasets                    |
+Gold is built twice on purpose, to compare the two approaches on the same input: Spark writes
+`gold.crypto.*` and dbt writes `gold.crypto_dbt.*`. The agent and the web interface read the dbt
+version.
 
-Gold is intentionally built **twice**:
-
-- **Spark Gold** → `gold.crypto.*`
-- **dbt Gold** → `gold.crypto_dbt.*`
-
-Keeping both lets you compare a DataFrame-API implementation against a SQL/dbt one on
-identical inputs (see the comparison queries in [`docs/runbook.md`](docs/runbook.md)).
-
----
-
-## Stack — and why each piece is here
-
-- **Apache Airflow** — orchestration, scheduling, retries, and backfills; a first-class
-  learning target, not just glue.
-- **PySpark** — explicit DataFrame transforms for Bronze→Silver and one Gold path.
-- **Apache Iceberg** — table format for Silver/Gold: schema evolution, snapshots, and
-  time travel over object storage.
-- **MinIO** — S3-compatible object storage; the lakehouse backing store for every layer.
-- **Postgres** — Airflow metadata database and the Iceberg JDBC catalog.
-- **Trino** — SQL engine that reads/writes Iceberg; the endpoint for dbt and ad-hoc queries.
-- **dbt** — the SQL Gold path plus data tests, run against Trino inside the regular flow.
-- **Apache Superset** — optional user-facing dashboards and SQL exploration over the
-  curated dbt Gold schema.
-
-Concrete versions live in [`docker-compose.yml`](docker-compose.yml),
-[`requirements.txt`](requirements.txt), and [`docs/architecture.md`](docs/architecture.md).
-
----
+MinIO stores all three layers. Postgres holds the Iceberg catalog and Airflow's own data. The reasons
+behind each choice are in [architecture.md](docs/architecture.md) and
+[decisions.md](docs/decisions.md).
 
 ## Quick start
 
-**Prerequisites:** Docker Desktop (with Compose v2). On Windows the helper scripts use
-PowerShell; a `Makefile` mirrors the same commands elsewhere.
+A full run from a fresh clone hasn't been tested yet.
 
-1. **Start the stack.** On first run this copies `.env.example` → `.env` and stops so you
-   can fill in real values:
+### You need
 
-   ```powershell
-   .\scripts\stack.ps1 up
-   ```
+- Docker Desktop with Compose v2.
+- A CoinCap API key.
+- An S3 bucket that the capture job fills. The pipeline gets its data only from there, so set it up
+  first: [one-time setup](docs/autonomous-daily-capture.md#one-time-setup-you). The scheduled job
+  runs in your own copy of the repository, with Actions turned on.
+- For the web interface: Python 3.12. Ask also needs an Anthropic sign-in or API key, and each
+  question is a paid model call.
 
-   Edit `.env` and replace every `REPLACE_WITH_...` placeholder — Airflow admin
-   credentials and Fernet key, Postgres/MinIO passwords, `COINCAP_API_KEY`, and
-   `JUPYTER_TOKEN`. (`.env` is gitignored; only `.env.example` is committed.)
+The commands below are for PowerShell. The `Makefile` covers the Docker ones elsewhere.
 
-2. **Start it again** once `.env` is ready. Use `-Rebuild` after Dockerfile or dependency
-   changes:
-
-   ```powershell
-   .\scripts\stack.ps1 up            # or: .\scripts\stack.ps1 up -Rebuild
-   ```
-
-   Once Airflow is ready, `up` starts one orchestrator run. That run syncs every captured
-   day and retries any date a layer is missing (D051), so after time away starting the stack
-   is the whole catch-up. Add `-Wait` to follow the run and print per-layer coverage at
-   the end, or check later with `.\scripts\stack.ps1 coverage`.
-
-3. **Open the services:**
-
-   | Service         | URL                     |
-   |-----------------|-------------------------|
-   | Airflow         | http://localhost:8080   |
-   | MinIO console   | http://localhost:9001   |
-   | Trino           | http://localhost:8081   |
-   | JupyterLab      | http://localhost:8888 (opt-in) |
-   | Superset        | http://localhost:8088 (opt-in) |
-
-   JupyterLab and Superset are opt-in (D067): `up` doesn't start them, and they stay down
-   after a reboot. Start either when you need it. Superset needs its environment variables
-   configured first:
-
-   ```powershell
-   .\scripts\stack.ps1 lab         # JupyterLab
-   .\scripts\stack.ps1 superset    # Superset
-   ```
-
-4. **Stop the stack** (volumes preserved; add `-Volumes` to also delete local data):
-
-   ```powershell
-   .\scripts\stack.ps1 down          # or: .\scripts\stack.ps1 down -Volumes
-   ```
-
-Short aliases exist: `.\scripts\start.ps1` and `.\scripts\stop.ps1`. The `Makefile`
-provides equivalents (`make up`, `make down`, `make ps`, `make logs-scheduler`, …).
-
-> **Verification note:** the scripts, service URLs, and port mappings above were checked
-> against [`scripts/stack.ps1`](scripts/stack.ps1) and [`docker-compose.yml`](docker-compose.yml).
-> The one thing this README does **not** verify is a live end-to-end pipeline run — that
-> requires a valid `COINCAP_API_KEY` and a full `docker compose up`, which are
-> environment-specific.
-
----
-
-## Running the pipeline
-
-The normal entrypoint is a single root DAG that fans out to the leaf DAGs:
-
-- **`coincap_regular_orchestrator`** runs hourly. It does not call CoinCap: a GitHub
-  Actions workflow captures each day's snapshot to S3 (D026, D027). In order, it:
-  1. syncs any captured days Bronze is missing (`sync_captured_snapshots`), then adds any
-     captured date Silver or Gold still lacks, so failures are retried (`plan_target_dates`, D051)
-  2. triggers `silver_coincap_assets` for exactly those dates
-  3. triggers `gold_coincap_assets` **and** `gold_dbt_coincap_assets` (in parallel; the dbt
-     DAG publishes fresh metadata to `dbt/artifacts/` after its models succeed)
-  4. triggers `gold_dbt_coincap_tests` (after the dbt Gold build succeeds)
-
-Those five DAGs are the whole inventory (D050). The leaf DAGs stay useful for isolated
-debugging and targeted replays. There is no backfill DAG: gaps in the record stay gaps (D032).
-
-Full operating procedures, single-layer replay steps, and validation queries are in the
-[runbook](docs/runbook.md).
-
-### dbt workflow (on the host)
+### 1. Start the stack
 
 ```powershell
-dbt debug --project-dir dbt --profiles-dir dbt
-dbt run   --project-dir dbt --profiles-dir dbt --select daily_snapshot mc_rank_change wkly_roll_avg latest_market_snapshot data_availability_daily --vars '{"snapshot_date": "2026-04-02"}'
-dbt test  --project-dir dbt --profiles-dir dbt --select daily_snapshot mc_rank_change wkly_roll_avg latest_market_snapshot data_availability_daily --vars '{"snapshot_date": "2026-04-02"}'
+.\scripts\stack.ps1 up
 ```
 
-Inside Airflow the same build and tests run as the two downstream dbt DAGs. A successful
-dbt build also runs `dbt docs generate` and publishes `manifest.json` / `catalog.json` to
-the ignored `dbt/artifacts/` runtime directory for the AI metadata adapter. See
-[`dbt/README.md`](dbt/README.md).
+The first time, this creates `.env` and stops. Replace every `REPLACE_WITH_...` value in it, then run
+the same command again. `.env` is ignored by Git.
 
----
+Once Airflow is ready, `up` also starts one pipeline run that fetches every captured day you don't
+have yet. To see how far each layer has got:
 
-## Repository layout
+```powershell
+.\scripts\stack.ps1 coverage
+```
 
-| Path                    | Contents                                                        |
-|-------------------------|-----------------------------------------------------------------|
-| [`dags/`](dags)         | Airflow DAG definitions (orchestrator, leaf DAGs, backfills)     |
-| [`spark/`](spark)       | PySpark transforms and helper modules                           |
-| [`dbt/`](dbt)           | dbt project for the SQL Gold path and data tests                |
-| [`config/`](config)     | Trino catalog/service configuration                             |
-| [`tests/`](tests)       | DAG-integrity, schema, and transform unit tests (pytest)        |
-| [`notebooks/`](notebooks)| JupyterLab exploration of the lakehouse                        |
-| [`superset/`](superset)   | Reproducible Superset image, configuration, and dashboard assets |
-| [`ai_agent/`](ai_agent)   | Phase A guardrails, metadata tools, MCP transports, and tests    |
-| [`scripts/`](scripts)   | PowerShell helpers for running the stack                        |
-| [`docs/`](docs)         | Architecture, decisions, runbook, milestones                    |
+### 2. Start the web interface
 
----
+Wait for the first pipeline run to finish. Then install the Python packages once:
 
-## Documentation map
+```powershell
+py -3.12 -m venv .venv
+```
 
-- [architecture.md](docs/architecture.md) — system overview and layer design
-- [decisions.md](docs/decisions.md) — technical decision log
-- [README.md](docs/README.md) — **start here**: which doc is authoritative for what
-- [evolution.md](docs/evolution.md) — how the project got its shape, told as a story
-- [runbook.md](docs/runbook.md) — operating procedures and debugging by symptom
-- [incidents.md](docs/incidents.md) — what has actually broken, root causes, and fixes
-- [table_browser.md](docs/table_browser.md) — exploring tables via Trino / Jupyter / dbt
-- [superset.md](docs/superset.md) — serving-layer setup, dashboard assets, and availability semantics
-- [historical/milestones.md](docs/historical/milestones.md) — how the project was built up, milestone by milestone
-- [ai-agent-architecture.md](docs/ai-agent-architecture.md) — design authority and implementation status for the AI-agent layer
-- [dbt/README.md](dbt/README.md) — dbt-specific setup and usage
+```powershell
+.venv\Scripts\python.exe -m pip install -r ai_agent/requirements.txt
+```
 
----
+Start the data service, and leave it running:
 
-## Roadmap
+```powershell
+.venv\Scripts\python.exe -m ai_agent.mcp_server --transport streamable-http
+```
 
-The platform above is stable. The next track adds an **AI-agent layer** on top of the
-Gold layer, designed in [`docs/ai-agent-architecture.md`](docs/ai-agent-architecture.md) (the source
-of truth for that work). It extends the platform without modifying any existing pipeline:
+In a second terminal, start the agent and its web page:
 
-- **Phase A — MCP server + text-to-analytics agent.** The MCP server exposes
-  governed, read-only Gold metadata (schema, snapshots, lineage, and dbt docs) over stdio
-  and loopback streamable HTTP, plus budgeted scan-free SQL planning through
-  `explain_query`, capped/audited row inspection through `sample_rows`, and governed
-  analytical reads through `execute_query`. The local agent service now turns one natural-
-  language question into validated SQL through a bounded state machine, with deterministic
-  checks, a thorough-mode critic, and a terminal answer-or-refusal envelope. The remaining
-  Phase A slice is the eval harness scored on execution accuracy.
-- **Phase B — RAG over catalog & lineage docs.** An Airflow DAG that chunks and embeds
-  dbt/Iceberg catalog metadata into a vector store, surfaced to the agent as a
-  `search_catalog` tool (sketch; open questions documented).
-- **Phase C — Feature-store bridge (Feast).** A thin Feast bridge reading Gold Iceberg
-  tables through Trino, with feature definitions derived from existing dbt models (sketch).
+```powershell
+.venv\Scripts\python.exe -m ai_agent.agent_service
+```
 
-The Phase A implementation lives under [`ai_agent/`](ai_agent). Its governed MCP query
-boundary and owned agent loop are runnable today; the eval harness remains a deliberately
-separate follow-up slice.
+Open http://127.0.0.1:8010. Market, Data health and About work without a model. For Ask, first sign in
+with `ant auth login` or set an API key, as described in the
+[runbook](docs/runbook.md#run-and-check-the-owned-natural-language-agent).
 
----
+### Services
 
-## Notes
+| Service | Address | Starts with `up` |
+|---|---|---|
+| Web interface | http://127.0.0.1:8010 | No, see step 2 |
+| Airflow | http://localhost:8080 | Yes |
+| MinIO console | http://localhost:9001 | Yes |
+| Trino | http://localhost:8081 | Yes |
+| JupyterLab | http://localhost:8888 | No: `.\scripts\stack.ps1 lab` |
+| Superset | http://localhost:8088 | No: `.\scripts\stack.ps1 superset` |
 
-- **Local-first.** Cloud equivalents (S3, Glue/REST catalog, EMR, MWAA) are documented in
-  [architecture.md](docs/architecture.md) but nothing here requires cloud access.
-- **Data may need replay** if you change catalog configuration or DAG contracts.
-- **License:** [MIT](LICENSE).
+These are meant for one trusted computer. Docker publishes its ports on every network interface, and
+Trino has no login, so don't run the stack on a network you don't trust.
+
+### Stop
+
+```powershell
+.\scripts\stack.ps1 down
+```
+
+Your data is kept. Adding `-Volumes` deletes it.
+
+## How the pipeline runs
+
+`coincap_regular_orchestrator` runs every hour and triggers the other four DAGs:
+
+1. Copy any newly captured days from S3 into Bronze, then add earlier days that Silver or Gold still
+   lacks. A failed day is retried this way.
+2. Build Silver for exactly those days.
+3. Build Spark Gold and dbt Gold in parallel.
+4. Run the dbt tests.
+
+If there is nothing new, the run skips. The [runbook](docs/runbook.md) covers replays, checks and
+debugging. [dbt/README.md](dbt/README.md) covers running dbt by hand.
+
+## What to know about the data
+
+- **There are gaps.** Data starts on January 14, 2026, and 91 of the first 344 days are missing. The
+  longest gap, April 8 to July 3, dates from when collection ran on a laptop. Filling the gaps would
+  recover only price and market cap, so they [stay as they are](docs/decisions.md).
+- **Some repaired days have less detail.** A few were rebuilt from price history and have no volume.
+- **Bronze isn't always the best copy.** For a few days in July, Silver holds better values, so don't
+  rebuild those days from Bronze (D028).
+
+## How the agent is tested
+
+The [evaluation harness](ai_agent/eval/README.md) runs hand-written questions through the real agent
+and compares the results with reference queries. Some questions can't be answered from the data, and
+there the right result is a refusal.
+
+On questions kept out of prompt tuning, the last recorded run (November 2026) passed 94% of 34 trials
+and refused every question it should have. That was measured on Claude Sonnet 5. Fast mode has since
+moved to Sonnet 5.5, which these numbers don't describe.
+
+## Tests
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r ai_agent/requirements-dev.txt
+```
+
+```powershell
+.venv\Scripts\python.exe -m pytest ai_agent/tests
+```
+
+```powershell
+node --test "ai_agent/tests/*.test.mjs"
+```
+
+```powershell
+docker compose exec airflow-scheduler python -m pytest tests
+```
+
+The last one covers the pipeline and needs the stack running. The JavaScript tests need Node 22.7 or
+later. GitHub runs the agent tests, linting and a dbt check on every pull request, but not the
+pipeline or JavaScript tests.
+
+## Where things are
+
+| Folder | Contents |
+|---|---|
+| [`dags/`](dags) | The Airflow orchestrator and the four DAGs it triggers |
+| [`spark/`](spark) | Spark transforms for Silver and Gold |
+| [`dbt/`](dbt) | dbt models and data tests for Gold |
+| [`ai_agent/`](ai_agent) | MCP server, agent, web interface, evaluation and tests |
+| [`scripts/`](scripts) | Stack commands, the capture job and repair tools |
+| [`config/`](config) | Trino settings and the agent's table allow-list |
+| [`tests/`](tests) | Pipeline tests |
+| [`superset/`](superset) | Optional dashboards |
+| [`notebooks/`](notebooks) | Optional JupyterLab exploration |
+| [`docs/`](docs) | Everything below |
+
+## Documentation
+
+[docs/README.md](docs/README.md) says which document to trust for what. Good places to start:
+
+- [journey.md](docs/journey.md): how the project grew and what I learned
+- [architecture.md](docs/architecture.md): how it works now
+- [decisions.md](docs/decisions.md): why it was built this way
+- [incidents.md](docs/incidents.md): what broke, and what fixed it
+- [runbook.md](docs/runbook.md): how to run and debug it
+- [ai-agent-architecture.md](docs/ai-agent-architecture.md): the agent's design
+- [project-assessment.md](docs/project-assessment.md): what's still rough, as of December 2026
+
+## Designed but not built
+
+The [agent design](docs/ai-agent-architecture.md) also sketches document search over the data catalog
+and a feature store for machine learning. Neither has been started.
+
+## License
+
+[MIT](LICENSE)

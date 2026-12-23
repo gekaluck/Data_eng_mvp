@@ -11,7 +11,7 @@ mislead you.
 
 | Question | Doc | Notes |
 |----------|-----|-------|
-| How do I run this? | [`../README.md`](../README.md) | Quick start, stack overview, roadmap |
+| How do I run this? | [`../README.md`](../README.md) | Overview, quick start, what to know about the data |
 | How is it built, and why that shape? | [`architecture.md`](architecture.md) | Current design. Authoritative |
 | Why was X decided? | [`decisions.md`](decisions.md) | Dated, append-only. Read the newest entry on a topic; earlier ones may be superseded |
 | What broke, and what did it teach us? | [`incidents.md`](incidents.md) | I1–I20, plus the hardening items they produced |
