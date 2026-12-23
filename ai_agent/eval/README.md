@@ -314,6 +314,11 @@ the previous review. To repeat it without any external calls, run
 The test skips if the ignored local audit file is absent. The synthetic regression
 tests in `test_answer_grounding.py` run without the private fixture.
 
+The [fresh seven-case blind run](reports/lookbacks-v7-blind-review.md) passed
+20/21. All six counting drafts were correct on review even though the count
+advisory marked them incorrect (I54). See the review for the combined results
+after resuming six interrupted trials.
+
 ## Files
 
 | File | Role |

@@ -1394,3 +1394,13 @@ and 31 of 32 caveats. This includes the three lost headlines and the SQL top-ten
 disclosure. The ten rows did not establish the estimate of 20 coins per date, so
 the filter removed that caveat. All 45 altered answers triggered the fallback.
 The incomplete ten-row comparison still failed the independent business check.
+
+## I54 — Fresh counting drafts scored zero despite six correct totals
+
+**2026-12-23** · [Seven-case blind review](../ai_agent/eval/reports/lookbacks-v7-blind-review.md).
+
+All six drafts stated the correct unchanged count followed by dates and a list
+of coins and ranks. The advisory failed all six because the wording fell outside
+its grammar. The fallback replaced 20 of 21 drafts, once losing the winners
+because the query used unfamiliar date and rank aliases. Keep these examples
+for offline regression checks. The validator and original scores are unchanged.
