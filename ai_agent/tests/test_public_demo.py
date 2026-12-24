@@ -40,9 +40,9 @@ def test_static_archive_is_self_contained(tmp_path):
         assert 'src="public.js"' in html and 'id="demo"' in html
         # default-src is 'none', so the bundled font needs its own permission.
         assert "font-src 'self'" in html
-        assert set(re.findall(r'url\("([^"]+)"\)', bundle.read("styles.css").decode())) == {
-            "fonts/archivo-latin.woff2"
-        }
+        assert set(
+            re.findall(r'url\("([^"]+)"\)', bundle.read("styles.css").decode())
+        ) == {"fonts/archivo-latin.woff2"}
         assert bundle.read("fonts/archivo-latin.woff2").startswith(b"wOF2")
         assert "connect-src 'self'" in html and "form-action 'none'" in html
         assert "<form" not in html and "<input" not in html
