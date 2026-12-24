@@ -828,6 +828,34 @@ MCP `ENGINE_ERROR`, check the MCP process, Trino health, and `AI_MCP_URL`. Treat
 `BUDGET_EXCEEDED`, deadline exhaustion, column-shape mismatch, or critic failure as evidence
 to inspect—not as reasons to bypass the guardrail or raise limits for one question.
 
+### Inspect a local Gold export and refresh the demo price studies
+
+Open [Demo](http://127.0.0.1:8010/ui/#demo) with the local app running. The
+bundled examples work without DuckDB or a model request. The date labels refer
+to saved snapshots. Updating the live warehouse leaves those examples intact.
+
+To inspect a local copy of D062, point the reader at the folder containing
+`latest.json` and `runs/<stamp>/`. That run needs `export.json` and all five
+Parquet files. The reader makes no S3 requests. Keep the full export and dbt
+artifacts outside the UI and version control.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r ai_agent/requirements-gold.txt
+$gold = 'ai_agent/runtime/local/gold-export'
+.\.venv\Scripts\python.exe -m ai_agent.gold_reader $gold
+# Optional. Review the two new windows and their dates before committing.
+.\.venv\Scripts\python.exe -m ai_agent.demo_prices $gold ai_agent/agent_service/ui/demo-prices.json
+```
+
+If validation fails, check the pointer, run folder and file counts together.
+The comparison needs a shared start and end exactly 60 calendar days apart.
+SOL needs endpoints 30 days apart. An absent endpoint stops generation before
+writing. A missing interior date breaks the corresponding chart line.
+
+The separate `demo-recordings.json` is hand-curated. Keep the original answer,
+SQL, dates and relevant rows. Exclude request identifiers, raw traces, auth
+errors and other private details. The live agent still uses MCP and Trino.
+
 ### Ask the agent from the local web UI
 
 Start MCP and the agent exactly as in the previous entry, then open

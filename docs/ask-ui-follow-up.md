@@ -33,5 +33,5 @@ Only **Ask** or an explicit keyboard submission should send it.
 
 Use saved or synthetic responses for an exact comparison, a missing date,
 an unsupported metric and an outage. Check keyboard navigation and a narrow
-screen. Fix the saved-history Clear button wrapping at 390 px (I55), including
-the confirmation state. No new paid trials are needed.
+screen. The saved-history Clear button and its confirmation now stay readable
+on narrow screens (I55). No new paid trials are needed.

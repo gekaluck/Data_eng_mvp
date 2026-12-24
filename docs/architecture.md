@@ -199,7 +199,7 @@ call moved from local Airflow to the cloud.
   temperature-zero setting (D042, D070)
 - The same agent process serves a local web UI at `http://127.0.0.1:8010/ui/` (`/`
   redirects there): one static HTML/CSS/JS page under `ai_agent/agent_service/ui/`, no
-  build step, no extra process, no external requests. It combines Ask with fixed
+  build step, no extra process, no external requests. It combines Ask and Demo with fixed
   Market and Data health views, plus an About page that explains the project. Each Ask
   request is independent. The newest 20 answers are saved in the browser's `localStorage`
   and listed under the question box after a reload; the server keeps none (D073). Cancel
@@ -240,6 +240,10 @@ call moved from local Airflow to the cloud.
   days grouped into runs of one state, the latest day's row count per table, and the lag
   behind today's UTC date. Missing stretches are matched against a short list of known
   gaps with their decision or incident; anything else shows as unexplained (D055)
+- The **Demo** tab reads two static files. `demo-recordings.json` holds five curated
+  Ask and evaluation responses with their original SQL and selected evidence.
+  `demo-prices.json` holds two fixed DuckDB query results. The browser calculates
+  returns and renders the charts locally. Demo never submits an Ask request.
 - The **About** tab is static text plus three coverage figures from that same health
   endpoint (`ui/about.js`), so it still explains the project when the data is unavailable
 
@@ -314,6 +318,10 @@ Expand Evidence for an answer's actual sources. The fixed views read four tables
   not built yet
 - Skips when its write-only key isn't configured; once configured, a failure fails the run
 - Logic is pure and unit-tested in `dags/utils/gold_export.py`
+- The optional local reader in `ai_agent/gold_reader.py` follows one saved pointer
+  and loads the five Parquet files into an in-memory DuckDB catalog. It validates
+  paths, column names, row counts and latest dates before yielding a connection
+  to trusted offline code. The live MCP service continues to use Trino (D076).
 - See `docs/autonomous-daily-capture.md`
 
 ### Capture Sync - the orchestrator's `sync_captured_snapshots` task

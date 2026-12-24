@@ -7,6 +7,7 @@
   <!-- Plain HTML/CSS/JS, no build step and no external requests (D049). -->
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="market.css">
+  <link rel="stylesheet" href="demo.css">
 </head>
 <body>
   <div class="page" id="page" data-view="ask">
@@ -19,6 +20,9 @@
       <nav class="tabs" aria-label="Views">
         <a href="#ask" data-tab="ask">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 14a4 4 0 0 1-4 4H9l-5 3V7a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4Z"/><path d="M8 9h8m-8 4h4"/></svg>Ask
+        </a>
+        <a href="#demo" data-tab="demo">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg>Demo
         </a>
         <a href="#market" data-tab="market">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v16h18M6 14l5-5 4 3 6-7"/></svg>Market
@@ -38,7 +42,7 @@
         <div class="filters">
           <div>
             <h2>Ask the lakehouse</h2>
-            <p class="view-status">Explore Gold data in plain English. Each answer includes the evidence behind it. <a href="#about">How it works</a></p>
+            <p class="view-status">Explore Gold data in plain English. <a href="#demo">Browse examples without a model call</a></p>
           </div>
         </div>
         <div class="ask-layout">
@@ -103,6 +107,20 @@
             </dl>
             <p class="coverage">Daily snapshots have gaps, including Apr 8 to Jul 3, 2026. <a href="#health">Check data health →</a></p>
           </aside>
+        </div>
+      </section>
+
+      <section class="view" id="demo" aria-label="Demo" hidden>
+        <div class="filters">
+          <div>
+            <h2>Explore the answers</h2>
+            <p class="view-status">Recorded answers and price studies from saved snapshots. No live AI calls.</p>
+          </div>
+        </div>
+        <div class="demo-layout">
+          <nav class="demo-list panel" aria-label="Demo examples"></nav>
+          <label class="demo-picker">Example <select></select></label>
+          <article class="demo-answer panel" aria-live="polite"></article>
         </div>
       </section>
 
@@ -201,8 +219,8 @@
             <section class="panel">
               <h2>How it grew</h2>
               <dl class="timeline">
-                <dt>Feb 2026</dt><dd>Started as a way to learn Airflow.</dd>
-                <dt>Mar – Apr</dt><dd>Became a three-layer platform, with Gold built twice to compare Spark and dbt.</dd>
+                <dt>Feb 2026</dt><dd>Started with Airflow and the first Spark jobs written by hand.</dd>
+                <dt>Mar – Apr</dt><dd>Built Gold twice to compare Spark with dbt on Trino. The small dataset made it practical to try a realistic engineering stack.</dd>
                 <dt>Apr – Jul</dt><dd>Paused. Collection ran on a laptop, so 87 days of data were never collected.</dd>
                 <dt>July</dt><dd>Collection moved to the cloud, and quiet failures were made loud.</dd>
                 <dt>Aug – Nov</dt><dd>Guarded access and an AI agent were added, then a test suite for its answers.</dd>

@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { priceStudy } from "../agent_service/ui/demo-data.js";
+import { seriesRuns } from "../agent_service/ui/charts.js";
+
+const load = name => JSON.parse(readFileSync(new URL(`../agent_service/ui/demo-${name}.json`, import.meta.url)));
+const prices = load("prices");
+const recordings = load("recordings");
+
+test("each asset starts at zero and uses its own price as the denominator", () => {
+  const { points, answer } = priceStudy("compare", {
+    rows: [["2026-10-25", 100, 2000], ["2026-12-24", 95, 1600]],
+  });
+  assert.deepEqual([points[0].value, points[0].average], [0, 0]);
+  assert.match(answer, /ETH returned -5.00% and BTC returned -20.00%/);
+  assert.match(answer, /ETH outperformed BTC by 15.00 percentage points/);
+  assert.equal(seriesRuns(points, "value").length, 2);
+});
+
+test("a missing BTC price stays a gap in both comparative lines", () => {
+  const rows = structuredClone(prices.compare.rows);
+  rows[2][2] = null;
+  const { points } = priceStudy("compare", { rows });
+  for (const field of ["value", "average"]) {
+    assert.ok(seriesRuns(points, field).length >= 2);
+    assert.ok(points.every(p => p.date !== rows[2][0]));
+  }
+});
+
+test("SOL reports the actual observed extremes and dates", () => {
+  const study = priceStudy("solana", {
+    rows: [["2026-11-24", 100], ["2026-12-01", 80], ["2026-12-24", 90]],
+  });
+  assert.match(study.answer, /-10.00%/);
+  assert.match(study.answer, /\$80.00 on Dec 1 to \$100.00 on Nov 24/);
+  assert.match(study.note, /3 of 31/);
+});
+
+test("the saved chart and both counting trials have supporting rows", () => {
+  const { drops, count21, count22 } = recordings;
+  assert.equal(drops.view.kind, "bar");
+  assert.equal(drops.rows.length, 7);
+  for (const [, , start, end, change] of drops.rows) {
+    assert.ok(Math.abs(100 * (end / start - 1) - change) < 1e-9);
+  }
+  for (const [recording, count] of [[count21, 7], [count22, 6]]) {
+    assert.equal(recording.rows.filter(([, a, b]) => a === b).length, count);
+    assert.ok(recording.answer.includes(`${count} kept the same rank`));
+  }
+  for (const recording of Object.values(recordings)) {
+    assert.match(recording.sql, /gold\.crypto_dbt\./);
+    assert.doesNotMatch(JSON.stringify(recording), /request_id|model_id|trace_id|api_key|access_token/i);
+  }
+});

@@ -3047,3 +3047,18 @@ once by default.
 Putting Evidence below the table made it easy to miss limitations. Expanding
 every detail by default pushed the results off screen. Revisit if readers
 regularly overlook a caveat that changes the interpretation of an answer.
+
+## D076 — Keep demo answers reproducible from local Gold and recorded sessions
+
+**2026-12-23** · Extends D062. Use DuckDB to read a local copy of a single
+tested Gold export. Keep the original pipeline as the only producer of Gold.
+The five approved tables fit in memory. Load them before disabling external
+access so the current snapshot stays usable if the source files change.
+
+Bundle two price studies and five curated recordings with the UI. Show which
+examples were calculated and which came from Ask or an evaluation. An example
+can then be opened repeatedly without spending tokens or changing dates.
+
+A second pipeline would duplicate the business logic. Pointing a public chat
+at the local reader would bypass the current Trino checks. Revisit the query
+boundary and authentication before offering live questions on a hosted demo.

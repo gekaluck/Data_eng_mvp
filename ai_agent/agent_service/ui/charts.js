@@ -112,9 +112,10 @@ export function lineChart(container, {
 }) {
   container.replaceChildren();
   container.classList.add("chart");
-  const width = Math.max(container.clientWidth, areaId ? 200 : 280);
+  const width = Math.max(container.clientWidth, 200);
   const showTag = tagLast && width >= 410;
-  const margin = { top: 15, right: showTag ? 74 : areaId ? 12 : 72, bottom: 28, left: 64 };
+  const showEndLabel = !areaId && width >= 340 && !averageLabel;
+  const margin = { top: 15, right: showTag || showEndLabel ? 74 : 12, bottom: 28, left: 64 };
   const color = areaId ? "currentColor" : COLORS.series;
   const averageColor = "#344568";
   const plotW = width - margin.left - margin.right;
@@ -251,7 +252,7 @@ export function lineChart(container, {
       fill: color, stroke: COLORS.surface, "stroke-width": 2,
     })
   );
-  if (!areaId) svg.appendChild(
+  if (showEndLabel) svg.appendChild(
     svgEl("text", {
       x: x(dayNumber(last.date)) + 8, y: y(last.value), "dominant-baseline": "middle",
       class: "end-label",
@@ -314,7 +315,7 @@ export function lineChart(container, {
     tooltip.hide();
   }
 
-  svg.addEventListener("pointermove", (event) => {
+  function readPointer(event) {
     const box = svg.getBoundingClientRect();
     const pointerDay = startDay + ((event.clientX - box.left - margin.left) / plotW) * span;
     let best = 0;
@@ -322,8 +323,12 @@ export function lineChart(container, {
       if (Math.abs(day - pointerDay) < Math.abs(days[best] - pointerDay)) best = i;
     });
     showIndex(best, Math.round(pointerDay));
+  }
+  svg.addEventListener("pointermove", readPointer);
+  svg.addEventListener("pointerdown", readPointer);
+  svg.addEventListener("pointerleave", (event) => {
+    if (event.pointerType !== "touch") hide();
   });
-  svg.addEventListener("pointerleave", hide);
 
   // Keyboard: the chart is focusable; arrows step through dates.
   container.tabIndex = 0;
@@ -364,7 +369,7 @@ export function divergingBars(
 ) {
   container.replaceChildren();
   container.classList.add("chart");
-  const width = Math.max(container.clientWidth, 280);
+  const width = Math.max(container.clientWidth, Math.min(labelWidth + 136, 280));
   const rowH = 26;
   const barH = 16;
   const margin = { top: 6, bottom: 6 };

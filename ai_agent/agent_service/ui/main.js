@@ -1,16 +1,18 @@
-// Tab routing for the web UI: #ask (default), #market, #health and #about. Each view keeps its own
+// Tab routing for the web UI: #ask (default), #demo, #market, #health and #about. Each view keeps its own
 // state while hidden, so switching back to Ask keeps the conversation on screen.
 //
 // A view may keep its place after a "?" in the hash, e.g. #market?window=60&coin=bitcoin,
 // so a reload or Back returns to the same window and coin (D065).
 
 import { showAbout } from "./about.js";
+import { showDemo } from "./demo.js";
 import { showHealth } from "./health.js";
 import { showMarket } from "./market.js";
 
 const page = document.getElementById("page");
 const views = {
   ask: document.getElementById("ask"),
+  demo: document.getElementById("demo"),
   market: document.getElementById("market"),
   health: document.getElementById("health"),
   about: document.getElementById("about"),
@@ -29,6 +31,7 @@ function route() {
     if (tab.dataset.tab === name) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
   }
+  if (name === "demo") showDemo(params);
   if (name === "market") showMarket(params);
   if (name === "health") showHealth();
   if (name === "about") showAbout();

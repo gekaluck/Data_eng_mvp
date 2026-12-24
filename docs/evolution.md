@@ -586,3 +586,9 @@ Replaying the same drafts offline kept the six counts and replaced the bad
 headline with both winners. That was enough to stop spending on this question.
 The remaining work was about reading the answer. Evidence now sits above the
 table, so the reader can see how many rows and caveats came with it (D074).
+
+I picked the tools partly to learn them. I wrote the first Spark jobs by
+hand and wanted to try dbt and Trino together, even on a dataset that fits
+in memory. That choice paid off again in the demo. The same tested Gold
+tables can now be read locally in DuckDB, and the page can replay an actual
+agent answer alongside a fixed price study without another paid request.

@@ -1439,3 +1439,7 @@ and its note squeeze the Clear button. The conversation allows breaks anywhere,
 so the label splits across two lines. Let the header wrap as a group and reserve
 space for the button in the next history pass. Check the longer confirmation
 label too. A page can fit the viewport while individual controls still wrap.
+
+**Follow-up, 2026-12-23** · Fixed. The heading and button can now occupy
+separate lines, and the label stays together. Verified both states in Chrome
+with simulated history, including the confirmation button at 390 CSS pixels.
