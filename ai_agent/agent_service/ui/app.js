@@ -5,14 +5,14 @@
 // data produced is inserted with textContent and never parsed as HTML, so an answer or a
 // cell value can't inject markup into the page (a test enforces this).
 
+import { figureText, sqlBlock } from "./dom.js";
 import { clearHistory, loadHistory, saveAnswer } from "./history.js";
-import { renderResult } from "./results.js";
+import { renderHeadline, renderResult } from "./results.js";
 
 const API_URL = "/v1/questions";
 const HEALTH_URL = "/health";
 
 const log = document.getElementById("log");
-const examples = document.getElementById("examples");
 const earlier = document.getElementById("earlier");
 const earlierList = document.getElementById("earlier-list");
 const clearButton = document.getElementById("clear-history");
@@ -75,8 +75,6 @@ async function ask(question, profile = selectedProfile()) {
   const trimmed = question.trim();
   if (!trimmed) return;
 
-  // Once there is an answer to read, the examples shrink to one row of buttons.
-  examples.classList.add("compact");
   setBusy(true);
 
   const requestId = newRequestId();
@@ -103,7 +101,7 @@ async function ask(question, profile = selectedProfile()) {
     const limit = LIMIT_SECONDS[profile];
     elapsed.textContent = seconds <= limit
       ? `${seconds} s of up to ${limit} s`
-      : `${seconds} s · taking longer than usual`;
+      : `${seconds} s, longer than usual`;
   };
   showElapsed();
   const timer = setInterval(showElapsed, 1000);
@@ -181,15 +179,15 @@ const FAILURE_TITLES = {
 function renderEnvelope(container, data, asked, retry) {
   if (data.answer) {
     container.classList.add("answered");
-    const header = el("div", "answer-head");
-    header.append(el("h3", null, "Answer"), renderMeta(data, asked));
-    container.append(header, el("p", "answer", data.answer));
+    renderHeadline(container, data);
+    container.append(figureText("answer", data.answer));
     if (data.result_truncated) {
       const count = (data.result_rows || []).length;
-      container.appendChild(el("p", "partial-result", `Partial result · Only the first ${plural(count, "row")} shown.`));
+      container.appendChild(el("p", "partial-result", `Partial result. Only the first ${plural(count, "row")} shown.`));
     }
     container.appendChild(renderEvidence(data));
     renderResult(container, data);
+    container.appendChild(renderMeta(data, asked));
     return;
   } else if (data.service_failure) {
     const failure = data.service_failure;
@@ -226,9 +224,8 @@ function renderError(container, message, retry, { title = "Something went wrong"
 
 function renderMeta(data, { seconds, askedAt, unsaved }) {
   const meta = el("p", "meta");
-  const parts = [modeName(data), `${seconds.toFixed(1)} s`, `Asked ${askedTime(askedAt)}`];
-  if (unsaved) parts.push("Not saved: this browser's storage is full or blocked");
-  for (const part of parts) meta.appendChild(el("span", null, part));
+  meta.append(`Asked ${askedTime(askedAt)}, answered in ${seconds.toFixed(1)} s (${modeName(data)}).`);
+  if (unsaved) meta.append(" Not saved: this browser's storage is full or blocked.");
   return meta;
 }
 
@@ -252,7 +249,7 @@ function renderEvidence(data) {
   const summary = el("summary");
   summary.appendChild(el("span", null, summaryParts.length ? "Evidence" : "Request details"));
   if (summaryParts.length) {
-    summary.appendChild(el("span", "evidence-counts", summaryParts.join(" · ")));
+    summary.appendChild(el("span", "evidence-counts", summaryParts.join(", ")));
   }
   details.appendChild(summary);
 
@@ -275,9 +272,10 @@ function renderEvidence(data) {
   if (data.sql) {
     const heading = el("div", "heading-row");
     heading.appendChild(el("h4", null, "SQL query"));
-    heading.appendChild(copyButton(data.sql));
+    const query = sqlBlock(data.sql);
+    heading.appendChild(copyButton(query.textContent));
     body.appendChild(heading);
-    body.appendChild(el("pre", "sql", data.sql));
+    body.appendChild(query);
     if ((data.tables_used || []).length) {
       body.appendChild(el("p", "tables", `Tables: ${data.tables_used.join(", ")}`));
     }
@@ -302,7 +300,7 @@ function renderEvidence(data) {
 
   // For matching an answer to its trace and audit records.
   body.appendChild(el("h4", null, "Request"));
-  body.appendChild(el("p", "stats", `${data.model_id} · ${data.request_id}`));
+  body.appendChild(el("p", "stats", `${data.model_id}, ${data.request_id}`));
 
   details.appendChild(body);
   return details;
@@ -410,7 +408,7 @@ function renderEarlier() {
   earlierList.replaceChildren(...entries.map((saved) => {
     const details = el("details", "earlier-entry");
     const summary = el("summary");
-    const outcome = saved.data.answer ? "" : " · Not answered";
+    const outcome = saved.data.answer ? "" : ", not answered";
     summary.append(el("span", "earlier-question", saved.question),
       el("span", "earlier-time", `${askedTime(saved.askedAt)}${outcome}`));
     const reply = el("div", "reply");
@@ -459,9 +457,9 @@ questionInput.addEventListener("keydown", (event) => {
 });
 
 for (const button of document.querySelectorAll(".example")) {
-  button.title = button.querySelector("span").textContent;
+  button.title = button.dataset.question;
   button.addEventListener("click", () => {
-    questionInput.value = button.querySelector("span").textContent;
+    questionInput.value = button.dataset.question;
     questionInput.focus();
   });
 }

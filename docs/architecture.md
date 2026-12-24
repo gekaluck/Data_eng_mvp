@@ -207,7 +207,9 @@ call moved from local Airflow to the cloud.
   and caveats. Answers with two or
   more rows show them as a formatted table under the answer, plus one line or bar chart
   when the model asks for one and the rows support it (D057). A price line
-  can show matching 24h USD volume bars below it on the same dates (D077). Model and data text
+  can show matching 24h USD volume bars below it on the same dates (D077). A one-row answer
+  shows its values as large figures from that row, and SQL is laid out for reading; the one
+  font, Archivo, is bundled in `ui/fonts/` (D079). Model and data text
   is inserted as text, never parsed as HTML. Because a browser is now the intended
   client, the app rejects any request whose `Host` header is not loopback, so a page on
   another site cannot reach it by DNS rebinding (D049). A refusal caused by an outage

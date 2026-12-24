@@ -1,5 +1,5 @@
 // Only bundled, curated examples. Never post questions or read personal history.
-import { dataTable, el, fetchJson } from "./dom.js";
+import { dataTable, el, fetchJson, figureText, sqlBlock } from "./dom.js";
 import { dateRange, longDate, money } from "./format.js";
 import { divergingBars, lineChart } from "./charts.js";
 import { dollars, percent, priceStudy } from "./demo-data.js";
@@ -25,7 +25,7 @@ for (const [key, title, subtitle] of examples) {
   item.href = link(key);
   item.append(el("strong", null, title), el("span", null, subtitle));
   list.append(item);
-  const option = el("option", null, `${title} · ${subtitle}`);
+  const option = el("option", null, `${title}, ${subtitle}`);
   option.value = key;
   picker.append(option);
 }
@@ -69,7 +69,7 @@ function render(key, data) {
   answer.replaceChildren();
   const study = data.recorded ? null : priceStudy(key, data);
   const period = study?.period ?? data.dates;
-  const source = study ? "Calculated from Gold" : `Recorded · ${data.source} · ${longDate(data.recorded)}`;
+  const source = study ? "Calculated from Gold" : `Recorded ${longDate(data.recorded)}, ${data.source.toLowerCase() === "ask session" ? "Ask session" : "evaluation run"}`;
   answer.append(el("div", "demo-source", source));
   const counting = key === "count21" || key === "count22";
   if (counting) {
@@ -86,7 +86,7 @@ function render(key, data) {
   const title = counting ? "How many coins kept the same market cap rank?" : study?.question ?? data.question;
   answer.append(el("h3", null, title));
   if (period.length > 1) answer.append(el("p", "demo-period", dateRange(...period)));
-  answer.append(el("p", "answer", study?.answer ?? data.answer));
+  answer.append(figureText("answer", study?.answer ?? data.answer));
 
   if (study) {
     const [label, second] = study.labels;
@@ -125,7 +125,7 @@ function render(key, data) {
   } else {
     if (counting) {
       const unchanged = data.rows.filter(([, before, after]) => before === after);
-      answer.append(el("p", "demo-count", `${unchanged.length} unchanged · ${unchanged.map(row => row[0]).join(", ")}`));
+      answer.append(el("p", "demo-count", `${unchanged.length} unchanged: ${unchanged.map(row => row[0]).join(", ")}`));
     }
     answer.append(table);
   }
@@ -133,6 +133,6 @@ function render(key, data) {
   const evidence = el("details", "evidence");
   evidence.append(el("summary", null, study ? "DuckDB query" : counting ? "Original question and SQL" : "Recorded SQL"));
   if (counting) evidence.append(el("p", "panel-note", data.question));
-  evidence.append(el("pre", "sql", data.sql));
+  evidence.append(sqlBlock(data.sql));
   answer.append(evidence);
 }

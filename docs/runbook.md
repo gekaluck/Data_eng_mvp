@@ -874,7 +874,8 @@ caveats, checks passed, SQL and Trino stats. A partial result is flagged above
 Evidence even when collapsed. Answers with two or more rows show a formatted
 table and sometimes a chart (D057). Open **Evidence → Original rows and columns**
 for the full returned column set, unrounded values and explicit `null` cells.
-Single rows appear directly in Evidence. Saved answers use the same layout.
+A one-row answer shows its values as large figures, with the raw row in
+Evidence (D079). Saved answers use the same layout.
 
 The newest 20 answers are saved in this browser and listed under **Earlier answers** after a
 reload; **Clear** deletes them (D073). Each question goes to the agent on its own, and the agent
@@ -885,7 +886,7 @@ its trace shows whether it did. The **Request** line at the end of Evidence has 
 
 First checks:
 
-- **"Can't reach the agent service"** under the title, or "Something went wrong" after
+- **"Can't reach the agent service"** in the page header, or "Something went wrong" after
   asking: the agent process isn't running or is on another port. Check Terminal 2, then
   `Invoke-RestMethod http://127.0.0.1:8010/health`.
 - **"The model service failed"** under a question: the Anthropic API call failed, and the

@@ -302,7 +302,7 @@ export function lineChart(container, {
     focusDot.setAttribute("cy", y(p.value));
     focusDot.setAttribute("visibility", "visible");
     const rows = [{ text: format(p.value), strong: true }, { text: `${label}, ${shortDate(p.date)}` }];
-    if (volumeFormat) rows.push({ text: `24h volume · ${volumeFormat(p.volume)}` });
+    if (volumeFormat) rows.push({ text: `24h volume: ${volumeFormat(p.volume)}` });
     if (averageLabel) {
       const available = Number.isFinite(p.average);
       averageDot.setAttribute("visibility", available ? "visible" : "hidden");
@@ -310,7 +310,7 @@ export function lineChart(container, {
         averageDot.setAttribute("cx", px);
         averageDot.setAttribute("cy", y(p.average));
       }
-      rows.push({ text: `${averageLabel} · ${available ? format(p.average) : "n/a"}` });
+      rows.push({ text: `${averageLabel}: ${available ? format(p.average) : "n/a"}` });
     }
     if (p.note) rows.push({ text: p.note });
     const gap = pointerDay !== undefined && gaps.find(([a, b]) => pointerDay >= a && pointerDay <= b);

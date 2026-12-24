@@ -227,6 +227,19 @@ def test_every_ui_script_is_served_local_only_and_never_parses_html(script_name)
     assert script.headers["cache-control"] == "no-cache"
 
 
+def test_ui_font_is_bundled_with_its_licence():
+    app = create_app(FakeAgent())
+
+    styles = asyncio.run(request(app, "GET", "/ui/styles.css"))
+    font = asyncio.run(request(app, "GET", "/ui/fonts/archivo-latin.woff2"))
+    licence = asyncio.run(request(app, "GET", "/ui/fonts/OFL.txt"))
+
+    assert 'url("fonts/archivo-latin.woff2")' in styles.text
+    assert "http://" not in styles.text and "https://" not in styles.text
+    assert font.status_code == 200 and font.content.startswith(b"wOF2")
+    assert "SIL Open Font License" in licence.text
+
+
 def test_ui_page_ids_are_unique():
     """getElementById returns the first match, so a repeated id silently binds the wrong
     element. The Ask button once shared "ask" with the Ask view, and every question

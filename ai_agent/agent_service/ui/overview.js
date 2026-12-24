@@ -52,7 +52,7 @@ function block(days) {
       const day = overview.written_at && new Date(overview.written_at).toLocaleDateString("en-CA");
       const written = day ? `Written ${shortDate(day)}` : "Written";
       show(el("p", "written-text", overview.text),
-        el("p", "panel-note", `${written} for data through ${shortDate(overview.anchor_date)} · ${overview.model_id}`));
+        el("p", "panel-note", `${written} for data through ${shortDate(overview.anchor_date)}, by ${overview.model_id}`));
     } else if (overview.status === "rejected") {
       show(el("p", "panel-note", `The overview wasn't shown: it quoted ${overview.reason.replace(/^figures not on the page/, "figures that aren't on this page")}.`),
         action("Try again", () => write(true)));

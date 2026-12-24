@@ -47,6 +47,60 @@ export function renderResult(container, data) {
   section.appendChild(dataTable(tableColumns, rows));
 }
 
+// --- one-row answers ------------------------------------------------------------------
+
+const MAX_HEADLINES = 4;
+const NOT_A_FIGURE = /(^|_)(id|flag|year|month|day)$/i;
+const STARTING_VALUE = /(^|_)(start|prior|previous|first|begin)(_|$)/i;
+const CHANGE = /change|return|delta|diff|growth/i;
+
+// The values of a one-row result, shown large above the answer (D079). They come from the
+// row itself, never from numbers in the answer text. The current value leads; a starting
+// value is context. Every value is still in Evidence when there are more than four.
+export function headlineFigures(columns, rows, view) {
+  if (rows.length !== 1) return [];
+  const [row] = rows;
+  const shown = view?.columns?.length ? view.columns : columns;
+  const names = shown.filter((name) => {
+    const value = row[columns.indexOf(name)];
+    return value !== null && value !== undefined && isNumeric(value) && !NOT_A_FIGURE.test(name);
+  });
+  const lead = names.findIndex((name) => !STARTING_VALUE.test(name));
+  if (lead > 0) names.unshift(...names.splice(lead, 1));
+  return names.slice(0, MAX_HEADLINES)
+    .map((name) => headline(name, Number(row[columns.indexOf(name)])));
+}
+
+function headline(name, value) {
+  const label = header(name.replace(/_(usd|pct|percent)(?=_|$)/gi, ""));
+  const plain = RANK_OR_COUNT.test(name);
+  if (!plain && /pct|percent/i.test(name)) {
+    const size = `${Math.abs(value).toFixed(2)}%`;
+    const flat = Number(Math.abs(value).toFixed(2)) === 0;
+    const signed = CHANGE.test(name) && !flat;
+    const sign = value < 0 && !flat ? "\u2212" : signed ? "+" : "";
+    return { label, value: sign + size, tone: signed ? (value < 0 ? "loss" : "gain") : null };
+  }
+  // A single price keeps its cents; tables round it to fit.
+  if (!plain && /price/i.test(name) && Math.abs(value) >= 1000 && Math.abs(value) < 1e6) {
+    const cents = Math.abs(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return { label, value: `${value < 0 ? "\u2212" : ""}$${cents}`, tone: null };
+  }
+  return { label, value: columnFormat(name, [value])(value), tone: null };
+}
+
+export function renderHeadline(container, data) {
+  const figures = headlineFigures(data.result_columns || [], data.result_rows || [], data.result_view);
+  if (!figures.length) return;
+  const list = el("dl", "headline");
+  for (const { label, value, tone } of figures) {
+    const item = el("div");
+    item.append(el("dt", null, label), el("dd", tone, value));
+    list.append(item);
+  }
+  container.append(list);
+}
+
 // Match the Gold names or a shared asset prefix, e.g. btc_price_usd and
 // btc_volume_usd_24hr. Never pair different assets or plot a rank or change.
 export function volumeColumn(columns, rows, view) {

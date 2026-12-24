@@ -1,11 +1,31 @@
 // DOM helpers shared by the Market and Data health views. Every piece of text goes in
 // with textContent; nothing here parses HTML.
 
+import { figureParts, formatSql } from "./format.js";
+
 export function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined && text !== null) node.textContent = String(text);
   return node;
+}
+
+// Answer text with its prices and percentages set apart (D079). The words don't change.
+export function figureText(className, text) {
+  const node = el("p", className);
+  for (const part of figureParts(text)) {
+    if (part.kind) {
+      node.append(el("span", part.kind + (part.tone ? ` ${part.tone}` : ""), part.text));
+    } else node.append(part.text);
+  }
+  return node;
+}
+
+// A query laid out for reading. Long lines scroll, so the indentation survives on a phone.
+export function sqlBlock(sql) {
+  const block = el("pre", "sql query", formatSql(sql));
+  block.tabIndex = 0; // scrollable region must be keyboard-reachable
+  return block;
 }
 
 export function records(table) {

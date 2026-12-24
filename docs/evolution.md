@@ -592,3 +592,10 @@ hand and wanted to try dbt and Trino together, even on a dataset that fits
 in memory. That choice paid off again in the demo. The same tested Gold
 tables can now be read locally in DuckDB, and the page can replay an actual
 agent answer alongside a fixed price study without another paid request.
+
+Then I looked at Ask again and saw a ChatGPT clone. Each addition had been
+reasonable, but together the rounded box, suggestion cards and striped replies
+belonged to someone else's product. Worse, the page exists to answer questions
+about prices, and the prices were the hardest thing to spot. So the numbers
+became the largest thing on the page, and the recorded SQL, which had been one
+unreadable line, is now laid out like a person wrote it (D079).

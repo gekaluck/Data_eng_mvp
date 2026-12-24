@@ -3076,3 +3076,32 @@ The two scales differ by orders of magnitude. Aligning the dates and
 sharing a readout keeps them comparable without changing the model
 contract or guessing from question wording. Revisit if another pairing
 needs explicit series selection. D032 still applies to historical gaps.
+
+## D079 — Figures lead an answer; Ask is a query page, not a chat
+
+**2026-12-23** · Amends the look of D049 and D073. Keeps D074's order. (D078 is on the public demo
+branch.)
+
+Ask had drifted into a chat app: a rounded composer, suggestion cards that became pills, and a
+striped card per reply. Every price and percentage was set like the words around it. Now the
+question is the heading of its result, and the figures stand out:
+
+- A one-row answer shows up to four values as large figures, taken from the **returned row**, not
+  from the answer text. A starting or prior value never leads.
+- Inside a sentence, prices, percentages and signed rank moves are heavier and stay on one line.
+  They turn blue or red only when a sign, or a word right before them such as "down", gives the
+  direction. The words of the answer are never changed.
+- SQL is laid out by clause in Ask and Demo. Only whitespace changes, and **Copy query** copies
+  that layout.
+- One bundled font, Archivo (OFL, 90 KB, Latin only), replaces the system fonts. Its narrow cut
+  suits figures. The page still makes no outside requests.
+
+**Alternatives considered**:
+
+- **System fonts**: nothing to add, but large figures looked generic.
+- **Have the model mark up its own figures**: changes the checked answer contract for a display
+  concern.
+- **A SQL formatting library**: a dependency and a build step for about 100 lines of layout.
+
+**Revisit if**: answers use wording that colors a figure the wrong way, or figures in another
+script or currency are needed.
