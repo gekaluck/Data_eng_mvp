@@ -7,7 +7,7 @@
 // draws it, from the rows themselves, never from numbers in the answer text.
 
 import { divergingBars, lineChart } from "./charts.js";
-import { dataTable, el } from "./dom.js";
+import { dataTable, el, headlineList } from "./dom.js";
 import { money, pct } from "./format.js";
 
 const MAX_LABEL_WIDTH = 180;
@@ -91,14 +91,7 @@ function headline(name, value) {
 
 export function renderHeadline(container, data) {
   const figures = headlineFigures(data.result_columns || [], data.result_rows || [], data.result_view);
-  if (!figures.length) return;
-  const list = el("dl", "headline");
-  for (const { label, value, tone } of figures) {
-    const item = el("div");
-    item.append(el("dt", null, label), el("dd", tone, value));
-    list.append(item);
-  }
-  container.append(list);
+  if (figures.length) container.append(headlineList(figures));
 }
 
 // Match the Gold names or a shared asset prefix, e.g. btc_price_usd and

@@ -841,7 +841,9 @@ python -m http.server 8020 --bind 127.0.0.1 --directory ai_agent/runtime/public-
 Open [the preview](http://127.0.0.1:8020/) and stop the foreground server
 with Ctrl+C. Links from this preview work only on your computer. For a blank
 page, check that you opened the HTTP URL and that the host serves JavaScript
-modules and both JSON files from the same directory as `index.html`.
+modules and both JSON files from the same directory as `index.html`. If the page
+shows a system font, check that the host serves `fonts/archivo-latin.woff2` and
+that the page's security policy still has `font-src 'self'`.
 If the build reports unexpected files, inspect the output folder first.
 The builder refuses to mix other files into a directory intended for publication.
 
@@ -861,7 +863,7 @@ follow the next section, review the changes, rebuild and publish separately.
 
 ### Inspect a local Gold export and refresh the demo price studies
 
-Open [Demo](http://127.0.0.1:8010/ui/#demo) with the local app running. The
+Open [Explore](http://127.0.0.1:8010/ui/#demo) with the local app running. The
 bundled examples work without DuckDB or a model request. The date labels refer
 to saved snapshots. Updating the live warehouse leaves those examples intact.
 

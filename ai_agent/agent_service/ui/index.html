@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Crypto lakehouse</title>
+  <title>Market Trace</title>
+  <meta name="description" content="Ask questions about crypto market data and check the rows and SQL behind each answer.">
   <!-- Plain HTML/CSS/JS, no build step and no external requests (D049). -->
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="market.css">
@@ -12,14 +13,10 @@
 <body>
   <div class="page" id="page" data-view="ask">
     <header class="masthead">
-      <h1><svg class="brand-mark" aria-hidden="true" width="26" height="26" viewBox="0 0 32 32">
-        <path fill="#8db8f5" d="M16 1 31 9 16 17 1 9Z"/>
-        <path fill="#4a80ee" d="m1 16 5-2.7 10 5.4 10-5.4 5 2.7-15 8Z"/>
-        <path fill="#285cea" d="m1 23 5-2.7 10 5.4 10-5.4 5 2.7-15 8Z"/>
-      </svg>Crypto lakehouse</h1>
+      <h1>Market Trace</h1>
       <nav class="tabs" aria-label="Views">
         <a href="#ask" data-tab="ask">Ask</a>
-        <a href="#demo" data-tab="demo">Demo</a>
+        <a href="#demo" data-tab="demo">Explore</a>
         <a href="#market" data-tab="market">Market</a>
         <a href="#health" data-tab="health">Data health</a>
         <a href="#about" data-tab="about">About</a>
@@ -29,7 +26,7 @@
 
     <main>
       <section class="view" id="ask" aria-label="Ask">
-        <h2 class="visually-hidden">Ask the lakehouse</h2>
+        <h2 class="visually-hidden">Ask Market Trace</h2>
         <form class="composer" id="composer">
           <label class="question-label" for="question">Question</label>
           <div class="question-row">
@@ -49,13 +46,13 @@
             </label>
           </fieldset>
           <!-- An example fills the box for editing; only Ask sends it. -->
-          <p class="examples">Try
-            <button type="button" class="example" data-question="Which five coins have the largest market cap in the latest snapshot?">largest market caps</button>,
-            <button type="button" class="example" data-question="How did Bitcoin’s daily price change over the last 14 days of data?">Bitcoin over 14 days</button>,
-            <button type="button" class="example" data-question="Which coins moved up the most in market cap rank compared with 30 days ago?">rank changes</button> or
-            <button type="button" class="example" data-question="What are the latest 7-snapshot averages for Solana’s price and volume?">Solana averages</button>.
-            Each question stands alone. <a href="#demo">See recorded answers</a>
+          <p class="examples"><span>Try</span>
+            <button type="button" class="example" data-question="Which five coins have the largest market cap in the latest snapshot?">Largest market caps</button>
+            <button type="button" class="example" data-question="How did Bitcoin’s daily price change over the last 14 days of data?">Bitcoin over 14 days</button>
+            <button type="button" class="example" data-question="Which coins moved up the most in market cap rank compared with 30 days ago?">Rank changes</button>
+            <button type="button" class="example" data-question="What are the latest 7-snapshot averages for Solana’s price and volume?">Solana averages</button>
           </p>
+          <p class="ask-note">Each question stands alone. <a href="#demo">Explore saved answers</a></p>
         </form>
         <!-- Newest first, right under the question box. -->
         <section class="log" id="log" aria-live="polite" aria-label="Questions and answers"></section>
@@ -69,9 +66,12 @@
           </div>
           <div id="earlier-list"></div>
         </section>
-        <aside class="sources" aria-label="Gold tables available to the agent">
-          <h2>Gold tables</h2>
-          <p class="panel-note">What Ask can read. Evidence under each answer names the tables it used.</p>
+        <aside class="sources" aria-label="What you can ask">
+          <h2>What you can ask</h2>
+          <p>Daily prices, market caps, trading volume and ranks, with recent averages and rank changes.</p>
+          <p class="panel-note">Daily snapshots have gaps, including Apr 8 to Jul 3, 2026. <a href="#health">Check data health</a></p>
+          <details>
+          <summary>View Gold tables</summary>
           <dl>
             <div><dt><code>daily_snapshot</code></dt><dd>Daily prices, market caps, volume and ranks</dd></div>
             <div><dt><code>latest_market_snapshot</code></dt><dd>The most recent day of market data</dd></div>
@@ -79,20 +79,20 @@
             <div><dt><code>weekly_roll_avg</code></dt><dd>Rolling averages for price and volume</dd></div>
             <div><dt><code>data_availability_daily</code></dt><dd>Coverage and row counts by day</dd></div>
           </dl>
-          <p class="panel-note">Daily snapshots have gaps, including Apr 8 to Jul 3, 2026. <a href="#health">Check data health</a></p>
+          </details>
         </aside>
       </section>
 
-      <section class="view" id="demo" aria-label="Demo" hidden>
+      <section class="view" id="demo" aria-label="Explore" hidden>
         <div class="filters">
           <div>
-            <h2>Explore the answers</h2>
-            <p class="view-status">Recorded answers and price studies from saved snapshots. No live AI calls.</p>
+            <h2>Explore crypto markets</h2>
+            <p class="view-status">Choose a saved question to see the answer, the underlying data and the SQL. Results are historical, and browsing runs no live queries.</p>
           </div>
         </div>
         <div class="demo-layout">
-          <nav class="demo-list panel" aria-label="Demo examples"></nav>
-          <label class="demo-picker">Example <select></select></label>
+          <nav class="demo-list panel" aria-label="Saved questions"></nav>
+          <label class="demo-picker">Question <select></select></label>
           <article class="demo-answer panel" aria-live="polite"></article>
         </div>
       </section>
@@ -171,45 +171,56 @@
         <div class="filters">
           <div>
             <h2>About this project</h2>
-            <p class="view-status">Daily crypto prices, collected and processed by a small data platform that you can question in plain English.</p>
+            <p class="view-status">A crypto lakehouse, a small data platform for daily market prices, that you can question in plain English.</p>
           </div>
         </div>
         <div class="panels">
-          <div class="metrics about-figures" aria-live="polite"></div>
-          <section class="panel">
-            <h2>From source to answer</h2>
-            <p class="panel-note">Collecting a day has to happen on time. Everything after that can catch up later.</p>
-            <ol class="flow">
-              <li><strong>Collect</strong><span>A scheduled cloud job saves one CoinCap snapshot a day, even when the main computer is off.</span></li>
-              <li><strong>Bronze</strong><span>Airflow copies each new day into local storage, close to how it arrived.</span></li>
-              <li><strong>Silver</strong><span>Spark cleans it into typed tables of coins and daily prices.</span></li>
-              <li><strong>Gold</strong><span>Spark and dbt each build the analysis tables, and tests compare the two.</span></li>
-              <li><strong>Guarded access</strong><span>Every read goes through a server that allows five tables and limits rows, time and data scanned.</span></li>
-              <li><strong>This page</strong><span>Ask uses an AI model. Market and Data health run fixed queries.</span></li>
-            </ol>
-          </section>
-          <div class="about-pair">
-            <section class="panel">
-              <h2>How it grew</h2>
-              <dl class="timeline">
-                <dt>Feb 2026</dt><dd>Started with Airflow and the first Spark jobs written by hand.</dd>
-                <dt>Mar – Apr</dt><dd>Built Gold twice to compare Spark with dbt on Trino. The small dataset made it practical to try a realistic engineering stack.</dd>
-                <dt>Apr – Jul</dt><dd>Paused. Collection ran on a laptop, so 87 days of data were never collected.</dd>
-                <dt>July</dt><dd>Collection moved to the cloud, and quiet failures were made loud.</dd>
-                <dt>Aug – Nov</dt><dd>Guarded access and an AI agent were added, then a test suite for its answers.</dd>
-                <dt>December</dt><dd>This interface.</dd>
-              </dl>
-            </section>
-            <section class="panel">
-              <h2>Why you can check the answers</h2>
-              <ul class="reasons">
-                <li><strong>The query is shown.</strong> Open Evidence under any answer for its SQL, tables and rows.</li>
-                <li><strong>It can say no.</strong> When the data can’t support an answer, Ask is built to decline and give the reason.</li>
-                <li><strong>Gaps stay visible.</strong> Missing days aren’t filled in. <a href="#health">See every day collected</a></li>
-              </ul>
-              <p class="coverage">The full story is in the repository, in <code>docs/journey.md</code>.</p>
-            </section>
+        <!-- story:start. The same text is in public/index.html and agent_service/ui/index.html; a test compares them. -->
+        <section class="panel story" aria-labelledby="story-title">
+          <div class="story-text">
+            <h2 id="story-title" tabindex="-1">Why I built Market Trace</h2>
+            <p>I started this project in February 2026 to learn Airflow. My laptop collected crypto prices once a day. When I took a break from the project, I came back to find 87 days missing.</p>
+            <p>I moved daily collection to a scheduled cloud job and kept the heavier processing on my laptop. Then I stepped away for even longer.</p>
+            <p>Today I can ask a question in plain English and check the answer against the rows and SQL.</p>
+            <p class="byline">Built by Yevhenii Lukianchuk</p>
           </div>
+          <div class="story-proof">
+            <svg class="breaks" width="100%" height="132" role="img" aria-label="Timeline of 2026. In the first break, commits and price data both stop. In the second, commits stop but price data continues.">
+              <text class="row-name" x="0" y="12">Commits</text>
+              <rect class="work" x="1.5%" y="20" width="16.76%" height="22"/>
+              <rect class="work" x="47.01%" y="20" width="10.18%" height="22"/>
+              <rect class="work" x="89.22%" y="20" width="8.68%" height="22"/>
+              <text class="gap" x="32.63%" y="36">96 days</text>
+              <text class="gap" x="73.2%" y="36">107 days</text>
+              <text class="row-name" x="0" y="66">Price data</text>
+              <rect class="data" x="1.5%" y="74" width="11.07%" height="22"/>
+              <rect class="data" x="13.77%" y="74" width="5.99%" height="22"/>
+              <rect class="data" x="45.81%" y="74" width="52.09%" height="22"/>
+              <text class="gap lost" x="32.78%" y="90">87 days</text>
+              <text class="month" x="0" y="118">Feb</text>
+              <text class="month" x="17.66%" y="118">Apr</text>
+              <text class="month" x="35.93%" y="118">Jun</text>
+              <text class="month" x="54.19%" y="118">Aug</text>
+              <text class="month" x="72.46%" y="118">Oct</text>
+              <text class="month" x="90.72%" y="118">Dec</text>
+            </svg>
+            <table>
+              <thead><tr><th scope="col">Break in 2026</th><th scope="col" class="num">Days without commits</th><th scope="col" class="num">Missing days before repair</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">April to July</th><td class="num">96</td><td class="num">87</td></tr>
+                <tr><th scope="row">August to November</th><td class="num">107</td><td class="num">1, later repaired</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <!-- story:end -->
+          <div class="metrics about-figures" aria-live="polite"></div>
+          <section class="panel how">
+            <h2>How it works</h2>
+            <p>A small cloud job saves one CoinCap snapshot a day, because a missed day can’t be fully recovered later. Airflow picks up each new day when my computer is on. Spark cleans it into typed tables, then Spark and dbt each build the analysis tables, called Gold, so tests can compare the two.</p>
+            <p>Ask, Market and Data health read those tables through a server that allows five of them and limits rows, time and data scanned. Only Ask uses an AI model. It shows its query, and it’s built to decline when the data can’t support an answer.</p>
+            <p>Days that were never collected stay visible. <a href="#health">See every day in Data health</a>. The full story is in the repository, in <code>docs/journey.md</code>.</p>
+          </section>
         </div>
       </section>
     </main>

@@ -74,12 +74,10 @@ main { padding: 1.5rem 0; }
   background: var(--rule); box-shadow: 0 0 0 100vmax var(--rule); clip-path: inset(0 -100vmax);
 }
 h1 {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   margin: 0;
-  font-weight: 700;
+  font-weight: 650;
+  white-space: nowrap;
 }
 .tabs { display: flex; align-self: stretch; gap: 1.75rem; }
 .tabs a {
@@ -117,7 +115,8 @@ h1 {
 .tile-delta { margin: 0.125rem 0 0; }
 
 /* Ask */
-#ask > * { max-width: 60rem; }
+/* One centred column: the question, its answers and the sources share both edges. */
+#ask > * { max-width: 60rem; margin-inline: auto; }
 .composer, .entry, .earlier, .sources { background: white; border: 1px solid var(--rule); border-radius: 6px; padding: 1.25rem 1.375rem; }
 .composer { margin-bottom: 1.25rem; }
 .question-label { display: block; margin-bottom: 0.375rem; font-weight: 600; }
@@ -143,13 +142,15 @@ textarea::placeholder { color: var(--muted); }
 .refresh { display: inline-flex; align-items: center; gap: 0.5rem; padding-inline: 1rem; background: white; color: var(--ink); border-color: var(--rule); font-size: 0.875rem; }
 .refresh:hover { border-color: var(--blue); }
 .ask:disabled, .refresh:disabled { opacity: 0.6; cursor: progress; }
-.examples { margin: 0.375rem 0 0; font-size: 0.875rem; color: var(--muted); }
+.examples { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.875rem 0 0; font-size: 0.875rem; color: var(--muted); }
+.ask-note { margin: 0.375rem 0 0; font-size: 0.8125rem; color: var(--muted); }
 .example { padding: 0; border: 0; background: none; color: var(--blue); font: inherit; cursor: pointer; }
-.example:hover, .examples a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
-.examples a { text-decoration: none; }
-.sources { margin-top: 1.25rem; padding-bottom: 0.25rem; }
-.sources h2 { margin: 0; font-size: 1rem; }
-.sources dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.75rem 2rem; margin: 0 0 1rem; }
+.example:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.sources { margin-top: 1.25rem; }
+.sources h2 { margin: 0; font-size: 1.125rem; }
+.sources p { margin: 0.125rem 0 0.25rem; }
+.sources summary { width: fit-content; cursor: pointer; color: var(--answered); font-size: 0.875rem; font-weight: 600; }
+.sources dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.75rem 2rem; margin: 0.875rem 0 0; }
 .sources code { font: 400 0.875rem var(--code); }
 .sources dd { margin: 0; font-size: 0.875rem; color: var(--muted); }
 .coverage { margin: 1rem 0 0; font-size: 0.875rem; color: var(--muted); }
@@ -404,17 +405,29 @@ th[aria-sort="descending"] .sort::after { content: " ↓"; }
 /* About */
 .about-figures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .figures-note { grid-column: 1 / -1; margin: 0; padding: 0 1.5rem; color: var(--muted); }
-.flow { list-style: none; counter-reset: step; margin: 0 0 0.5rem; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem 1.5rem; }
-.flow li { counter-increment: step; position: relative; padding-left: 1.5rem; }
-.flow li::before { content: counter(step); position: absolute; left: 0; color: var(--blue); font-weight: 600; }
-.flow strong { display: block; }
-.flow span { color: var(--muted); }
-.about-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space); }
-.timeline { display: grid; grid-template-columns: 6rem 1fr; gap: 0.625rem 1rem; margin: 0.75rem 0; }
-.timeline dt { color: var(--muted); font-size: 0.875rem; }
-.timeline dd { margin: 0; }
-.reasons { margin: 0.75rem 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
-.reasons strong { display: block; }
+/* The project story, shared by About and the standalone page. */
+.story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem 3rem; padding-bottom: 1.375rem; }
+.story h2 { margin: 0 0 0.75rem; font-size: 1.375rem; line-height: 1.3; }
+.story h2:focus { outline: none; }
+.story-text { max-width: 38rem; }
+.story-text p, .how p { margin: 0 0 0.875rem; }
+.story-text .byline { margin: 0; font-weight: 600; }
+/* Heading in the first of the story's two columns, text in the second. */
+.how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 3rem; }
+.how h2 { grid-row: span 3; }
+.how p { grid-column: 2; max-width: 38rem; }
+.breaks { display: block; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.breaks text { fill: var(--ink); }
+.breaks .row-name { font-weight: 600; }
+.breaks .month { fill: var(--muted); }
+.breaks .gap { text-anchor: middle; }
+.breaks .lost { fill: var(--loss); font-weight: 600; }
+.breaks .work { fill: #8fa1b9; }
+.breaks .data { fill: var(--blue); }
+.story table { margin-top: 0.5rem; }
+.story :is(th, td) { white-space: normal; padding-inline: 0 0.75rem; vertical-align: bottom; }
+.story :is(th, td).num { padding-inline: 0.5rem 0; }
+.story tbody th { position: static; background: none; color: var(--ink); }
 
 /* Data health */
 .coverage-layout { align-items: stretch; grid-template-columns: minmax(0, 2fr) minmax(21rem, 1fr); }
@@ -459,8 +472,9 @@ th[aria-sort="descending"] .sort::after { content: " ↓"; }
   .masthead { padding-top: 0.5rem; gap: 0.25rem 0.5rem; }
   .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 1.25rem; }
   .metric:nth-child(3) { border: none; }
-  .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .about-pair { grid-template-columns: minmax(0, 1fr); }
+  .story, .how { grid-template-columns: minmax(0, 1fr); }
+  .how p { grid-column: 1; }
+  .how h2 { grid-row: auto; margin-bottom: 0.5rem; }
 }
 @media (max-width: 40rem) {
   .page { padding: 0 0.75rem; }
@@ -468,13 +482,14 @@ th[aria-sort="descending"] .sort::after { content: " ↓"; }
   .masthead { padding-top: 0.75rem; }
   .tabs { width: 100%; gap: 0.25rem; }
   .tabs a { justify-content: center; flex: 1 0 auto; min-height: 2.75rem; padding: 0.5rem 0.25rem; font-size: 0.875rem; gap: 0.375rem; }
-  .flow { grid-template-columns: minmax(0, 1fr); }
-  .timeline { grid-template-columns: 5rem 1fr; }
   /* Comfortable to tap: at least 44px tall. */
   :is(.segmented button, .cancel-question, .clear-history, .retry-question, .copy, .refresh, .find-coin, .write-overview, .day-controls button) { min-height: 2.75rem; }
   .table-twin summary, .evidence summary, .raw-error summary { padding: 0.75rem 0; }
   #ask-button, .profile label, #market input, #market [aria-pressed] { min-height: 2.75rem; }
   .profile label { display: flex; align-items: center; }
+  .example, .sources summary { min-height: 2.75rem; }
+  .examples { gap: 0 1.25rem; align-items: center; }
+  .sources summary { padding: 0.75rem 0; }
   th .sort { min-height: 2.75rem; }
   main { padding-top: 1rem; }
   .filters h2 { font-size: 1.5rem; }

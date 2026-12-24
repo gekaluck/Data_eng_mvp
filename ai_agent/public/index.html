@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="Explore saved crypto market questions, interactive charts, recorded AI answers and the SQL behind them.">
-  <title>Crypto lakehouse · Interactive demo</title>
+  <meta name="description" content="Market Trace is a set of saved crypto market studies. See each answer, the data behind it and the SQL.">
+  <title>Market Trace · Crypto market studies</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="demo.css">
@@ -16,18 +16,17 @@
 <body>
   <div class="page">
     <header class="masthead">
-      <h1><svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32">
-        <path fill="#b2d5ff" d="M16 1 31 9 16 17 1 9Z"/>
-        <path fill="#5892ff" d="m1 16 5-2.7 10 5.4 10-5.4 5 2.7-15 8Z"/>
-        <path fill="#3569ec" d="m1 23 5-2.7 10 5.4 10-5.4 5 2.7-15 8Z"/>
-      </svg>Crypto lakehouse</h1>
+      <h1>Market Trace</h1>
+      <nav aria-label="Page">
+      <a href="#about" id="about-link">About<span class="wide"> this project</span></a>
       <a href="https://github.com/gekaluck/Data_eng_mvp">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
     </header>
     <main id="demo">
       <div class="intro">
         <div>
-          <h2>Explore the market data</h2>
-          <p>Choose a saved example to see the answer, the rows behind it and the SQL.</p>
+          <h2>Explore crypto markets</h2>
+          <p>Choose a saved question to see the answer, the underlying data and the SQL.</p>
         </div>
         <button type="button" id="share" aria-live="polite" hidden>
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -37,21 +36,62 @@
       </div>
       <noscript>Enable JavaScript to explore these saved examples.</noscript>
       <div class="demo-layout">
-        <nav class="demo-list panel" aria-label="Examples"></nav>
-        <label class="demo-picker">Example <select></select></label>
+        <nav class="demo-list panel" aria-label="Saved questions"></nav>
+        <label class="demo-picker">Question <select></select></label>
         <article class="demo-answer panel" aria-live="polite" aria-atomic="true">
           <p class="note">Loading saved examples…</p>
         </article>
       </div>
-      <section class="method" aria-labelledby="method-title">
-        <h2 id="method-title">Where the answers come from</h2>
-        <p>GitHub Actions captures daily CoinCap snapshots. Airflow runs Spark and dbt to build
-          tested tables called Gold. The price studies use saved DuckDB results from those tables.</p>
-        <p>Recorded answers show earlier AI sessions and evaluation runs against Trino.
-          Each example keeps its original dates. Browsing this page runs no live queries or AI requests.</p>
-      </section>
+      <p class="history-note">Results are historical and keep their original dates. Browsing runs no live queries or AI requests.</p>
+      <div id="about">
+        <!-- story:start. The same text is in public/index.html and agent_service/ui/index.html; a test compares them. -->
+        <section class="panel story" aria-labelledby="story-title">
+          <div class="story-text">
+            <h2 id="story-title" tabindex="-1">Why I built Market Trace</h2>
+            <p>I started this project in February 2026 to learn Airflow. My laptop collected crypto prices once a day. When I took a break from the project, I came back to find 87 days missing.</p>
+            <p>I moved daily collection to a scheduled cloud job and kept the heavier processing on my laptop. Then I stepped away for even longer.</p>
+            <p>Today I can ask a question in plain English and check the answer against the rows and SQL.</p>
+            <p class="byline">Built by Yevhenii Lukianchuk</p>
+          </div>
+          <div class="story-proof">
+            <svg class="breaks" width="100%" height="132" role="img" aria-label="Timeline of 2026. In the first break, commits and price data both stop. In the second, commits stop but price data continues.">
+              <text class="row-name" x="0" y="12">Commits</text>
+              <rect class="work" x="1.5%" y="20" width="16.76%" height="22"/>
+              <rect class="work" x="47.01%" y="20" width="10.18%" height="22"/>
+              <rect class="work" x="89.22%" y="20" width="8.68%" height="22"/>
+              <text class="gap" x="32.63%" y="36">96 days</text>
+              <text class="gap" x="73.2%" y="36">107 days</text>
+              <text class="row-name" x="0" y="66">Price data</text>
+              <rect class="data" x="1.5%" y="74" width="11.07%" height="22"/>
+              <rect class="data" x="13.77%" y="74" width="5.99%" height="22"/>
+              <rect class="data" x="45.81%" y="74" width="52.09%" height="22"/>
+              <text class="gap lost" x="32.78%" y="90">87 days</text>
+              <text class="month" x="0" y="118">Feb</text>
+              <text class="month" x="17.66%" y="118">Apr</text>
+              <text class="month" x="35.93%" y="118">Jun</text>
+              <text class="month" x="54.19%" y="118">Aug</text>
+              <text class="month" x="72.46%" y="118">Oct</text>
+              <text class="month" x="90.72%" y="118">Dec</text>
+            </svg>
+            <table>
+              <thead><tr><th scope="col">Break in 2026</th><th scope="col" class="num">Days without commits</th><th scope="col" class="num">Missing days before repair</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">April to July</th><td class="num">96</td><td class="num">87</td></tr>
+                <tr><th scope="row">August to November</th><td class="num">107</td><td class="num">1, later repaired</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <!-- story:end -->
+        <section class="panel how" aria-labelledby="method-title">
+          <h2 id="method-title">Where the answers come from</h2>
+          <p>A scheduled cloud job captures a CoinCap snapshot each day. Airflow then runs Spark and dbt to build tested tables, and checks compare the two results.</p>
+          <p>The price studies are calculated from a saved copy of those tables with DuckDB. The recorded answers come from earlier AI sessions and evaluation runs, which queried the tables through Trino. This page only replays them.</p>
+          <p>Read <a href="https://github.com/gekaluck/Data_eng_mvp/blob/main/docs/journey.md">the full story</a> or <a href="https://github.com/gekaluck/Data_eng_mvp/blob/main/docs/architecture.md">how it’s built</a>.</p>
+        </section>
+      </div>
     </main>
-    <footer>Historical data from <a href="https://coincap.io/">CoinCap</a> · Dates in UTC</footer>
+    <footer>Historical data from <a href="https://coincap.io/">CoinCap</a>. Dates are in UTC.</footer>
   </div>
 </body>
 </html>

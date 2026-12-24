@@ -198,8 +198,8 @@ call moved from local Airflow to the cloud.
   most four drafts, and a critic pass. Claude 5 adaptive thinking replaces the obsolete
   temperature-zero setting (D042, D070)
 - The same agent process serves a local web UI at `http://127.0.0.1:8010/ui/` (`/`
-  redirects there): one static HTML/CSS/JS page under `ai_agent/agent_service/ui/`, no
-  build step, no extra process, no external requests. It combines Ask and Demo with fixed
+  redirects there): one static HTML/CSS/JS page, named Market Trace (D081), under `ai_agent/agent_service/ui/`, no
+  build step, no extra process, no external requests. It combines Ask and Explore with fixed
   Market and Data health views, plus an About page that explains the project. Each Ask
   request is independent. The newest 20 answers are saved in the browser's `localStorage`
   and listed under the question box after a reload; the server keeps none (D073). Cancel
@@ -243,17 +243,19 @@ call moved from local Airflow to the cloud.
   days grouped into runs of one state, the latest day's row count per table, and the lag
   behind today's UTC date. Missing stretches are matched against a short list of known
   gaps with their decision or incident; anything else shows as unexplained (D055)
-- The **Demo** tab reads two static files. `demo-recordings.json` holds five curated
+- The **Explore** tab (`#demo` in links) reads two static files. `demo-recordings.json` holds five curated
   Ask and evaluation responses with their original SQL and selected evidence.
   `demo-prices.json` holds three fixed DuckDB query results. The browser calculates
-  returns and renders the charts locally. Demo never submits an Ask request.
+  returns and renders the charts locally. Explore never submits an Ask request.
 - The **standalone demo** uses a separate entry page in `ai_agent/public/`.
   [The packager](../ai_agent/public_demo.py) copies a fixed list of static files,
-  including the same two JSON files and chart code. It produces a folder and a
+  including the same two JSON files, the chart code, and the bundled font with its licence. It produces a folder and a
   ZIP. Both work independently of the local UI, agent, export and warehouse.
   The only runtime data requests are for the two relative JSON paths (D078).
 - The **About** tab is static text plus three coverage figures from that same health
-  endpoint (`ui/about.js`), so it still explains the project when the data is unavailable
+  endpoint (`ui/about.js`), so it still explains the project when the data is unavailable.
+  Its story section is copied word for word in `ai_agent/public/index.html`; a test
+  compares the two
 
 #### Which Gold tables feed the UI
 

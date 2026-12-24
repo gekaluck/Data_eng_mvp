@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from ai_agent.public_demo import UI, build, validate_examples
+from ai_agent.public_demo import PUBLIC, UI, build, validate_examples
 
 
 def test_static_archive_is_self_contained(tmp_path):
@@ -26,12 +26,24 @@ def test_static_archive_is_self_contained(tmp_path):
             "dom.js",
             "charts.js",
             "format.js",
+            "fonts/archivo-latin.woff2",
+            "fonts/OFL.txt",
         }
-        assert names == {path.name for path in site.iterdir()}
+        assert names == {
+            path.relative_to(site).as_posix()
+            for path in site.rglob("*")
+            if path.is_file()
+        }
         for name in names:
             assert bundle.read(name) == (site / name).read_bytes()
         html = bundle.read("index.html").decode()
         assert 'src="public.js"' in html and 'id="demo"' in html
+        # default-src is 'none', so the bundled font needs its own permission.
+        assert "font-src 'self'" in html
+        assert set(re.findall(r'url\("([^"]+)"\)', bundle.read("styles.css").decode())) == {
+            "fonts/archivo-latin.woff2"
+        }
+        assert bundle.read("fonts/archivo-latin.woff2").startswith(b"wOF2")
         assert "connect-src 'self'" in html and "form-action 'none'" in html
         assert "<form" not in html and "<input" not in html
         assert all(
@@ -46,7 +58,9 @@ def test_static_archive_is_self_contained(tmp_path):
         }
         assert scripts.count("fetch(") == 1
         assert "fetch(url," in scripts
-        contents = "\n".join(bundle.read(n).decode() for n in names)
+        contents = "\n".join(
+            bundle.read(n).decode() for n in names if not n.endswith(".woff2")
+        )
         assert not re.search(
             r"/v1/|localhost|127\.0\.0\.1|localStorage|sessionStorage|WebSocket|"
             r"request_id|trace_id|model_id|access_token|api_key|sk-ant-|s3://|\.parquet",
@@ -66,6 +80,29 @@ def test_stale_files_do_not_get_published_or_deleted(tmp_path):
     assert extra.read_text() == "private"
     with ZipFile(archive) as bundle:
         assert extra.name not in bundle.namelist()
+
+
+def test_unexpected_files_in_an_allowed_folder_stop_the_build(tmp_path):
+    site = tmp_path / "site"
+    build(site)
+    (site / "fonts" / "notes.txt").write_text("private")
+    with pytest.raises(ValueError, match="Unexpected files"):
+        build(site)
+
+
+def test_an_unlisted_folder_stops_the_build(tmp_path):
+    site = tmp_path / "site"
+    (site / "captures").mkdir(parents=True)
+    with pytest.raises(ValueError, match="Unexpected files"):
+        build(site)
+
+
+def test_both_entry_points_tell_the_same_story():
+    def story(page):
+        html = page.read_text(encoding="utf-8")
+        return re.search(r"<!-- story:start.*?<!-- story:end -->", html, re.DOTALL)[0]
+
+    assert story(PUBLIC / "index.html") == story(UI / "index.html")
 
 
 @pytest.mark.parametrize(

@@ -21,6 +21,17 @@ export function figureText(className, text) {
   return node;
 }
 
+// The large figures above an answer (D079): [{ label, value, tone }], most important first.
+export function headlineList(figures) {
+  const list = el("dl", "headline");
+  for (const { label, value, tone } of figures) {
+    const item = el("div");
+    item.append(el("dt", null, label), el("dd", tone, value));
+    list.append(item);
+  }
+  return list;
+}
+
 // A query laid out for reading. Long lines scroll, so the indentation survives on a phone.
 export function sqlBlock(sql) {
   const block = el("pre", "sql query", formatSql(sql));

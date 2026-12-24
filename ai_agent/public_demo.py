@@ -20,6 +20,9 @@ SHARED = (
     "demo.js",
     "demo-prices.json",
     "demo-recordings.json",
+    # styles.css loads the font by this relative path. The licence travels with it.
+    "fonts/archivo-latin.woff2",
+    "fonts/OFL.txt",
 )
 SHELL = ("index.html", "public.css", "public.js")
 
@@ -66,6 +69,17 @@ def validate_examples(name, examples):
             raise ValueError(f"Review the public dates for {key}")
 
 
+def unexpected(path, output, assets):
+    """Allow only the listed files and the folders that hold them."""
+    name = path.relative_to(output).as_posix()
+    # Resolving also catches Windows junctions, which is_symlink() misses.
+    if path.resolve() != output.resolve() / name:
+        return True
+    if path.is_dir():
+        return not any(asset.startswith(name + "/") for asset in assets)
+    return not path.is_file() or name not in assets
+
+
 def build(output=OUTPUT):
     assets = {}
     for folder, names in ((PUBLIC, SHELL), (UI, SHARED)):
@@ -83,17 +97,16 @@ def build(output=OUTPUT):
     if (
         output.is_symlink()
         or archive.is_symlink()
-        or any(
-            path.is_symlink() or not path.is_file() or path.name not in assets
-            for path in output.iterdir()
-        )
+        or any(unexpected(path, output, assets) for path in output.rglob("*"))
     ):
         raise ValueError(
             f"Unexpected files or links in {output}. Use a fresh directory."
         )
     with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
         for name, data in assets.items():
-            (output / name).write_bytes(data)
+            target = output / name
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes(data)
             bundle.writestr(name, data)
     return archive
 

@@ -11,7 +11,8 @@ concerns: explicit date propagation, separated regular vs. backfill flows, retri
 idempotent single-date replays, data tests in the orchestrated path, and two parallel
 Gold implementations (Spark and dbt) kept side by side for comparison.
 
-> **Explore the examples** with [the standalone demo](docs/runbook.md#preview-and-package-the-public-demo).
+> **Market Trace** is this project's interface: ask about crypto prices in plain English,
+> then check the answer against the rows and SQL. Explore the examples with [the standalone demo](docs/runbook.md#preview-and-package-the-public-demo).
 > It includes three interactive price studies and five saved answers with supporting
 > rows and SQL. Only Python is needed to build and serve it locally. Live questions
 > run in the separate [local agent](docs/ai-agent-architecture.md).

@@ -8,7 +8,7 @@
   display: grid; gap: 0.15rem; padding: 0.8rem 1rem; color: var(--ink);
   text-decoration: none; font-size: 0.875rem;
 }
-.demo-list a span, .demo-period { color: var(--muted); font-size: 0.8125rem; }
+.demo-list a span, .demo-period { color: #4a5c7c; font-size: 0.8125rem; }
 .demo-list a:hover { background: var(--inset); }
 .demo-list a:focus-visible { outline-offset: -2px; }
 .demo-list a[aria-current] { background: var(--blue); color: white; }
@@ -22,9 +22,10 @@
 .demo-answer .demo-body > :first-child { margin-top: 0; }
 .demo-answer > .evidence { margin: 0; padding-block: 0.25rem; background: var(--inset); }
 .demo-answer > .evidence .sql { margin-bottom: 1rem; background: white; }
-.demo-source { color: #4a5c7c; font-size: 0.8125rem; }
-.demo-answer h3 { margin: 0.4rem 0; font-size: 1.125rem; line-height: 1.35; }
-.demo-period { margin: 0.25rem 0 0.625rem; }
+.demo-source { margin: 0.625rem 0 0; color: #4a5c7c; font-size: 0.8125rem; }
+.demo-answer h3 { margin: 0; font-size: 1.375rem; line-height: 1.3; text-wrap: pretty; }
+.demo-lead .headline { margin: 0.875rem 0 0; }
+.demo-period { margin: 0.25rem 0 0; }
 .demo-answer .answer { margin-block: 0.75rem; }
 .demo-count { background: var(--answered-wash); color: var(--answered); padding: 0.75rem; border-radius: 4px; font-size: 0.875rem; }
 .demo-chart svg { max-width: 100%; }

@@ -184,17 +184,21 @@ function render(market, latest) {
 function renderLatest(market, latest, pick) {
   select.replaceChildren();
   for (const coin of latest) {
-    const name = coin.symbol === coin.name ? coin.symbol : `${coin.symbol} · ${coin.name}`;
-    const option = el("option", null, name + (isStable(coin) ? " · Stablecoin" : ""));
+    const name = coin.symbol === coin.name ? coin.symbol : `${coin.symbol}, ${coin.name}`;
+    const option = el("option", null, name + (isStable(coin) ? ", stablecoin" : ""));
     option.value = coin.coin_id;
     select.append(option);
   }
   select.onchange = () => state.pick(state.latest.find((c) => c.coin_id === select.value));
 
-  sectionNote("latest").textContent = `${longDate(market.anchor_date)}, the same for every window`;
   const cap = breakdown(latest, "market_cap_usd");
   const volume = breakdown(latest, "volume_usd_24hr");
-  const reporting = (count) => `${count} of ${latest.length} coins reporting`;
+  // Full coverage is said once, in the section note. A count returns beside each figure as
+  // soon as either is missing a coin.
+  const complete = cap.count === latest.length && volume.count === latest.length;
+  sectionNote("latest").textContent = `${longDate(market.anchor_date)}, the same for every window.`
+    + (complete ? ` All ${latest.length} coins report market cap and volume.` : "");
+  const reporting = (count) => complete ? null : `${count} of ${latest.length} coins reporting`;
   const strip = el("div", "metrics");
   strip.append(
     metric("Market cap", money(cap.total), reporting(cap.count)),
@@ -231,9 +235,12 @@ function renderWindow(market, latest, moves, pick) {
 
 function metric(label, value, note) {
   const tile = el("div", "metric");
-  const caption = el("div", "metric-note");
-  caption.append(note);
-  tile.append(el("div", "metric-label", label), el("strong", null, value), caption);
+  tile.append(el("div", "metric-label", label), el("strong", null, value));
+  if (note) {
+    const caption = el("div", "metric-note");
+    caption.append(note);
+    tile.append(caption);
+  }
   return tile;
 }
 
@@ -284,7 +291,10 @@ function composition(latest) {
     state.share = key;
     fields.forEach(([field], i) => toggle.children[i].setAttribute("aria-pressed", String(field === key)));
     const { parts, total, count } = breakdown(latest, key);
-    content.replaceChildren(el("p", "panel-note", `${count} of ${latest.length} coins reporting`));
+    content.replaceChildren();
+    if (count < latest.length) {
+      content.append(el("p", "panel-note", `${count} of ${latest.length} coins reporting`));
+    }
     if (!total) {
       content.append(el("p", null, "No positive total to divide into shares."));
       return;

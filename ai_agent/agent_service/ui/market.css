@@ -119,7 +119,7 @@
 .window-lead .chart-key { top: 1.5rem; }
 .composition .segmented { background: #f0f3f9; }
 .composition button { padding: 0.25rem 0.625rem; font-size: 0.8125rem; }
-.allocation { display: flex; align-items: center; gap: 6%; min-height: 180px; margin-bottom: 0.75rem; }
+.allocation { display: flex; align-items: center; gap: 6%; min-height: 180px; margin-block: 0.75rem; }
 .ring { width: 43%; max-width: 190px; aspect-ratio: 1; border-radius: 50%; padding: min(5%, 24px); display: flex; }
 .ring-center {
   display: flex; flex-direction: column; justify-content: center; align-items: center;

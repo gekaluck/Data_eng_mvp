@@ -12,6 +12,25 @@ export function percent(value) {
   return (value > 0 ? "+" : "") + value.toFixed(2) + "%";
 }
 
+const signedFigure = (label, value) =>
+  ({ label, value: percent(value), tone: value < 0 ? "loss" : value > 0 ? "gain" : null });
+
+// The counting example leads with a number taken from its rows, not from the answer text.
+export function rankCount({ rows }) {
+  const kept = rows.filter(([, before, after]) => before === after).map(([name]) => name);
+  return { kept, figure: { label: "Coins that kept their rank", value: `${kept.length} of ${rows.length}` } };
+}
+
+// Why the volume chart shows a dash. The dates come from the rows, so new data can't
+// leave a stale caption behind.
+function missingVolume(points) {
+  const days = points.filter((p) => p.volume == null).map((p) => shortDate(p.date));
+  if (days.length === 1) {
+    return `A dash marks missing volume. On ${days[0]}, Bitcoin’s price was available but its 24-hour volume was missing.`;
+  }
+  return days.length ? `A dash marks each of the ${days.length} days with missing volume.` : "";
+}
+
 export function priceStudy(key, data) {
   const compare = key === "compare";
   const { rows } = data;
@@ -33,6 +52,8 @@ export function priceStudy(key, data) {
       ? "Both returned the same percentage to two decimal places."
       : `${lead > 0 ? "ETH" : "BTC"} outperformed ${lead > 0 ? "BTC" : "ETH"} by ${Math.abs(lead).toFixed(2)} percentage points.`;
     return {
+      figures: [signedFigure("ETH", end.value), signedFigure("BTC", end.average),
+        { label: "Difference", value: `${Math.abs(lead).toFixed(2)} points` }],
       question: "How did Ethereum compare with Bitcoin over 60 days?",
       answer: `ETH returned ${percent(end.value)} and BTC returned ${percent(end.average)}. ${comparison}`,
       period, points, headers: ["Date", "ETH (USD)", "BTC (USD)"],
@@ -47,16 +68,20 @@ export function priceStudy(key, data) {
       ? `The highest recorded 24h volume was ${money(peak.volume)} on ${shortDate(peak.date)}.`
       : "No 24h volume was recorded.";
     return {
+      figures: [signedFigure("45-day change", change(last[1], first[1])),
+        { label: shortDate(first[0]), value: money(first[1]) }, { label: shortDate(last[0]), value: money(last[1]) }],
       question: "How did Bitcoin’s price and volume change over 45 days?",
       answer: `BTC went from ${money(first[1])} to ${money(last[1])} (${percent(change(last[1], first[1]))}). ${volumeSummary}`,
       period, points, headers: ["Date", "BTC price (USD)", "24h volume (USD)"],
       title: "Bitcoin price and trading volume", labels: ["BTC price (USD)"],
-      note: `${points.length} of 46 dates have prices and ${volumes.length} have volume. Each bar shows the preceding 24 hours. A dash marks missing volume.`,
+      note: `${points.length} of 46 dates have prices and ${volumes.length} have volume. Each bar shows the preceding 24 hours. ${missingVolume(points)}`.trim(),
     };
   }
   const low = points.reduce((a, b) => a.value <= b.value ? a : b);
   const high = points.reduce((a, b) => a.value >= b.value ? a : b);
   return {
+    figures: [signedFigure("30-day change", change(last[1], first[1])),
+      { label: shortDate(first[0]), value: dollars(first[1]) }, { label: shortDate(last[0]), value: dollars(last[1]) }],
     question: "How did Solana perform over 30 days?",
     answer: `SOL went from ${dollars(first[1])} to ${dollars(last[1])} (${percent(change(last[1], first[1]))}). Daily snapshots ranged from ${dollars(low.value)} on ${shortDate(low.date)} to ${dollars(high.value)} on ${shortDate(high.date)}.`,
     period, points, headers: ["Date", "SOL (USD)"],

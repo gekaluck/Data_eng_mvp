@@ -605,3 +605,8 @@ belonged to someone else's product. Worse, the page exists to answer questions
 about prices, and the prices were the hardest thing to spot. So the numbers
 became the largest thing on the page, and the recorded SQL, which had been one
 unreadable line, is now laid out like a person wrote it (D079).
+
+The interface also needed a name and a reason to exist. "Crypto lakehouse" describes how it's
+built, which means little to someone who just opened it, so the page is now called Market Trace.
+The About page had listed six pipeline steps. The part worth remembering is simpler. I left twice.
+The first time the data stopped with me, and the second time it didn't (D081).

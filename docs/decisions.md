@@ -3135,3 +3135,26 @@ on, and the query.
 page from content; shadows, which D079 removed on purpose.
 
 **Revisit if**: a page needs surfaces nested more than one level deep.
+
+## D081 — Call the interface Market Trace and tell one story
+
+**2026-12-24** · Extends D076, D078 and D080. Replaces the About layout from D073.
+
+The local app and the standalone page now share the name **Market Trace**. "Crypto lakehouse" stays
+as the description of the architecture. The word "crypto" sits beside the name, in the public title
+and the Explore heading, not in it. The repository, `#demo` links, example IDs and saved-answer
+storage key keep their names, so existing links and history still work.
+
+- **Explore** (was Demo) opens on Bitcoin and leads with large figures computed from the bundled
+  rows. The counting example shows 7 of 19 or 6 of 19 above the recorded answer, which is unchanged.
+- **The story** sets breaks in commits against missing days: 96 and 87, then 107 and 1. Both pages
+  carry the same text, and a test fails if they differ. A shared script would avoid the copy, but
+  the text would then need JavaScript to appear.
+- **The public package** now includes one folder, `fonts/`. The builder still refuses any file or
+  folder it doesn't list. The page's security policy allows fonts from its own site only.
+- **Market** states full coverage once. Counts return beside the figures as soon as a coin is missing.
+
+**Alternatives considered**: "crypto" in the name, which is clearer on its own but reads like a coin
+product; a logo, which added nothing the name didn't.
+
+**Revisit if**: visitors can't tell from the name and heading what the page is about.

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { priceStudy } from "../agent_service/ui/demo-data.js";
+import { priceStudy, rankCount } from "../agent_service/ui/demo-data.js";
 import { seriesRuns } from "../agent_service/ui/charts.js";
 
 const load = name => JSON.parse(readFileSync(new URL(`../agent_service/ui/demo-${name}.json`, import.meta.url)));
@@ -46,6 +46,8 @@ test("Bitcoin keeps the price on a missing-volume day and reports the observed p
   assert.match(study.answer, /-20.00%/);
   assert.match(study.answer, /\$8.0B on Dec 24/);
   assert.match(study.note, /3 of 46 dates have prices and 2 have volume/);
+  assert.match(study.note, /On Dec 3, Bitcoin’s price was available/);
+  assert.deepEqual(study.figures[0], { label: "45-day change", value: "-20.00%", tone: "loss" });
 });
 
 test("the saved chart and both counting trials have supporting rows", () => {
@@ -63,4 +65,15 @@ test("the saved chart and both counting trials have supporting rows", () => {
     assert.match(recording.sql, /gold\.crypto_dbt\./);
     assert.doesNotMatch(JSON.stringify(recording), /request_id|model_id|trace_id|api_key|access_token/i);
   }
+});
+
+test("the volume caption follows the data instead of naming a fixed day", () => {
+  const note = rows => priceStudy("bitcoin", { rows }).note;
+  assert.doesNotMatch(note([["2026-11-09", 100, 5], ["2026-12-24", 80, 8]]), /dash|missing/);
+  assert.match(note([["2026-11-09", 100, null], ["2026-11-10", 90, null], ["2026-12-24", 80, 8]]), /each of the 2 days/);
+});
+
+test("the counting example leads with a count and denominator from its rows", () => {
+  assert.equal(rankCount(recordings.count21).figure.value, "7 of 19");
+  assert.equal(rankCount(recordings.count22).figure.value, "6 of 19");
 });
