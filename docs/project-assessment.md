@@ -81,9 +81,10 @@ write it down as a known limit.
 **Needed**
 
 1. **Merge or park `feat/answer-grounding`**, with a decision on I53.
-2. **Update the README.** It says the eval harness is next, though it was built in
-   November. It doesn't mention the web UI, has no screenshots, and calls Bronze immutable,
-   which D028 corrected.
+2. **Update the README.** *Done 2026-12-23.* It said the eval harness was next, though it was
+   built in November. It didn't mention the web UI, had no screenshots, and called Bronze
+   immutable, which D028 corrected. It also said no cloud account was needed, but the pipeline
+   gets its data only from the capture bucket.
 3. **Start the UI with one command.** `stack.ps1 up` doesn't start MCP or the agent, and its
    list of URLs leaves the UI out.
 4. **Run the pipeline and JavaScript tests in CI.** CI runs only the AI tests. The `tests/`
