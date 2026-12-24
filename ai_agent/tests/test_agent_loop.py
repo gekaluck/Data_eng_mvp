@@ -521,14 +521,14 @@ def test_a_fitting_view_is_kept_and_a_misfitting_one_dropped():
         provider = FakeProvider(
             plan=[plan()],
             draft=[draft()],
-            answer=[AnswerDecision(answer="Two coins.", caveats=(), view=proposed)],
+            answer=[AnswerDecision(answer="BTC and ETH.", caveats=(), view=proposed)],
         )
         tools = FakeTools(executions=[executed(rows=two_rows)])
 
         result = run(AgentLoop(provider, FakeGateway(tools)))
 
         # A view that does not fit costs the chart, never the answer.
-        assert result.answer == "Two coins."
+        assert result.answer == "BTC and ETH."
         assert result.result_view == expected
 
 

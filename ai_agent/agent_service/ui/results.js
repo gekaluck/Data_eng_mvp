@@ -45,11 +45,6 @@ export function renderResult(container, data) {
     return { label: header(name), num: format.numeric, value: (row) => format(row[index]) };
   });
   section.appendChild(dataTable(tableColumns, rows));
-  if (data.result_truncated) {
-    section.appendChild(
-      el("p", "note", `Showing the first ${rows.length} rows; the query returned more.`)
-    );
-  }
 }
 
 function drawLine(container, columns, rows, view) {

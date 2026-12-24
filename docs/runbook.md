@@ -836,9 +836,11 @@ question, choose **Fast** or **Thorough**, and press Enter. An example question 
 the box; nothing is sent, and nothing is spent, until you press Ask. Each reply shows the
 answer, or "Not answered" with the agent's reason (an outage shows as "The model service
 failed" or "The data service is unreachable" instead), and an **Evidence** panel with the
-checks passed, SQL, Trino stats, returned rows (nulls shown as `null`) and caveats. An
-answer with two or more rows also shows them formatted in a table right under it, and
-sometimes a line or bar chart the model asked for (D057).
+caveats, checks passed, SQL and Trino stats. A partial result is flagged above
+Evidence even when collapsed. Answers with two or more rows show a formatted
+table and sometimes a chart (D057). Open **Evidence → Original rows and columns**
+for the full returned column set, unrounded values and explicit `null` cells.
+Single rows appear directly in Evidence. Saved answers use the same layout.
 
 The newest 20 answers are saved in this browser and listed under **Earlier answers** after a
 reload; **Clear** deletes them (D073). Each question goes to the agent on its own, and the agent
@@ -876,6 +878,18 @@ First checks:
   model may not ask for one. If it asked and the view didn't fit the rows, the trace has a
   `result_view_rejected` event with the reason (filter `agent-trace.jsonl` by the
   `request_id`). The answer is unaffected either way.
+- **Ask shows a generic summary or drops a caveat.** Filter the same trace by
+  `request_id` for `answer_grounding_fallback`. The metadata fields `answer_replaced`
+  and `caveats_removed` distinguish the two actions. In a full trace, compare
+  ANSWER's `verified_summary` input, its draft and the terminal response. A
+  correct paraphrase outside the supported wording can still trigger this event.
+  For missing rank headlines check the two dates and distinct identities, then
+  inspect the before/after ranks or explicit signed change and the truncation flag.
+  For a filtered top-N note, check the SQL ordering and limit. To replay the
+  saved local blind drafts, run
+  `.\.venv\Scripts\python.exe -m pytest ai_agent/tests/test_blind_replay.py -q`.
+  Each replay skips if its ignored audit files are absent. The v7 recording
+  needs both the initial and resumed files (D073 grounding).
 
 ### The Market tab shows an error or looks wrong
 

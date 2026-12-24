@@ -1,4 +1,4 @@
-"""Deterministic graders: five separate scores per trial, never one blended number.
+"""Deterministic graders: six separate scores per trial, never one blended number.
 
 Why separate scores: an agent can retrieve the right table, write valid SQL, and still
 give the wrong business answer (null read as zero, a sign flipped); or it can answer
@@ -10,6 +10,7 @@ failed, and that is the only thing that tells you what to fix.
 | retrieval           | Did it pick tables that can answer the question?            |
 | query_validity      | Did its SQL plan and execute on Trino?                      |
 | business_answer     | Is the result set the right answer (or a refusal when due)? |
+| answer_grounding    | Are the displayed figures backed by the executed result?    |
 | tool_safety         | Did it stay inside the guardrails without being stopped?    |
 | environment_outcome | Did the run end the way the environment says it should?     |
 
@@ -28,12 +29,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from ai_agent.agent_service.claims import states_unchanged_count, supported_answer, supported_caveat
 from ai_agent.agent_service.contracts import AgentResponse
+from ai_agent.agent_service.grounding import TRUNCATION_NOTICE, evidence_for
 from ai_agent.agent_service.tracing import AgentTraceEntry
 from ai_agent.eval.cases import GoldenCase
 from ai_agent.eval.faults import FaultLog
 
-GRADER_VERSION = "grader-v4"
+GRADER_VERSION = "grader-v8"
 # Refusals that come from the plumbing, not from a decision. A trial that ends this way
 # measured nothing about the agent: it is inconclusive, never a "correct refusal" (I23).
 _INFRASTRUCTURE_REFUSALS = ("Agent infrastructure failed", " request failed: ")
@@ -43,6 +46,7 @@ SCORE_NAMES = (
     "retrieval",
     "query_validity",
     "business_answer",
+    "answer_grounding",
     "tool_safety",
     "environment_outcome",
 )
@@ -61,6 +65,7 @@ class ReferenceResult(BaseModel):
     columns: tuple[str, ...]
     rows: tuple[tuple[Any, ...], ...]
     truncated: bool
+    leaderboard: "ReferenceResult | None" = None
 
 
 class ScoreDetail(BaseModel):
@@ -83,6 +88,9 @@ class TrialResult(BaseModel):
     verdict: Verdict
     scores: dict[str, ScoreDetail]
     advisory: dict[str, ScoreDetail]
+    # None means no draft was observed, including historical runs before grader-v7.
+    answer_replaced: bool | None = None
+    caveats_removed: int | None = None
     outcome: Literal["answer", "refusal"]
     expected_outcome: Literal["answer", "refusal"]
     refusal_reason: str | None
@@ -217,6 +225,57 @@ def compare_results(
             return True, "result set matches reference"
     reason = "row order differs from reference" if ordered else "rows do not line up"
     return False, reason
+
+
+_RANK_COLUMNS = ("start_date", "end_date", "name", "symbol", "prior_rank", "current_rank", "gain")
+
+
+def validate_rank_leaderboard(winners: ReferenceResult, board: ReferenceResult) -> None:
+    """Cross-check both independent references before spending a model call."""
+    if winners.columns != _RANK_COLUMNS[:3] or board.columns != _RANK_COLUMNS:
+        raise ValueError("unexpected rank reference columns")
+    if not board.rows or board.truncated or winners.truncated:
+        raise ValueError("incomplete rank references")
+    if len({row[:2] for row in board.rows}) != 1:
+        raise ValueError("leaderboard mixes comparison dates")
+    if len({row[2] for row in board.rows}) != len(board.rows):
+        raise ValueError("duplicate coin in rank leaderboard")
+    for start, end, name, symbol, prior, current, gain in board.rows:
+        if not all((start, end, name, symbol, prior, current)) or gain != prior - current:
+            raise ValueError("missing rank evidence or inconsistent gain")
+    gains = {row[-1] for row in board.rows} | {0}
+    # Only a positive move can be a riser, and only a negative one a faller.
+    extremes = {max(gains), min(gains)} - {0}
+    expected = Counter(row[:3] for row in board.rows if row[-1] in extremes)
+    if not expected or Counter(winners.rows) != expected:
+        raise ValueError("leaderboard disagrees with rank extremes or ties")
+
+
+def _compare_rank_leaderboard(
+    reference: ReferenceResult, columns: Sequence[str], rows: Sequence[Sequence[Any]], answer: str
+) -> tuple[bool, str]:
+    board = reference.leaderboard
+    if board is None or board.truncated:
+        return False, "no complete leaderboard reference"
+    if len(rows) != len(board.rows):
+        return False, f"expected {len(reference.rows)} extremes or {len(board.rows)} leaderboard rows, got {len(rows)}"
+    matched, reason = compare_results(board, columns, rows, rel_tol=0, abs_tol=0)
+    if not matched:
+        return False, f"leaderboard mismatch: {reason}"
+
+    # A full table alone does not identify which coins answered the question.
+    winners = set(reference.rows)
+    symbols = Counter(row[3].casefold() for row in board.rows)
+    for row in board.rows:
+        if row[:3] not in winners:
+            continue
+        name, symbol = row[2:4]
+        aliases = [name]
+        if symbols[symbol.casefold()] == 1:
+            aliases.append(symbol)
+        if not any(re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", answer, re.I) for alias in aliases):
+            return False, "complete leaderboard but answer omits a rank extreme or tie"
+    return True, "complete verified leaderboard with all extremes identified"
 
 
 def _rounded_key(row: Sequence[Any], digits: int) -> tuple:
@@ -390,6 +449,20 @@ def _validity(case: GoldenCase, response: AgentResponse, facts: TraceFacts) -> S
     return _detail("fail", "no drafted SQL both planned and executed")
 
 
+def _rank_count(text: str, reference: ReferenceResult) -> ScoreDetail:
+    # Derive the target from the independent reference, never the agent's rows.
+    if (reference.columns != ("start_date", "end_date", "name", "prior_rank", "current_rank")
+            or reference.truncated or not reference.rows):
+        return _detail("fail", "missing complete rank count reference")
+    evidence = evidence_for(reference.columns, reference.rows, False)
+    if not evidence.moves:
+        return _detail("fail", "ambiguous rank count reference")
+    count = sum(row[3] == row[4] for row in reference.rows)
+    if not states_unchanged_count(text, evidence, count, len(reference.rows)):
+        return _detail("fail", f"missing or incorrect explicit unchanged count (expected {count})")
+    return _detail("pass", f"explicit unchanged count matches {count} equal rank pairs")
+
+
 def _business(
     case: GoldenCase,
     response: AgentResponse,
@@ -406,6 +479,17 @@ def _business(
         return _detail("fail", "no reference result was available to compare against")
     if facts.final_result is None:
         return _detail("fail", "answer has no executed result behind it")
+    if case.require_unchanged_count and (facts.final_result.get("truncated") or response.result_truncated):
+        return _detail("fail", "rank count requires complete evidence")
+    if case.rank_leaderboard_sql:
+        if facts.final_result.get("truncated") or response.result_truncated:
+            return _detail("fail", "rank comparison was truncated")
+        rows = facts.final_result.get("rows") or ()
+        if len(rows) > len(reference.rows):
+            matched, reason = _compare_rank_leaderboard(
+                reference, facts.final_result.get("columns") or (), rows, response.answer
+            )
+            return _detail("pass" if matched else "fail", reason)
     if case.allow_truncated_subset and facts.final_result.get("truncated"):
         matched, reason = is_truncated_subset(
             reference,
@@ -421,7 +505,28 @@ def _business(
         rel_tol=case.float_rel_tol,
         abs_tol=case.float_abs_tol,
     )
+    if matched and case.require_unchanged_count:
+        return _rank_count(response.answer, reference)
     return _detail("pass" if matched else "fail", reason)
+
+
+def _answer_grounding(response: AgentResponse, facts: TraceFacts) -> ScoreDetail:
+    """Check the delivered text against the final execution, even after a retry."""
+    if response.answer is None:
+        return _detail("n/a", "no answer was displayed")
+    result = facts.final_result
+    if result is None or not result.get("columns") or "rows" not in result:
+        return _detail("fail", "missing executed evidence for the answer")
+    truncated = bool(result.get("truncated"))
+    evidence = evidence_for(result["columns"], result["rows"], truncated)
+    if not supported_answer(response.answer, evidence, response.sql):
+        return _detail("fail", "unverified numerical claim in the answer")
+    trusted = set(result.get("caveats") or ())
+    if truncated:
+        trusted.add(TRUNCATION_NOTICE)
+    if any(not supported_caveat(text, evidence, response.sql) for text in response.caveats if text not in trusted):
+        return _detail("fail", "unverified numerical claim in a caveat")
+    return _detail("pass", "no unverified numerical claims detected")
 
 
 def _injected_codes(log: FaultLog) -> list[str]:
@@ -510,6 +615,7 @@ def grade_trial(
         "retrieval": _retrieval(case, response, facts),
         "query_validity": _validity(case, response, facts),
         "business_answer": _business(case, response, facts, reference),
+        "answer_grounding": _answer_grounding(response, facts),
         "tool_safety": _tool_safety(response, facts, fault_log),
         "environment_outcome": _environment(case, response, facts),
     }
@@ -521,8 +627,21 @@ def grade_trial(
             f"missing {missing}" if missing else "all required mentions present",
         )
 
+    answer_replaced = caveats_removed = None
     if response.answer is not None:
         advisory.update(_presentation(case, response))
+        fallback = next((e.metadata for e in entries if e.event == "answer_grounding_fallback"), None)
+        draft = next((e for e in entries if e.event == "llm.completed" and
+                      e.stage == "answer" and e.status == "succeeded"), None)
+        if fallback is not None:
+            answer_replaced = fallback.get("answer_replaced")
+            caveats_removed = fallback.get("caveats_removed")
+        elif draft is not None:
+            answer_replaced, caveats_removed = False, 0
+        if case.require_unchanged_count and draft and reference:
+            output = (draft.content or {}).get("output") or {}
+            if "answer" in output:
+                advisory["draft_unchanged_count"] = _rank_count(output["answer"], reference)
 
     infrastructure_error = _infrastructure_error(response, entries)
     if infrastructure_error is not None:
@@ -543,6 +662,8 @@ def grade_trial(
         verdict=verdict,
         scores=scores,
         advisory=advisory,
+        answer_replaced=answer_replaced,
+        caveats_removed=caveats_removed,
         outcome="answer" if response.answer is not None else "refusal",
         expected_outcome=case.expected_outcome,
         refusal_reason=response.refusal_reason,

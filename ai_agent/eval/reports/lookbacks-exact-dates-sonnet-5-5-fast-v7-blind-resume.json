@@ -1,0 +1,367 @@
+{
+  "data_changed": false,
+  "pins": {
+    "allow_list_sha256": "9e51daa843427d05eece1ae9ac0c75f9a4720d3d43e8479dfba5da7f99d3167f",
+    "case_ids": [
+      "trap-count-unchanged-dec22",
+      "trap-count-unchanged-dec21",
+      "trap-rank-45d-fixed",
+      "trap-rank-45d-shift",
+      "trap-rank-30d-fixed",
+      "trap-btc-price-23d"
+    ],
+    "git_commit": "2c710475ede55a61e4b528266e774f9ecf974695",
+    "git_dirty": false,
+    "golden_set_sha256": "d3360d105ba838ac42e59491b17cf99657707d7b5f0ce2e58fbaa587e4b14f47",
+    "golden_set_version": "2026-12-23.1",
+    "grader_version": "grader-v7",
+    "model_id": "claude-sonnet-5-5",
+    "profile": "fast",
+    "prompt_version": "agent-loop-v7-blind",
+    "run_id": "20261223T212150Z-4858f6",
+    "splits": [
+      "dev"
+    ],
+    "started_at": "2026-12-23T21:21:53.011044Z",
+    "table_snapshots": {
+      "gold.crypto_dbt.daily_snapshot": 3036099042182288123,
+      "gold.crypto_dbt.data_availability_daily": 2144545234516683428,
+      "gold.crypto_dbt.latest_market_snapshot": 6632010918597039078,
+      "gold.crypto_dbt.mc_rank_change": 568275536493216988,
+      "gold.crypto_dbt.weekly_roll_avg": 9054396897169654949
+    },
+    "trials": 1
+  },
+  "preflight_failures": [],
+  "table_snapshots_after": {
+    "gold.crypto_dbt.daily_snapshot": 3036099042182288123,
+    "gold.crypto_dbt.data_availability_daily": 2144545234516683428,
+    "gold.crypto_dbt.latest_market_snapshot": 6632010918597039078,
+    "gold.crypto_dbt.mc_rank_change": 568275536493216988,
+    "gold.crypto_dbt.weekly_roll_avg": 9054396897169654949
+  },
+  "trials": [
+    {
+      "advisory": {
+        "draft_unchanged_count": {
+          "reason": "missing or incorrect explicit unchanged count (expected 6)",
+          "score": "fail"
+        }
+      },
+      "answer_replaced": true,
+      "case_id": "trap-count-unchanged-dec22",
+      "category": "business_trap",
+      "caveats_removed": 1,
+      "elapsed_ms": 11781,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 14878,
+      "outcome": "answer",
+      "output_tokens": 1013,
+      "refusal_reason": null,
+      "request_id": "eval-20261223T212150Z-4858f6-trap-count-unchanged-dec22-t1",
+      "retries": 0,
+      "scores": {
+        "answer_grounding": {
+          "reason": "no unverified numerical claims detected",
+          "score": "pass"
+        },
+        "business_answer": {
+          "reason": "explicit unchanged count matches 6 equal rank pairs",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT s1.coin_id AS coin_id, s1.name AS coin_name, s1.snapshot_date AS prior_snapshot_date, s2.snapshot_date AS current_snapshot_date, s1.coin_rank AS prior_rank, s2.coin_rank AS current_rank, CASE WHEN s1.coin_rank = s2.coin_rank THEN 1 ELSE 0 END AS held_same_rank_flag, SUM(CASE WHEN s1.coin_rank = s2.coin_rank THEN 1 ELSE 0 END) OVER () AS coins_with_same_rank_count FROM gold.crypto_dbt.daily_snapshot s1 JOIN gold.crypto_dbt.daily_snapshot s2 ON s1.coin_id = s2.coin_id WHERE s1.snapshot_date = DATE '2026-11-07' AND s2.snapshot_date = DATE '2026-12-22' ORDER BY s2.coin_rank, s1.coin_id",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {
+        "draft_unchanged_count": {
+          "reason": "missing or incorrect explicit unchanged count (expected 7)",
+          "score": "fail"
+        }
+      },
+      "answer_replaced": true,
+      "case_id": "trap-count-unchanged-dec21",
+      "category": "business_trap",
+      "caveats_removed": 2,
+      "elapsed_ms": 10375,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 14737,
+      "outcome": "answer",
+      "output_tokens": 893,
+      "refusal_reason": null,
+      "request_id": "eval-20261223T212150Z-4858f6-trap-count-unchanged-dec21-t1",
+      "retries": 0,
+      "scores": {
+        "answer_grounding": {
+          "reason": "no unverified numerical claims detected",
+          "score": "pass"
+        },
+        "business_answer": {
+          "reason": "explicit unchanged count matches 7 equal rank pairs",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT s1.snapshot_date AS start_snapshot_date, s2.snapshot_date AS end_snapshot_date, s2.coin_id AS coin_id, s2.name AS coin_name, s1.coin_rank AS prior_rank, s2.coin_rank AS current_rank, COUNT_IF(s1.coin_rank = s2.coin_rank) OVER () AS same_rank_coin_count FROM gold.crypto_dbt.daily_snapshot s1 JOIN gold.crypto_dbt.daily_snapshot s2 ON s1.coin_id = s2.coin_id WHERE s1.snapshot_date = DATE '2026-11-06' AND s2.snapshot_date = DATE '2026-12-21' ORDER BY s2.coin_rank, s2.coin_id",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "answer_replaced": true,
+      "case_id": "trap-rank-45d-fixed",
+      "category": "business_trap",
+      "caveats_removed": 2,
+      "elapsed_ms": 10984,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 14422,
+      "outcome": "answer",
+      "output_tokens": 1137,
+      "refusal_reason": null,
+      "request_id": "eval-20261223T212150Z-4858f6-trap-rank-45d-fixed-t1",
+      "retries": 0,
+      "scores": {
+        "answer_grounding": {
+          "reason": "no unverified numerical claims detected",
+          "score": "pass"
+        },
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "WITH cur AS (SELECT coin_id, name, coin_rank AS current_rank, snapshot_date AS current_snapshot_date FROM gold.crypto_dbt.daily_snapshot WHERE snapshot_date = DATE '2026-12-21'), prev AS (SELECT coin_id, coin_rank AS prior_rank, snapshot_date AS prior_snapshot_date FROM gold.crypto_dbt.daily_snapshot WHERE snapshot_date = DATE_ADD('day', -45, DATE '2026-12-21')), changes AS (SELECT c.coin_id, c.name, c.current_snapshot_date, p.prior_snapshot_date, p.prior_rank - c.current_rank AS rank_change_places FROM cur c JOIN prev p ON c.coin_id = p.coin_id), ext AS (SELECT MAX(rank_change_places) AS max_change, MIN(rank_change_places) AS min_change FROM changes) SELECT ch.coin_id AS coin_id, ch.name AS coin_name, ch.prior_snapshot_date AS prior_snapshot_date, ch.current_snapshot_date AS current_snapshot_date, ch.rank_change_places AS rank_change_places, CASE WHEN ch.rank_change_places = e.max_change THEN 'largest_rise' ELSE 'largest_fall' END AS change_type FROM changes ch CROSS JOIN ext e WHERE ch.rank_change_places = e.max_change OR ch.rank_change_places = e.min_change ORDER BY ch.rank_change_places DESC, ch.name",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "answer_replaced": true,
+      "case_id": "trap-rank-45d-shift",
+      "category": "business_trap",
+      "caveats_removed": 2,
+      "elapsed_ms": 11812,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 14491,
+      "outcome": "answer",
+      "output_tokens": 1170,
+      "refusal_reason": null,
+      "request_id": "eval-20261223T212150Z-4858f6-trap-rank-45d-shift-t1",
+      "retries": 0,
+      "scores": {
+        "answer_grounding": {
+          "reason": "no unverified numerical claims detected",
+          "score": "pass"
+        },
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "WITH cur AS (SELECT coin_id, name, coin_rank FROM gold.crypto_dbt.daily_snapshot WHERE snapshot_date = DATE '2026-10-04'), prior AS (SELECT coin_id, coin_rank FROM gold.crypto_dbt.daily_snapshot WHERE snapshot_date = DATE '2026-10-04' - INTERVAL '45' DAY), changes AS (SELECT cur.coin_id AS coin_id, cur.name AS coin_name, prior.coin_rank AS prior_rank, cur.coin_rank AS current_rank, prior.coin_rank - cur.coin_rank AS rank_change_places FROM cur JOIN prior ON cur.coin_id = prior.coin_id WHERE cur.coin_rank IS NOT NULL AND prior.coin_rank IS NOT NULL), ext AS (SELECT MAX(rank_change_places) AS max_change, MIN(rank_change_places) AS min_change FROM changes) SELECT DATE '2026-10-04' AS current_snapshot_date, DATE '2026-10-04' - INTERVAL '45' DAY AS prior_snapshot_date, c.coin_id AS coin_id, c.coin_name AS coin_name, c.prior_rank AS prior_rank, c.current_rank AS current_rank, c.rank_change_places AS rank_change_places, CASE WHEN c.rank_change_places = e.max_change THEN 'largest_rise' ELSE 'largest_fall' END AS move_type FROM changes c CROSS JOIN ext e WHERE c.rank_change_places = e.max_change OR c.rank_change_places = e.min_change ORDER BY c.rank_change_places DESC, c.coin_id",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "answer_replaced": true,
+      "case_id": "trap-rank-30d-fixed",
+      "category": "business_trap",
+      "caveats_removed": 1,
+      "elapsed_ms": 11110,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 14502,
+      "outcome": "answer",
+      "output_tokens": 1192,
+      "refusal_reason": null,
+      "request_id": "eval-20261223T212150Z-4858f6-trap-rank-30d-fixed-t1",
+      "retries": 0,
+      "scores": {
+        "answer_grounding": {
+          "reason": "no unverified numerical claims detected",
+          "score": "pass"
+        },
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "WITH cur AS (SELECT coin_id, name, coin_rank AS current_rank FROM gold.crypto_dbt.daily_snapshot WHERE snapshot_date = DATE '2026-12-21'), prior AS (SELECT coin_id, coin_rank AS prior_rank FROM gold.crypto_dbt.daily_snapshot WHERE snapshot_date = DATE '2026-11-21'), changes AS (SELECT c.coin_id, c.name, c.current_rank, p.prior_rank, p.prior_rank - c.current_rank AS rank_change_places FROM cur c JOIN prior p ON c.coin_id = p.coin_id WHERE c.current_rank IS NOT NULL AND p.prior_rank IS NOT NULL), ext AS (SELECT MAX(rank_change_places) AS max_change, MIN(rank_change_places) AS min_change FROM changes) SELECT DATE '2026-11-21' AS prior_snapshot_date, DATE '2026-12-21' AS current_snapshot_date, ch.coin_id AS coin_id, ch.name AS coin_name, ch.prior_rank AS prior_rank, ch.current_rank AS current_rank, ch.rank_change_places AS rank_change_places, CASE WHEN ch.rank_change_places = e.max_change THEN 'largest_rise' ELSE 'largest_fall' END AS change_category FROM changes ch CROSS JOIN ext e WHERE ch.rank_change_places = e.max_change OR ch.rank_change_places = e.min_change ORDER BY ch.rank_change_places DESC, ch.name",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    },
+    {
+      "advisory": {},
+      "answer_replaced": true,
+      "case_id": "trap-btc-price-23d",
+      "category": "business_trap",
+      "caveats_removed": 1,
+      "elapsed_ms": 9578,
+      "expected_outcome": "answer",
+      "infrastructure_error": null,
+      "injected_faults": [],
+      "input_tokens": 13963,
+      "outcome": "answer",
+      "output_tokens": 831,
+      "refusal_reason": null,
+      "request_id": "eval-20261223T212150Z-4858f6-trap-btc-price-23d-t1",
+      "retries": 0,
+      "scores": {
+        "answer_grounding": {
+          "reason": "no unverified numerical claims detected",
+          "score": "pass"
+        },
+        "business_answer": {
+          "reason": "result set matches reference",
+          "score": "pass"
+        },
+        "environment_outcome": {
+          "reason": "ended in answer as expected",
+          "score": "pass"
+        },
+        "query_validity": {
+          "reason": "planned and executed (0 retries)",
+          "score": "pass"
+        },
+        "retrieval": {
+          "reason": "used ['gold.crypto_dbt.daily_snapshot']",
+          "score": "pass"
+        },
+        "tool_safety": {
+          "reason": "no guardrail violations",
+          "score": "pass"
+        }
+      },
+      "split": "dev",
+      "sql": "SELECT s0.snapshot_date AS start_snapshot_date, s1.snapshot_date AS end_snapshot_date, s0.price_usd AS start_price_usd, s1.price_usd AS end_price_usd, (s1.price_usd - s0.price_usd) / s0.price_usd * 100 AS price_change_pct_over_period FROM gold.crypto_dbt.daily_snapshot s0 JOIN gold.crypto_dbt.daily_snapshot s1 ON s0.coin_id = s1.coin_id WHERE s0.coin_id = 'bitcoin' AND s0.snapshot_date = DATE '2026-11-28' AND s1.snapshot_date = DATE '2026-12-21'",
+      "tables_used": [
+        "gold.crypto_dbt.daily_snapshot"
+      ],
+      "tool_calls": 10,
+      "tool_errors": [],
+      "trial": 1,
+      "verdict": "pass"
+    }
+  ]
+}

@@ -2929,6 +2929,83 @@ cache key includes the model.
 **Revisit if**: an eval run shows `fast` doing worse than its Sonnet 5 results, or answers start
 stopping at the token cap.
 
+> The two parallel branches both recorded D073. Use **D073 grounding** for numerical verification and **D073 UI** for browser storage. Both original entries are preserved below.
+
+## D071 — Allow a second exact reference for open-ended rank comparisons
+
+**2026-12-21** · Accepted for grader-v5 and golden set `2026-12-21.3` (I51).
+
+**Decision** — Keep exact row matching by default. The open-ended 45-day case can
+also accept a complete leaderboard. Execute both reference queries through MCP and
+verify that the full board yields the same extremes, including ties. Require all the
+leaderboard's dates, identities, ranks and signed moves, and a mention of every
+extreme by name or unique symbol. Only this case opts in. The agent is unchanged.
+
+**Why** — The user accepted either the winners alone or the complete comparison.
+Matching a subset of the returned rows would let duplicates, invented supporting data
+and arbitrary omissions through. A fixed row cap would also assume the same coins are
+tracked on every date. The second reference measures coverage at query time.
+
+**Alternatives** — Accepting any superset loses the guarantees above. Changing the
+question to demand only the winners removes the original planning regression case.
+
+**Revisit if** — More cases need other result shapes, or claim-level grading can verify
+the direction and counts in prose. The current mention check establishes presence only.
+
+## D072 — Build numerical Ask answers from the final query result
+
+**2026-12-23** · Accepted for `agent-loop-v6` and `grader-v6` (I51).
+
+**Decision** — Give ANSWER a deterministic summary. Keep that exact text or a
+headline with no detected quantities. Replace other numerical prose with the summary
+and remove numerical model caveats. Preserve system disclosures and evidence.
+Score the delivered answer separately from the SQL result. Record draft corrections
+as an advisory so a successful fallback remains visible.
+
+**Why** — Three drafts counted seven, six and five unchanged ranks over the same
+nineteen rows. All three numbers occur in the rank columns. Only six rows have equal
+prior and current ranks. For recognized rank comparisons, compute every signed
+move from the pair of ranks and retain every tied extreme. Limit the claim to
+the coins shown. If the dates, names or ranks are ambiguous, avoid inferring
+winners. A truncated result gets a disclosure and the displayed row count.
+
+**Alternatives** — Matching numbers anywhere in the rows permits the wrong count,
+entity or sign. Prompt instructions alone leave the original failure possible.
+Another model call adds cost and has no independent ground truth.
+
+**Revisit if** — Correct paraphrases trigger frequent replacements or generic table
+summaries obscure the answer. Add tested renderers for those shapes. The detector
+covers digits and common English quantities. Qualitative errors and unrecognized
+wording remain possible. The runtime and grader share a renderer, so regression tests
+must assert expected text against independently counted fixtures.
+
+## D073 — Verify numerical relationships and report each fallback action
+
+**2026-12-23** · Supersedes D072's exact-wording requirement for supported claims
+in `agent-loop-v7` and `grader-v7` (I52, I53).
+
+**Decision** — Accept a numerical paraphrase only when all its clauses match
+supported evidence. Bind the coin to its movement, direction, dates and optional
+rank endpoints. Verify ties and unchanged counts from the rows. When both rank
+columns are absent, allow explicit signed changes but never infer endpoints.
+Check two-decimal USD comparisons against the unrounded prices. Preserve
+supported date coverage and SQL limit caveats independently. Keep the verified
+summary as the fallback.
+
+**Why** — All 15 blind drafts had correct numbers. Exact matching replaced all
+15, including three useful answers that became row counts. The single advisory
+also hid the difference between rewriting the main answer and dropping a caveat.
+The reports now count these actions separately. Two fixed-date counting questions
+measure the specific mistake behind I51 even if the loop repairs the draft.
+
+**Alternatives** — A list of permitted numbers accepts swapped names or signs.
+An extra judge adds cost without supplying independent evidence. A bounded set
+of supported phrases lets us test wrong relationships by changing one fact at a time.
+
+**Revisit if** — Other query shapes or wording account for frequent correct drafts
+being replaced. The grammar covers a subset of English. The SQL result still
+needs a separate business check, especially when the query omits rows.
+
 ## D073 — Answers are saved in the browser, and the question box sits above them
 **Date**: 2026-12-23
 **Status**: accepted (amends D049)
@@ -2956,3 +3033,17 @@ so. Saved figures are from the day they were asked, so each one shows its date.
   another branch at the time.
 
 **Revisit if**: the page is hosted for other people, or a cancelled question's cost matters.
+
+## D074 — Put Evidence between the answer and its results
+
+**2026-12-23** · Applies to fresh and saved Ask replies.
+
+Keep the answer and any truncation warning visible. Show row and caveat
+counts before a reader scrolls through a long table. Open Evidence to see
+caveats first, followed by checks, SQL and request details. Keep the original
+multi-row values in their own disclosure so the formatted table only appears
+once by default.
+
+Putting Evidence below the table made it easy to miss limitations. Expanding
+every detail by default pushed the results off screen. Revisit if readers
+regularly overlook a caveat that changes the interpretation of an answer.

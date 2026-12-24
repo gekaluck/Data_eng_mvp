@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict
 
 from ai_agent.agent_service.contracts import PROMPT_VERSION, AgentRequest
 from ai_agent.agent_service.loop import AgentLoop
-from ai_agent.agent_service.mcp_tools import ToolCallError, ToolGateway
+from ai_agent.agent_service.mcp_tools import AgentTools, ToolCallError, ToolGateway
 from ai_agent.agent_service.provider import StructuredLlm
 from ai_agent.eval.cases import GoldenCase, GoldenSet
 from ai_agent.eval.faults import FaultInjectingGateway, MemoryTraceSink
@@ -35,6 +35,7 @@ from ai_agent.eval.grading import (
     TrialResult,
     grade_trial,
     normalize_value,
+    validate_rank_leaderboard,
 )
 from ai_agent.mcp_server.allow_list import DEFAULT_ALLOW_LIST_PATH
 from ai_agent.mcp_server.budget import BudgetProfile
@@ -137,33 +138,31 @@ async def reference_results(
             if case.reference_sql is None:
                 continue
             try:
-                result = await tools.execute_query(
-                    case.reference_sql,
-                    request_id=f"eval-ref-{run_id}-{case.id}",
-                    profile="thorough",
-                    max_rows=REFERENCE_MAX_ROWS,
-                )
+                key = f"eval-ref-{run_id}-{case.id}"
+                reference = await _reference_query(tools, case.reference_sql, key)
+                if _degenerate(reference.rows) and not case.allow_degenerate_reference:
+                    raise ValueError("reference is one all-zero/NULL row (dates outside coverage?)")
+                if case.rank_leaderboard_sql:
+                    board = await _reference_query(tools, case.rank_leaderboard_sql, key + "-board")
+                    validate_rank_leaderboard(reference, board)
+                    reference = reference.model_copy(update={"leaderboard": board})
+                references[case.id] = reference
             except ToolCallError as exc:
                 failures.append(PreflightFailure(case_id=case.id, reason=f"{exc.code}: {exc.message}"))
-                continue
-            if not result.rows:
-                failures.append(PreflightFailure(case_id=case.id, reason="reference returned no rows"))
-                continue
-            if result.truncated:
-                failures.append(PreflightFailure(case_id=case.id, reason="reference hit the row cap"))
-                continue
-            if _degenerate(result.rows) and not case.allow_degenerate_reference:
-                failures.append(
-                    PreflightFailure(
-                        case_id=case.id,
-                        reason="reference is one all-zero/NULL row (dates outside coverage?)",
-                    )
-                )
-                continue
-            references[case.id] = ReferenceResult(
-                columns=result.columns, rows=result.rows, truncated=result.truncated
-            )
+            except ValueError as exc:
+                failures.append(PreflightFailure(case_id=case.id, reason=str(exc)))
     return references, failures
+
+
+async def _reference_query(tools: AgentTools, sql: str, request_id: str) -> ReferenceResult:
+    result = await tools.execute_query(
+        sql, request_id=request_id, profile="thorough", max_rows=REFERENCE_MAX_ROWS
+    )
+    if not result.rows:
+        raise ValueError("reference returned no rows")
+    if result.truncated:
+        raise ValueError("reference hit the row cap")
+    return ReferenceResult(columns=result.columns, rows=result.rows, truncated=False)
 
 
 def _degenerate(rows: tuple[tuple[Any, ...], ...]) -> bool:

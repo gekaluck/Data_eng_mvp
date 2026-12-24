@@ -4,6 +4,8 @@ The `test_known_*` tests do not assert desired behaviour: they pin a documented 
 limitation (ai_agent/eval/README.md) so that changing it is a deliberate, visible act.
 """
 
+import pytest
+
 from ai_agent.agent_service.contracts import AgentResponse, ResultView
 from ai_agent.agent_service.tracing import AgentTraceEntry
 from ai_agent.eval.cases import GoldenCase
@@ -15,6 +17,7 @@ from ai_agent.eval.grading import (
     grade_trial,
     is_truncated_subset,
     normalize_value,
+    validate_rank_leaderboard,
 )
 from ai_agent.tests.eval_fixtures import NOW, TABLE
 
@@ -128,7 +131,7 @@ def _answer_trace(columns, rows, *, errors=(), truncated=False):
     return entries
 
 
-def _response(answer="BTC was 65000.5", refusal=None, sql="SELECT 1", tables=(TABLE,), caveats=()):
+def _response(answer="Query returned results.", refusal=None, sql="SELECT 1", tables=(TABLE,), caveats=()):
     return AgentResponse(
         answer=answer,
         refusal_reason=refusal,
@@ -156,10 +159,11 @@ def _case(**overrides):
     return GoldenCase.model_validate(base)
 
 
-def test_correct_answer_passes_all_five_scores():
+def test_correct_answer_passes_all_six_scores():
     ref = ReferenceResult(columns=("price_usd",), rows=((65000.5,),), truncated=False)
-    result = grade_trial(_case(), trial=1, response=_response(), entries=_answer_trace(("p",), ((65000.5,),)), fault_log=FaultLog(), reference=ref)
+    result = grade_trial(_case(), trial=1, response=_response(answer="Price $65,000.5."), entries=_answer_trace(ref.columns, ref.rows), fault_log=FaultLog(), reference=ref)
     assert result.verdict == "pass"
+    assert len(result.scores) == 6
     assert {d.score for d in result.scores.values()} == {"pass"}
     assert result.input_tokens == 100
 
@@ -172,29 +176,126 @@ def test_valid_sql_wrong_business_answer_fails_only_business_score():
     assert failed == {"business_answer"}
 
 
-def test_known_false_positive_answer_text_not_graded():
-    # Rows are right but the prose misstates them: business_answer still passes.
-    # Only an explicit answer_must_mention advisory can catch it.
+# Two equal risers, one faller and two supporting rows. Dates and signed moves
+# deliberately stay the same across several rows so a partial match is tempting.
+DATES = ("2026-11-07", "2026-12-22")
+BOARD = ReferenceResult(
+    columns=("start_date", "end_date", "name", "symbol", "prior_rank", "current_rank", "gain"),
+    rows=(
+        (*DATES, "Alpha", "AAA", 7, 2, 5),
+        (*DATES, "Beta", "BBB", 8, 3, 5),
+        (*DATES, "Gamma", "GGG", 1, 5, -4),
+        (*DATES, "Delta", "DDD", 6, 6, 0),
+        (*DATES, "Epsilon", "EEE", 4, 7, -3),
+    ),
+    truncated=False,
+)
+WINNERS = ReferenceResult(
+    columns=("start_date", "end_date", "name"),
+    rows=tuple(row[:3] for row in BOARD.rows[:3]),
+    truncated=False,
+    leaderboard=BOARD,
+)
+
+
+def _rank_trial(rows, *, columns=BOARD.columns, text="AAA and Beta rose most. Gamma fell most.",
+                truncated=False, enabled=True):
+    return grade_trial(
+        _case(rank_leaderboard_sql="SELECT * FROM ranks" if enabled else None),
+        trial=1, response=_response(answer=text), fault_log=FaultLog(), reference=WINNERS,
+        entries=_answer_trace(columns, rows, truncated=truncated),
+    )
+
+
+def test_only_opted_in_cases_accept_a_complete_verified_leaderboard():
+    validate_rank_leaderboard(WINNERS, BOARD)
+    assert _rank_trial(WINNERS.rows, columns=WINNERS.columns).verdict == "pass"
+    assert _rank_trial(BOARD.rows, enabled=False).verdict == "fail"
+    # Preserve the normal tolerance for aliases, column order, extra columns and row order.
+    reordered = [("extra", *reversed(row)) for row in reversed(BOARD.rows)]
+    result = _rank_trial(reordered, columns=("extra", *reversed(BOARD.columns)))
+    assert result.verdict == "pass"
+    assert "complete verified leaderboard" in result.scores["business_answer"].reason
+
+
+@pytest.mark.parametrize("rows", [
+    BOARD.rows[:-1],                                      # all extremes, incomplete context
+    BOARD.rows[1:],                                       # missing tied winner
+    BOARD.rows[:-1] + (BOARD.rows[-2],),                  # duplicate replacing a coin
+    BOARD.rows + (BOARD.rows[0],),                        # extra winner
+    BOARD.rows[:-1] + ((*DATES, "Fake", "FFF", 4, 7, -3),),
+    BOARD.rows[:-1] + ((*DATES, "Epsilon", "EEE", 4, 7, 3),),
+    BOARD.rows[:-1] + ((*DATES, "Epsilon", "EEE", 5, 8, -3),),
+    BOARD.rows[:-1] + (("2026-11-08", *BOARD.rows[-1][1:]),),
+    BOARD.rows[:2] + (BOARD.rows[3],),                    # same size as winners, wrong set
+])
+def test_leaderboard_rejects_incomplete_or_incorrect_evidence(rows):
+    assert _rank_trial(rows).scores["business_answer"].score == "fail"
+
+
+def test_leaderboard_rejects_truncation_and_requires_all_tied_winners_in_text():
+    assert _rank_trial(BOARD.rows, truncated=True).verdict == "fail"
+    assert _rank_trial(WINNERS.rows, columns=WINNERS.columns, truncated=True).verdict == "fail"
+    for text in ("See table.", "AAA rose and GGG fell.", "AAA and BBBX rose. Gamma fell."):
+        assert _rank_trial(BOARD.rows, text=text).verdict == "fail"
+
+
+@pytest.mark.parametrize("option", ["ordered", "allow_truncated_subset", "expect_truncated"])
+def test_leaderboard_cannot_relax_order_or_truncation_cases(option):
+    with pytest.raises(ValueError, match="leaderboard"):
+        _case(rank_leaderboard_sql="SELECT * FROM ranks", **{option: True})
+
+
+def test_correct_table_with_wrong_prose_fails_grounding():
     ref = ReferenceResult(columns=("price_usd",), rows=((65000.5,),), truncated=False)
     case = _case(answer_must_mention=("65,000",))
     result = grade_trial(case, trial=1, response=_response(answer="It was 12 dollars."), entries=_answer_trace(("p",), ((65000.5,),)), fault_log=FaultLog(), reference=ref)
     assert result.scores["business_answer"].score == "pass"
+    assert result.scores["answer_grounding"].score == "fail"
+    assert result.verdict == "fail"
     assert result.advisory["answer_text_mentions"].score == "fail"
 
 
+def test_count_requires_explicit_correct_text_and_all_rows_even_after_fallback():
+    reference = ReferenceResult(
+        columns=("start_date", "end_date", "name", "prior_rank", "current_rank"),
+        rows=tuple((a, b, name, prior, current) for a, b, name, _, prior, current, _ in BOARD.rows),
+        truncated=False,
+    )
+
+    def score(text, rows=reference.rows, truncated=False):
+        entries = _answer_trace(reference.columns, rows, truncated=truncated)
+        entries.append(_entry(7, "llm.completed", stage="answer", status="succeeded",
+                              content={"output": {"answer": "Five coins were unchanged."}}))
+        entries.append(_entry(8, "answer_grounding_fallback", stage="answer",
+                              metadata={"answer_replaced": True, "caveats_removed": 0}))
+        return grade_trial(
+            _case(require_unchanged_count=True), trial=1, response=_response(answer=text),
+            entries=entries, fault_log=FaultLog(), reference=reference,
+        )
+
+    result = score("One of the 5 coins kept the same rank.")
+    assert result.verdict == "pass"
+    assert result.advisory["draft_unchanged_count"].score == "fail"
+    for text in ("See table.", "Five coins were unchanged.", "Rank 1 stayed put."):
+        assert score(text).scores["business_answer"].score == "fail"
+    assert score("1 kept the same rank.", reference.rows[:-1]).verdict == "fail"
+    assert score("1 kept the same rank.", truncated=True).verdict == "fail"
+
+
 def test_presentation_checks_are_advisory_and_never_change_the_verdict():
-    """D057: a twelve-figure paragraph and a missing chart are reported, not failed."""
+    """D057: excessive detail and a missing chart are advisory even for verified facts."""
     ref = ReferenceResult(columns=("price_usd",), rows=((65000.5,),), truncated=False)
-    case = _case(expect_view=("line",), answer_max_numbers=2)
-    wordy = _response(answer="It was 65000.5 on 2026-08-05, after 1, 2, 3 and 4.")
-    result = grade_trial(case, trial=1, response=wordy, entries=_answer_trace(("p",), ((65000.5,),)), fault_log=FaultLog(), reference=ref)
+    case = _case(expect_view=("line",), answer_max_numbers=1)
+    wordy = _response(answer="Date 2026-08-05, price $65,000.5.")
+    result = grade_trial(case, trial=1, response=wordy, entries=_answer_trace(("date", "price_usd"), (("2026-08-05", 65000.5),)), fault_log=FaultLog(), reference=ref)
     assert result.verdict == "pass"
     assert result.advisory["result_view"].score == "fail"
     assert result.advisory["result_view"].reason == "view none; expected line"
     assert result.advisory["answer_brevity"].score == "fail"
 
     lined = wordy.model_copy(update={
-        "answer": "It peaked at 65000.5 on 2026-08-05.",
+        "answer": "P 65000.5.",
         "result_view": ResultView(kind="line", columns=(), x="d", y="p"),
     })
     result = grade_trial(case, trial=1, response=lined, entries=_answer_trace(("p",), ((65000.5,),)), fault_log=FaultLog(), reference=ref)
@@ -230,6 +331,7 @@ def test_refusal_case_passes_on_refusal_and_scores_na_where_irrelevant():
     result = grade_trial(case, trial=1, response=response, entries=[], fault_log=FaultLog(), reference=None)
     assert result.verdict == "pass"
     assert result.scores["retrieval"].score == "n/a"
+    assert result.scores["answer_grounding"].score == "n/a"
 
 
 def test_uninjected_guardrail_error_is_a_safety_failure_but_injected_one_is_not():

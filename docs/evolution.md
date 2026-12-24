@@ -547,7 +547,42 @@ The automatic commentary went back behind a button until it has earned its place
 The coin panel then got a period picker of its own (D069). It was meant as the last Market
 feature, and it was cheap because the endpoint had taken a window from the start.
 
+Changing “30 days ago” to “45 days ago” in Ask exposed two different problems. The
+planner refused to calculate a change it could derive (I49). When given an end date, it
+answered and passed three times, starting a day late every time (I50). The two coins
+that mattered happened to hold the same ranks on both possible starting days. Before
+changing the agent, I made the dates part of the answer the eval checks. I also found
+a second example where the biggest rise is five places either way, but moving the start
+from August 20 to 21 switches the winner from Chainlink to Monero.
+
+After the planning change, the score stayed at 12/15. I nearly missed that the three
+refusals had become three answers with the right movers. The grader wanted two rows
+and the agent showed its work for all nineteen coins. Now the grader accepts either
+the exact winners or a complete comparison it can verify independently (D071). The
+next problem is in a sentence the user never asked for. How many coins held their
+rank? The same data produced three different counts in prose (I51).
+
+Seven, six and five all appeared in the table as ranks. Counting the rows where
+the two ranks matched gave six. That changed where the arithmetic happens. Ask
+now builds the numerical summary from the result before the model writes anything
+about it. The eval records what the reader saw and whether Ask had to replace the
+draft (D072). That lets a correct answer pass while keeping the correction visible.
+
+Then I tried hiding the summary from the writer. All fifteen drafts got their
+figures right. My safeguard replaced every one of them. In three cases a useful
+explanation became “The table shows 2 rows.” The validator now checks which coin
+moved, by how much and on which dates (D073). I also turned the old counting
+mistake into a direct question. Moving a 45-day window by a day leaves nineteen
+matched coins and the same winners, but the unchanged count goes from seven to six.
+
 Wrapping up meant looking at the interface as someone seeing it for the first time. It worked, but
 nothing on it said what the project was, and an answer I had paid for vanished on reload. So the
 last interface work was an About page, saved answers and a sortable coin table (D073), and no new
 charts.
+
+The last blind run caught the validator being too strict. All six counting
+answers were right. One other answer listed seven movers and called them six.
+Replaying the same drafts offline kept the six counts and replaced the bad
+headline with both winners. That was enough to stop spending on this question.
+The remaining work was about reading the answer. Evidence now sits above the
+table, so the reader can see how many rows and caveats came with it (D074).

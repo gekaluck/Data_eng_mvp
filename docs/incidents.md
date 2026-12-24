@@ -1298,6 +1298,122 @@ hit this, because its facts already say "last 14 days".
 **Lesson**: whatever the model may quote has to be where the check looks. A rejection shown to the
 reader as "not shown" is worth reading: here the check was wrong, not the model.
 
+> The two parallel branches both recorded I54. Use **I54 grounding** for counting and **I54 UI** for chart labels. Both original entries are preserved below.
+
+## I49 — Ask refused a 45-day rank comparison before querying the data
+
+**2026-12-21** · Reproduced in the UI, recorded for evaluation. Agent behavior unchanged.
+
+Fast (Sonnet 5.5, agent-loop-v4) said rank changes were available only for 14 and 30 days.
+The request trace ends at PLAN after schema discovery. The planner treated the two stored
+changes as a limit on comparisons even though it identified daily ranks in its explanation.
+
+A read-only query through the same Fast MCP tools matched 19 coins across Nov 6 and Dec 21.
+UNUS SED LEO rose from 17 to 12 and Monero fell from 12 to 16. Cardano and Ethena USDe each
+appeared on only one date. The SQL guardrail accepted the comparison.
+
+**Status** — Open. Golden set `2026-12-21.1` adds the original wording, two fixed rank
+comparisons and a price comparison. Measure the current behavior before changing the agent.
+
+## I50 — A 44-day rank change passed the 45-day reference three times
+
+**2026-12-21** · Found reviewing the [Sonnet 5.5 Fast baseline](../ai_agent/eval/reports/lookbacks-sonnet-5-5-fast.json)
+
+All three `trap-rank-45d-fixed` trials passed. Replaying their SQL on the pinned snapshot
+showed Nov 7 to Dec 21, 44 elapsed days. The reference compares Nov 6 to Dec 21. Two queries
+excluded Nov 6 with a strict lower bound and one subtracted 44 days. All three used each
+coin's first and last available rows, so a coin missing either endpoint could still qualify.
+
+The question's wording, “over the 45 days ending”, allows a 45-date inclusive window.
+The reference expects 45 elapsed days. It grades names and signed changes only. UNUS SED LEO
+was 17th and Monero 12th on both Nov 6 and Nov 7, so the answers matched at +5 and −4
+even though several other ranks differed.
+
+**Status** — Open. Keep the original baseline. A future case should explicitly ask for dates
+exactly 45 days apart and include both dates in the expected output, ideally on a snapshot
+where moving the start date changes the winners.
+
+## I51 — A complete leaderboard failed on row count while two prose errors went unscored
+
+**2026-12-21** · Found in the [PLAN v5 comparison](../ai_agent/eval/reports/lookbacks-exact-dates-v4-v5.md).
+
+The original 45-day question went from three refusals to three answers. All three
+still failed with `row count 19 != reference 2`. The agent identified both extremes
+and returned every matched coin. The old reference allowed only the two extremes.
+
+**Resolution** — D071 allows a separately verified full leaderboard for this question.
+Replaying the three saved queries against the same snapshots passed the new check.
+All nine negative controls failed as intended.
+
+**Still open** — Six coins held their rank. The three answers reported seven, six and
+five respectively. A correct table and a mention of each winner are insufficient to
+validate those counts. The original reports keep their original scores.
+
+**Follow-up, 2026-12-23 (D072)** — Replayed the three SQL shapes with the latest
+date capped at December 22. All three returned 19 rows and produced six unchanged
+ranks. On each result, injected drafts reporting seven or five were replaced.
+The verified summary passed through unchanged. These checks used local Trino and
+scripted drafts. The original model runs retain their scores.
+
+## I52 — Every grounding advisory failed while every main answer was correct
+
+**2026-12-23** · [Sonnet 5.5 Fast, 15 lookback trials](../ai_agent/eval/reports/lookbacks-exact-dates-v5-v6.md).
+
+**Symptom** — All 15 trials passed and all 15 draft grounding advisories failed.
+The answer writer copied the verified summary in every case. An independent
+calculation from the daily snapshots confirmed all 15 main answers.
+
+**Cause** — The advisory combines main answer replacement with caveat removal.
+The conservative quantity detector removed 25 of 38 model caveats. The word
+“both” triggered 19 removals, including accurate descriptions of date coverage.
+“Two” accounted for four and “45” for two. No main answer was replaced.
+
+**Status** — The comparison separates these outcomes using trace metadata.
+The agent and grader are unchanged. Report the two actions separately in future
+evals and test valid coverage caveats before changing the filter. A fallback
+event alone cannot establish a numerical mistake.
+
+## I53 — Grounding replaced correct rank explanations with a row count
+
+**2026-12-23** · [Blind Sonnet 5.5 Fast review](../ai_agent/eval/reports/lookbacks-v6-blind-review.md).
+
+**Symptom** — Three correct drafts became “The table shows 2 rows.” All three
+passed the automated checks. In the October 4 case the user lost the headline
+that Chainlink rose five places and Rain fell six.
+
+**Cause** — The drafts differed from the required numerical wording. The SQL
+returned the dates, names and signed changes but omitted the individual ranks.
+The renderer needs both ranks to compute moves and falls back to the row count
+for a wide result. The grounding score accepts this accurate but incomplete text.
+
+**Status** — Open. The experiment kept the fallback unchanged. A regression
+check should require the final headline to retain the named extremes and their
+signed changes when the result supports them. Test ties and incomplete rows
+before expanding the renderer.
+
+**Follow-up, 2026-12-23 (D073)** — The local replay retained all 15 main drafts
+and 31 of 32 caveats. This includes the three lost headlines and the SQL top-ten
+disclosure. The ten rows did not establish the estimate of 20 coins per date, so
+the filter removed that caveat. All 45 altered answers triggered the fallback.
+The incomplete ten-row comparison still failed the independent business check.
+
+## I54 — Fresh counting drafts scored zero despite six correct totals
+
+**2026-12-23** · [Seven-case blind review](../ai_agent/eval/reports/lookbacks-v7-blind-review.md).
+
+All six drafts stated the correct unchanged count followed by dates and a list
+of coins and ranks. The advisory failed all six because the wording fell outside
+its grammar. The fallback replaced 20 of 21 drafts, once losing the winners
+because the query used unfamiliar date and rank aliases. Keep these examples
+for offline regression checks. The validator and original scores are unchanged.
+
+**Follow-up (v8)** — Check the dated total, every named coin and rank, the
+changed count and any example transitions against the rows. Recognize
+`comparison_snapshot_date` and `past_coin_rank` when reconstructing winners.
+The offline replay now recognizes all six counts. One inconsistent draft still
+requires replacement. Keep the original drafts alongside altered negative
+examples so accepting a paraphrase cannot silently excuse an arithmetic error.
+
 ## I54 — Chart names jumped to the right when every value was negative
 
 **2026-12-23** · Found while reviewing the interface, fixed in the same branch
@@ -1315,3 +1431,11 @@ rest, and `bar-layout.test.mjs` checks negative, positive and mixed data.
 
 **Lesson**: "which coins fell most" is an ordinary question, but the chart had only been looked at
 with gains or a mix. Check a chart with every sign its data can have.
+
+## I55 — Clear wraps inside a word on a narrow saved-answer header
+
+**2026-12-23** · Open. At 390 CSS pixels in Chrome, the saved-answer heading
+and its note squeeze the Clear button. The conversation allows breaks anywhere,
+so the label splits across two lines. Let the header wrap as a group and reserve
+space for the button in the next history pass. Check the longer confirmation
+label too. A page can fit the viewport while individual controls still wrap.

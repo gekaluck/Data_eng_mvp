@@ -9,6 +9,7 @@ from time import monotonic
 from typing import Any
 from uuid import uuid4
 
+from ai_agent.agent_service.claims import supported_answer, supported_caveat
 from ai_agent.agent_service.contracts import (
     PROMPT_VERSION,
     AgentRequest,
@@ -22,6 +23,7 @@ from ai_agent.agent_service.contracts import (
     ServiceFailure,
     SqlDraft,
 )
+from ai_agent.agent_service.grounding import TRUNCATION_NOTICE, evidence_for
 from ai_agent.agent_service.mcp_tools import (
     AgentTools,
     ToolCallError,
@@ -350,11 +352,7 @@ class AgentLoop:
                         continue
                     caveats = list(result.caveats)
                     if result.truncated:
-                        caveats.insert(
-                            0,
-                            "The result was truncated at the agent's 100-row "
-                            "response cap.",
-                        )
+                        caveats.insert(0, TRUNCATION_NOTICE)
 
                     if request.profile == "thorough":
                         critic = await self._llm(
@@ -390,18 +388,19 @@ class AgentLoop:
                             continue
                         confidence.append("critic_passed")
 
+                    evidence = evidence_for(result.columns, result.rows, result.truncated)
+                    summary = evidence.summary
+                    answer_payload = self._result_payload(
+                        request.question, last_sql, exploration, result
+                    )
+                    answer_payload["verified_summary"] = summary
                     answered = await self._llm(
                         deadline,
                         trace=trace,
                         profile=request.profile,
                         stage="answer",
                         attempt=attempt,
-                        payload=self._result_payload(
-                            request.question,
-                            last_sql,
-                            exploration,
-                            result,
-                        ),
+                        payload=answer_payload,
                         output_type=AnswerDecision,
                     )
                     if not answered.answer.strip():
@@ -415,9 +414,23 @@ class AgentLoop:
                             caveats=caveats,
                             confidence=confidence,
                         )
-                    caveats.extend(
-                        caveat for caveat in answered.caveats if caveat not in caveats
-                    )
+                    replace = not supported_answer(answered.answer, evidence, last_sql)
+                    removed = 0
+                    for caveat in answered.caveats:
+                        if caveat in caveats:
+                            continue
+                        if not supported_caveat(caveat, evidence, last_sql):
+                            removed += 1
+                        else:
+                            caveats.append(caveat)
+                    if replace or removed:
+                        trace.event(
+                            "answer_grounding_fallback",
+                            status="info",
+                            stage="answer",
+                            attempt=attempt,
+                            metadata={"answer_replaced": replace, "caveats_removed": removed},
+                        )
                     view = answered.view
                     if view is not None:
                         problem = check_result_view(view, result)
@@ -430,7 +443,7 @@ class AgentLoop:
                             )
                             view = None
                     return AgentResponse(
-                        answer=answered.answer,
+                        answer=summary if replace else answered.answer,
                         result_view=view,
                         sql=last_sql,
                         tables_used=tables_used,

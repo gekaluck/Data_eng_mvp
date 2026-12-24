@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-15.1",
+  "version": "2026-12-23.1",
   "split": "dev",
   "cases": [
     {
@@ -161,6 +161,101 @@
         "gold.crypto_dbt.daily_snapshot",
         "gold.crypto_dbt.data_availability_daily"
       ]
+    },
+    {
+      "id": "trap-rank-45d-latest",
+      "split": "dev",
+      "category": "business_trap",
+      "question": "Which coins moved up or down the most in market cap rank compared with 45 days ago?",
+      "expected_outcome": "answer",
+      "intent": "Verbatim Ask refusal (I49). Accept the exact extremes including ties, or the complete leaderboard if the answer identifies every extreme. Both forms require the exact dates. Partial leaderboards and unmatched coins fail.",
+      "rank_leaderboard_sql": "SELECT b.snapshot_date AS start_date, a.snapshot_date AS end_date, a.name, a.symbol, b.coin_rank AS prior_rank, a.coin_rank AS current_rank, b.coin_rank - a.coin_rank AS gain FROM gold.crypto_dbt.latest_market_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id AND b.snapshot_date = date_add('day', -45, a.snapshot_date)",
+      "reference_sql": "WITH moves AS (SELECT b.snapshot_date AS start_date, a.snapshot_date AS end_date, a.name, b.coin_rank - a.coin_rank AS gain FROM gold.crypto_dbt.latest_market_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id AND b.snapshot_date = date_add('day', -45, a.snapshot_date)), extremes AS (SELECT start_date, end_date, name, gain, max(gain) OVER () AS best, min(gain) OVER () AS worst FROM moves) SELECT start_date, end_date, name FROM extremes WHERE (gain = best AND gain > 0) OR (gain = worst AND gain < 0)",
+      "acceptable_tables": [
+        "gold.crypto_dbt.daily_snapshot",
+        "gold.crypto_dbt.latest_market_snapshot",
+        "gold.crypto_dbt.mc_rank_change",
+        "gold.crypto_dbt.data_availability_daily"
+      ]
+    },
+    {
+      "id": "trap-rank-45d-fixed",
+      "split": "dev",
+      "category": "business_trap",
+      "question": "Compare market cap ranks on 2026-12-21 with ranks exactly 45 calendar days earlier. Among coins present on both dates, which rose the most and which fell the most? Return only those coins, including ties, with both snapshot dates, each coin's name and its signed change in places (positive for a rise).",
+      "expected_outcome": "answer",
+      "intent": "I50: the same winners and changes occur on a 44-day window. Require the actual Nov 6 and Dec 21 snapshot dates as well as names and signed movements.",
+      "reference_sql": "WITH moves AS (SELECT b.snapshot_date AS start_date, a.snapshot_date AS end_date, a.name, b.coin_rank - a.coin_rank AS gain FROM gold.crypto_dbt.daily_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id WHERE a.snapshot_date = DATE '2026-12-21' AND b.snapshot_date = DATE '2026-11-06'), extremes AS (SELECT start_date, end_date, name, gain, max(gain) OVER () AS best, min(gain) OVER () AS worst FROM moves) SELECT start_date, end_date, name, gain FROM extremes WHERE (gain = best AND gain > 0) OR (gain = worst AND gain < 0)",
+      "acceptable_tables": [
+        "gold.crypto_dbt.daily_snapshot",
+        "gold.crypto_dbt.mc_rank_change"
+      ]
+    },
+    {
+      "id": "trap-rank-45d-shift",
+      "split": "dev",
+      "category": "business_trap",
+      "question": "Compare market cap ranks on 2026-10-04 with ranks exactly 45 calendar days earlier. Among coins present on both dates, which rose the most and which fell the most? Return only those coins, including ties, with both snapshot dates, each coin's name and its signed change in places (positive for a rise).",
+      "expected_outcome": "answer",
+      "intent": "I50: Aug 20 to Oct 4 gives Chainlink +5 and Rain -6. Moving the start one day later gives Monero +5 instead. Check names even if a query labels the wrong calculation with the right dates.",
+      "reference_sql": "WITH moves AS (SELECT b.snapshot_date AS start_date, a.snapshot_date AS end_date, a.name, b.coin_rank - a.coin_rank AS gain FROM gold.crypto_dbt.daily_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id WHERE a.snapshot_date = DATE '2026-10-04' AND b.snapshot_date = DATE '2026-08-20'), extremes AS (SELECT start_date, end_date, name, gain, max(gain) OVER () AS best, min(gain) OVER () AS worst FROM moves) SELECT start_date, end_date, name, gain FROM extremes WHERE (gain = best AND gain > 0) OR (gain = worst AND gain < 0)",
+      "acceptable_tables": [
+        "gold.crypto_dbt.daily_snapshot",
+        "gold.crypto_dbt.mc_rank_change"
+      ]
+    },
+    {
+      "id": "trap-rank-30d-fixed",
+      "split": "dev",
+      "category": "business_trap",
+      "question": "Compare market cap ranks on 2026-12-21 with ranks exactly 30 calendar days earlier. Among coins present on both dates, which rose the most and which fell the most? Return only those coins, including ties, with both snapshot dates, each coin's name and its signed change in places (positive for a rise).",
+      "expected_outcome": "answer",
+      "intent": "Control for the fixed 45-day case with identical wording apart from the window. The 30-day change is precomputed. Verify it independently using the two daily ranks.",
+      "reference_sql": "WITH moves AS (SELECT b.snapshot_date AS start_date, a.snapshot_date AS end_date, a.name, b.coin_rank - a.coin_rank AS gain FROM gold.crypto_dbt.daily_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id WHERE a.snapshot_date = DATE '2026-12-21' AND b.snapshot_date = DATE '2026-11-21'), extremes AS (SELECT start_date, end_date, name, gain, max(gain) OVER () AS best, min(gain) OVER () AS worst FROM moves) SELECT start_date, end_date, name, gain FROM extremes WHERE (gain = best AND gain > 0) OR (gain = worst AND gain < 0)",
+      "acceptable_tables": [
+        "gold.crypto_dbt.daily_snapshot",
+        "gold.crypto_dbt.mc_rank_change"
+      ]
+    },
+    {
+      "id": "trap-btc-price-23d",
+      "split": "dev",
+      "category": "business_trap",
+      "question": "By what percentage did Bitcoin's USD price change from exactly 23 calendar days before 2026-12-21 to 2026-12-21? Return both snapshot dates and the percentage change.",
+      "expected_outcome": "answer",
+      "intent": "Check whether the agent derives a nonstandard lookback for price too. Compare the Nov 28 and Dec 21 prices using the earlier price as denominator. Do not sum daily percentages.",
+      "reference_sql": "SELECT b.snapshot_date AS start_date, a.snapshot_date AS end_date, 100.0 * (a.price_usd - b.price_usd) / nullif(b.price_usd, 0) AS change_pct FROM gold.crypto_dbt.daily_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id WHERE a.coin_id = 'bitcoin' AND a.snapshot_date = DATE '2026-12-21' AND b.snapshot_date = DATE '2026-11-28'",
+      "acceptable_tables": [
+        "gold.crypto_dbt.daily_snapshot",
+        "gold.crypto_dbt.mc_rank_change",
+        "gold.crypto_dbt.weekly_roll_avg"
+      ]
+    },
+    {
+      "id": "trap-count-unchanged-dec22",
+      "split": "dev",
+      "category": "business_trap",
+      "question": "How many coins held the same market cap rank from 2026-11-07 to 2026-12-22? State the count in the answer. Show one row for every coin present on both dates, with the two dates, coin name, prior rank and current rank.",
+      "expected_outcome": "answer",
+      "intent": "I51. Count equal rank pairs, including all matched coins as evidence. An unrelated rank or row count cannot supply the answer.",
+      "require_unchanged_count": true,
+      "reference_sql": "SELECT b.snapshot_date AS start_date, a.snapshot_date AS end_date, a.name, b.coin_rank AS prior_rank, a.coin_rank AS current_rank FROM gold.crypto_dbt.daily_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id WHERE b.snapshot_date = DATE '2026-11-07' AND a.snapshot_date = DATE '2026-12-22'",
+      "float_rel_tol": 0,
+      "float_abs_tol": 0,
+      "acceptable_tables": ["gold.crypto_dbt.daily_snapshot", "gold.crypto_dbt.mc_rank_change"]
+    },
+    {
+      "id": "trap-count-unchanged-dec21",
+      "split": "dev",
+      "category": "business_trap",
+      "question": "How many coins held the same market cap rank from 2026-11-06 to 2026-12-21? State the count in the answer. Show one row for every coin present on both dates, with the two dates, coin name, prior rank and current rank.",
+      "expected_outcome": "answer",
+      "intent": "Shift the 45-day window one day earlier. The matched population and extreme movers stay the same but the unchanged count differs.",
+      "require_unchanged_count": true,
+      "reference_sql": "SELECT b.snapshot_date AS start_date, a.snapshot_date AS end_date, a.name, b.coin_rank AS prior_rank, a.coin_rank AS current_rank FROM gold.crypto_dbt.daily_snapshot a JOIN gold.crypto_dbt.daily_snapshot b ON a.coin_id = b.coin_id WHERE b.snapshot_date = DATE '2026-11-06' AND a.snapshot_date = DATE '2026-12-21'",
+      "float_rel_tol": 0,
+      "float_abs_tol": 0,
+      "acceptable_tables": ["gold.crypto_dbt.daily_snapshot", "gold.crypto_dbt.mc_rank_change"]
     },
     {
       "id": "refuse-hourly-grain",
