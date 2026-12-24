@@ -828,6 +828,37 @@ MCP `ENGINE_ERROR`, check the MCP process, Trino health, and `AI_MCP_URL`. Treat
 `BUDGET_EXCEEDED`, deadline exhaustion, column-shape mismatch, or critic failure as evidence
 to inspect—not as reasons to bypass the guardrail or raise limits for one question.
 
+### Preview and package the public demo
+
+From the repository root, use Python 3.11+ and a browser. No stack, API
+keys, DuckDB installation or new data capture is needed.
+
+```powershell
+python -m ai_agent.public_demo
+python -m http.server 8020 --bind 127.0.0.1 --directory ai_agent/runtime/public-demo
+```
+
+Open [the preview](http://127.0.0.1:8020/) and stop the foreground server
+with Ctrl+C. Links from this preview work only on your computer. For a blank
+page, check that you opened the HTTP URL and that the host serves JavaScript
+modules and both JSON files from the same directory as `index.html`.
+If the build reports unexpected files, inspect the output folder first.
+The builder refuses to mix other files into a directory intended for publication.
+
+**Before publishing**, review the questions, answers, SQL and rows in both
+bundled JSON files and confirm display rights for the included CoinCap
+snapshots. Visitors can download the files. The field checks cannot catch
+private text inside an otherwise valid answer. Use only the contents of
+`ai_agent/runtime/public-demo.zip` at the chosen static site path. Keep the
+parent runtime directory, credentials, captures and local app private.
+The build does not deploy anything.
+
+Test the example links on the host, especially `#demo?example=count22`
+(six unchanged) and Dec 21 (seven). Sharing needs HTTPS or localhost for
+clipboard access. The address bar also carries the selected example.
+The daily pipeline never updates a published page. To refresh the charts,
+follow the next section, review the changes, rebuild and publish separately.
+
 ### Inspect a local Gold export and refresh the demo price studies
 
 Open [Demo](http://127.0.0.1:8010/ui/#demo) with the local app running. The

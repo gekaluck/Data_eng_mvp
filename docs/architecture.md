@@ -247,6 +247,11 @@ call moved from local Airflow to the cloud.
   Ask and evaluation responses with their original SQL and selected evidence.
   `demo-prices.json` holds three fixed DuckDB query results. The browser calculates
   returns and renders the charts locally. Demo never submits an Ask request.
+- The **standalone demo** uses a separate entry page in `ai_agent/public/`.
+  [The packager](../ai_agent/public_demo.py) copies a fixed list of static files,
+  including the same two JSON files and chart code. It produces a folder and a
+  ZIP. Both work independently of the local UI, agent, export and warehouse.
+  The only runtime data requests are for the two relative JSON paths (D078).
 - The **About** tab is static text plus three coverage figures from that same health
   endpoint (`ui/about.js`), so it still explains the project when the data is unavailable
 

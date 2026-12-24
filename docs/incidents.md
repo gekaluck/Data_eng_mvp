@@ -1451,3 +1451,11 @@ for Nov 9 through Dec 24. The renderer read only the selected price column.
 It now pairs matching volume with the price line (D077). On Dec 3, the
 readout shows $52,956 and unavailable volume. Check the returned columns
 before attributing a missing chart series to a gap in the warehouse.
+
+## I57 — A new example opened midway through the chart on a phone
+
+**2026-12-23** · Fixed during preview. At 360 pixels wide, switching from
+the expanded counting query to Bitcoin preserved the previous scroll
+position. The question was above the screen. The standalone page now
+brings the example controls into view when they are above the viewport.
+Verified by switching from the open SQL back to the Bitcoin chart.
