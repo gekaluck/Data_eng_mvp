@@ -3105,3 +3105,20 @@ question is the heading of its result, and the figures stand out:
 
 **Revisit if**: answers use wording that colors a figure the wrong way, or figures in another
 script or currency are needed.
+
+## D080 — A grey page behind white surfaces
+
+**2026-12-24** · Amends the look of D079.
+
+D079 removed boxes and shadows and left white panels on a white page. Market still held together
+through its charts and tinted section, but Demo and Ask read as loose text. Now the page is grey
+(`#e7ecf3`) and content sits on white, bordered surfaces, still without shadows.
+
+The blue band marks the question in Ask, the question and answer in Demo, and what the window
+picker controls in Market. A Demo example has three parts: the answer, the chart or rows it rests
+on, and the query.
+
+**Alternatives considered**: darker borders on a white page, which adds lines without separating
+page from content; shadows, which D079 removed on purpose.
+
+**Revisit if**: a page needs surfaces nested more than one level deep.

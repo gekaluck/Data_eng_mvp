@@ -52,9 +52,9 @@ export async function showDemo(params) {
   }
 }
 
-function chart(title, draw) {
+function chart(body, title, draw) {
   const plot = el("div", "demo-chart");
-  answer.append(el("h4", null, title), plot);
+  body.append(el("h4", null, title), plot);
   let lastWidth;
   observer = new ResizeObserver(() => {
     if (!plot.clientWidth || lastWidth === plot.clientWidth) return;
@@ -70,7 +70,10 @@ function render(key, data) {
   const study = data.recorded ? null : priceStudy(key, data);
   const period = study?.period ?? data.dates;
   const source = study ? "Calculated from Gold" : `Recorded ${longDate(data.recorded)}, ${data.source.toLowerCase() === "ask session" ? "Ask session" : "evaluation run"}`;
-  answer.append(el("div", "demo-source", source));
+  const lead = el("div", "demo-lead");
+  const body = el("div", "demo-body");
+  answer.append(lead, body);
+  lead.append(el("div", "demo-source", source));
   const counting = key === "count21" || key === "count22";
   if (counting) {
     const switcher = el("div", "demo-dates");
@@ -81,16 +84,16 @@ function render(key, data) {
       if (key === "count" + day) date.setAttribute("aria-current", "true");
       switcher.append(date);
     }
-    answer.append(switcher);
+    lead.append(switcher);
   }
   const title = counting ? "How many coins kept the same market cap rank?" : study?.question ?? data.question;
-  answer.append(el("h3", null, title));
-  if (period.length > 1) answer.append(el("p", "demo-period", dateRange(...period)));
-  answer.append(figureText("answer", study?.answer ?? data.answer));
+  lead.append(el("h3", null, title));
+  if (period.length > 1) lead.append(el("p", "demo-period", dateRange(...period)));
+  lead.append(figureText("answer", study?.answer ?? data.answer));
 
   if (study) {
     const [label, second] = study.labels;
-    chart(study.title, plot => lineChart(plot, {
+    chart(body, study.title, plot => lineChart(plot, {
       points: study.points, domain: period, label, averageLabel: second,
       format: second ? percent : key === "bitcoin" ? money : dollars,
       volumeFormat: key === "bitcoin" ? money : undefined,
@@ -98,10 +101,10 @@ function render(key, data) {
     if (second) {
       const legend = el("div", "chart-key");
       legend.append(el("span", "daily", label), el("span", "rolling", second));
-      answer.append(legend);
+      body.append(legend);
     }
   } else if (data.view?.kind === "bar") {
-    chart("Price change over the window", plot => divergingBars(plot, {
+    chart(body, "Price change over the window", plot => divergingBars(plot, {
       items: data.rows.map(row => ({ key: row[0], label: row[0], value: row[4], detail: row[1] })),
       format: percent, label: "Price change by coin", labelWidth: 54,
     }));
@@ -121,15 +124,15 @@ function render(key, data) {
   if (study || data.view) {
     const rows = el("details", "table-twin");
     rows.append(el("summary", null, `Show table (${data.rows.length} rows)`), table);
-    answer.append(rows);
+    body.append(rows);
   } else {
     if (counting) {
       const unchanged = data.rows.filter(([, before, after]) => before === after);
-      answer.append(el("p", "demo-count", `${unchanged.length} unchanged: ${unchanged.map(row => row[0]).join(", ")}`));
+      body.append(el("p", "demo-count", `${unchanged.length} unchanged: ${unchanged.map(row => row[0]).join(", ")}`));
     }
-    answer.append(table);
+    body.append(table);
   }
-  answer.append(el("p", "note", study?.note ?? data.note));
+  body.append(el("p", "note", study?.note ?? data.note));
   const evidence = el("details", "evidence");
   evidence.append(el("summary", null, study ? "DuckDB query" : counting ? "Original question and SQL" : "Recorded SQL"));
   if (counting) evidence.append(el("p", "panel-note", data.question));

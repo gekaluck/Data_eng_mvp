@@ -9,7 +9,12 @@
   font-display: swap;
 }
 :root {
-  --paper: #f3f6fb;
+  /* The page is grey and everything on it is a white, bordered surface (D080).
+     --inset is the tint used inside a surface; --band marks a lead or a picker's scope. */
+  --page: #e7ecf3;
+  --inset: #f1f4f9;
+  --band: #e3ebfc;
+  --band-rule: #afc4ef;
   --nav: #fff;
   --sheet: #fff;
   --answered: #1f4fb8;
@@ -22,7 +27,7 @@
   --code: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
   --ink: #112441;
   --muted: #506580;
-  --rule: #dae3f0;
+  --rule: #c9d4e2;
   --blue: #285cea;
   --stable: #087d74;
   --negative: #e95563;
@@ -35,7 +40,7 @@
 /* A class that sets "display" would otherwise win over the hidden attribute. */
 [hidden] { display: none !important; }
 html {
-  background: white;
+  background: var(--page);
   /* Keep anything scrolled into view (an answer, a focused row) clear of the sticky
      bars; main.js measures them into these variables (I38 was this bug at the bottom). */
   scroll-padding-top: calc(var(--masthead-pinned-h, 4rem) + 0.75rem);
@@ -59,9 +64,14 @@ main { padding: 1.5rem 0; }
   align-items: center;
   gap: 3rem;
   background: var(--nav);
-  box-shadow: inset 0 -1px var(--rule), 0 0 0 100vmax var(--nav);
+  box-shadow: 0 0 0 100vmax var(--nav);
   clip-path: inset(0 -100vmax);
   min-height: 3.75rem;
+}
+/* The rule under the bar, drawn past the page column to both window edges. */
+.masthead::after {
+  content: ""; position: absolute; inset: auto 0 0; height: 1px; z-index: -1;
+  background: var(--rule); box-shadow: 0 0 0 100vmax var(--rule); clip-path: inset(0 -100vmax);
 }
 h1 {
   display: flex;
@@ -97,7 +107,7 @@ h1 {
 .panel { min-width: 0; padding: 1.25rem 1.375rem 1rem; position: relative; }
 .panel h2, .panel-title { margin: 0 0 0.25rem; font-size: 1.125rem; line-height: 1.5; font-weight: 600; }
 .panel-note { margin: 0 0 0.875rem; font-size: 0.8125rem; color: var(--muted); }
-.metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); padding: 1rem 0; border-block: 1px solid var(--rule); }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); padding: 1rem 1.375rem; background: white; border: 1px solid var(--rule); border-radius: 6px; }
 .metric { padding: 0 1.5rem; position: relative; }
 .metric:first-child { padding-left: 0; }
 .metric + .metric { border-left: 1px solid var(--rule); }
@@ -108,7 +118,8 @@ h1 {
 
 /* Ask */
 #ask > * { max-width: 60rem; }
-.composer { margin-bottom: 2rem; }
+.composer, .entry, .earlier, .sources { background: white; border: 1px solid var(--rule); border-radius: 6px; padding: 1.25rem 1.375rem; }
+.composer { margin-bottom: 1.25rem; }
 .question-label { display: block; margin-bottom: 0.375rem; font-weight: 600; }
 .question-row { display: flex; align-items: stretch; gap: 0.5rem; }
 textarea {
@@ -136,7 +147,7 @@ textarea::placeholder { color: var(--muted); }
 .example { padding: 0; border: 0; background: none; color: var(--blue); font: inherit; cursor: pointer; }
 .example:hover, .examples a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .examples a { text-decoration: none; }
-.sources { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+.sources { margin-top: 1.25rem; padding-bottom: 0.25rem; }
 .sources h2 { margin: 0; font-size: 1rem; }
 .sources dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.75rem 2rem; margin: 0 0 1rem; }
 .sources code { font: 400 0.875rem var(--code); }
@@ -149,11 +160,13 @@ textarea::placeholder { color: var(--muted); }
 
 /* --- one question and its reply --- */
 
-/* Each question heads its own result; a rule, not a card, separates one from the next. */
-.entry { margin-bottom: 2.5rem; padding-top: 1rem; border-top: 2px solid var(--ink); overflow-wrap: anywhere; }
+/* Each result is one sheet: its question on the band, the reply below. */
+.entry { margin-bottom: 1.25rem; overflow: clip; overflow-wrap: anywhere; }
 .question {
-  margin: 0 0 0.875rem;
-  max-width: 40em;
+  margin: -1.25rem -1.375rem 1.125rem;
+  padding: 0.875rem 1.375rem;
+  background: var(--band);
+  border-bottom: 1px solid var(--band-rule);
   font-size: 1.375rem;
   font-weight: 600;
   line-height: 1.3;
@@ -184,7 +197,7 @@ textarea::placeholder { color: var(--muted); }
 .clear-history[data-confirm] { border-color: var(--failed); color: var(--failed); }
 .reply.cancelled .refusal-title { color: var(--ink); }
 .log:empty { display: none; }
-.earlier { margin-top: 2.5rem; }
+.earlier { margin-top: 1.25rem; padding-bottom: 0.25rem; }
 .earlier-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .earlier-head > div { flex: 1 1 12rem; }
 .clear-history { flex: none; white-space: nowrap; }
@@ -200,7 +213,7 @@ textarea::placeholder { color: var(--muted); }
 
 /* loading placeholders */
 .skeleton { display: grid; gap: var(--space); }
-.skeleton div { border-radius: 6px; background: #e6ecf5; }
+.skeleton div { border-radius: 6px; background: white; border: 1px solid var(--rule); }
 @media (prefers-reduced-motion: no-preference) {
   .skeleton div, .pulse { animation: breathe 1.4s ease-in-out infinite alternate; }
 }
@@ -281,8 +294,9 @@ textarea::placeholder { color: var(--muted); }
   margin: 0;
   padding: 0.75rem;
   overflow-x: auto;
-  background: var(--paper);
-  border-radius: 6px;
+  background: var(--inset);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
   font: 0.8125rem/1.5 var(--code);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -317,12 +331,11 @@ th, td { padding: 0.55rem 0.75rem; text-align: left; white-space: nowrap; }
 th {
   position: sticky;
   top: 0;
-  background: white;
+  background: linear-gradient(var(--ink), var(--ink)) bottom / 100% 1px no-repeat white;
   color: var(--muted);
   font-weight: 400;
-  box-shadow: inset 0 -1px var(--ink);
 }
-tbody tr + tr { border-top: 1px solid #e9eff6; }
+tbody tr + tr { border-top: 1px solid #dfe6ef; }
 th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 td.wrap { white-space: normal; min-width: 16rem; }
 td.null { color: var(--muted); font-style: italic; }
@@ -472,7 +485,9 @@ th[aria-sort="descending"] .sort::after { content: " ↓"; }
   .metric:nth-child(odd), .about-figures .metric { border-left: 0; padding-left: 0; }
   .metric-label, .metric-note, .tile-delta { font-size: 0.8125rem; }
   .metric strong { font-size: 1.125rem; }
-  .question { font-size: 1.125rem; }
+  .composer, .entry, .earlier, .sources { padding: 1rem 0.875rem; }
+  .metrics { padding-inline: 0.875rem; }
+  .question { margin: -1rem -0.875rem 1rem; padding: 0.75rem 0.875rem; font-size: 1.125rem; }
   .headline { gap: 0.625rem 1.5rem; }
   .headline dd { font-size: 1.375rem; }
   .headline div:first-child { flex-basis: 100%; }
