@@ -210,6 +210,7 @@ function renderCalendar(view) {
     "Coverage by day",
     "Select a day or use the arrow keys to inspect its coverage."
   );
+  section.classList.add("calendar-panel");
   const days = expandDays(view);
   section.appendChild(legend(new Set([...days.values()].map(stateOf))));
   const chart = el("div", "chart calendar");

@@ -861,6 +861,17 @@ clipboard access. The address bar also carries the selected example.
 The daily pipeline never updates a published page. To refresh the charts,
 follow the next section, review the changes, rebuild and publish separately.
 
+### Change or retest the guided tour
+
+The invitation appears once per browser. To see it again, open a private window, or
+delete `market-trace.tour.local.v1` (local app) or `market-trace.tour.public.v1`
+(public demo) in the browser's storage tools. The **Tour** button always works.
+
+If a step points at a heading instead of a control, its target wasn't found. Either the
+view is still loading or offline, or the selector in `local-tour.js` or `public-tour.js`
+no longer matches the page. The public steps depend on the selected example, so check
+Bitcoin, Seven biggest drops, Rank movers and both dates of the counting example.
+
 ### Inspect a local Gold export and refresh the demo price studies
 
 Open [Explore](http://127.0.0.1:8010/ui/#demo) with the local app running. The

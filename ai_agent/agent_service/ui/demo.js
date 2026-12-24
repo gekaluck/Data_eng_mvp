@@ -52,8 +52,11 @@ export async function showDemo(params) {
   }
 }
 
-function chart(body, title, draw) {
+// kind and point tell the tour what the chart shows and which real value to open.
+function chart(body, title, kind, point, draw) {
   const plot = el("div", "demo-chart");
+  plot.dataset.kind = kind;
+  plot.dataset.point = point;
   body.append(el("h4", null, title), plot);
   let lastWidth;
   observer = new ResizeObserver(() => {
@@ -97,7 +100,9 @@ function render(key, data) {
 
   if (study) {
     const [label, second] = study.labels;
-    chart(body, study.title, plot => lineChart(plot, {
+    const missing = key === "bitcoin" ? study.points.find(p => p.volume == null) : null;
+    const middle = study.points[Math.floor(study.points.length / 2)];
+    chart(body, study.title, missing ? "missing" : "line", (missing ?? middle).date, plot => lineChart(plot, {
       points: study.points, domain: period, label, averageLabel: second,
       format: second ? percent : key === "bitcoin" ? money : dollars,
       volumeFormat: key === "bitcoin" ? money : undefined,
@@ -108,7 +113,7 @@ function render(key, data) {
       body.append(legend);
     }
   } else if (data.view?.kind === "bar") {
-    chart(body, "Price change over the window", plot => divergingBars(plot, {
+    chart(body, "Price change over the window", "bars", data.rows[0][0], plot => divergingBars(plot, {
       items: data.rows.map(row => ({ key: row[0], label: row[0], value: row[4], detail: row[1] })),
       format: percent, label: "Price change by coin", labelWidth: 54,
     }));

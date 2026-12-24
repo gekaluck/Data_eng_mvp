@@ -3158,3 +3158,30 @@ storage key keep their names, so existing links and history still work.
 product; a logo, which added nothing the name didn't.
 
 **Revisit if**: visitors can't tell from the name and heading what the page is about.
+
+## D082 — Offer a tour of the real page, and let one file remember the answer
+
+**2026-12-24** · Extends D078 and D081.
+
+First-time visitors get a one-line invitation under the header. Nothing moves until they accept.
+The tour then points at the real controls: four steps on the standalone page, five in the local app,
+one per tab. A **Tour** button in the header replays it.
+
+- **One engine, two step lists.** `ui/tour.js` places the callout and knows nothing about views or
+  storage. Each step looks up its target every frame, so a slow view, a redrawn chart or a turned
+  phone needs no special handling.
+- **No trace in the address.** The local tour switches tabs without changing the hash. Back, reload
+  and copied links never contain a tour step. Finishing puts the starting view, scroll position and
+  open sections back. Going elsewhere ends the tour and keeps the visitor's choice.
+- **No paid calls.** Steps open tabs and point. They never send a question or write commentary.
+- **An exception to "the public page stores nothing".** It now saves one value, `1`, under
+  `market-trace.tour.public.v1`, so the invitation doesn't return on every visit. Only
+  `ai_agent/public/tour-memory.js` may touch browser storage. The package test checks its key, value
+  and calls, and still rejects storage in every other file.
+
+**Alternatives considered**: a tour library, which is a dependency for about 300 lines; a welcome
+screen or video, which shows a copy of the page and goes stale; asking on every visit, which avoids
+storage but nags returning visitors.
+
+**Revisit if**: the steps no longer fit in about 30 seconds, or visitors skip the tour and still
+can't find the SQL.

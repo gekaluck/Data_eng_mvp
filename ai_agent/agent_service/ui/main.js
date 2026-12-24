@@ -7,6 +7,7 @@
 import { showAbout } from "./about.js";
 import { showDemo } from "./demo.js";
 import { showHealth } from "./health.js";
+import { setUpLocalTour } from "./local-tour.js";
 import { showMarket } from "./market.js";
 
 const page = document.getElementById("page");
@@ -23,19 +24,34 @@ function parseHash() {
   return { name: name in views ? name : "ask", params: new URLSearchParams(query) };
 }
 
-function route() {
-  const { name, params } = parseHash();
+function activate(name) {
   page.dataset.view = name;
   for (const [key, view] of Object.entries(views)) view.hidden = key !== name;
   for (const tab of document.querySelectorAll("[data-tab]")) {
     if (tab.dataset.tab === name) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
   }
+  measureStickyBars();
+}
+
+function load(name, params) {
   if (name === "demo") showDemo(params);
   if (name === "market") showMarket(params);
   if (name === "health") showHealth();
   if (name === "about") showAbout();
-  measureStickyBars();
+}
+
+function route() {
+  const { name, params } = parseHash();
+  activate(name);
+  load(name, params);
+}
+
+// For the tour: show a tab without touching the address, so Back and copied links never
+// hold a tour step. Explore keeps an example that is already open.
+function openView(name) {
+  activate(name);
+  if (name !== "demo" || !views.demo.querySelector(".demo-lead")) load(name, new URLSearchParams());
 }
 
 // --- sticky bars ---------------------------------------------------------------------
@@ -78,3 +94,4 @@ window.addEventListener("scroll", markStuck, { passive: true });
 
 window.addEventListener("hashchange", route);
 route();
+setUpLocalTour({ openView, home: () => activate(parseHash().name), reroute: route });

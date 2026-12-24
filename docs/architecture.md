@@ -251,7 +251,11 @@ call moved from local Airflow to the cloud.
   [The packager](../ai_agent/public_demo.py) copies a fixed list of static files,
   including the same two JSON files, the chart code, and the bundled font with its licence. It produces a folder and a
   ZIP. Both work independently of the local UI, agent, export and warehouse.
-  The only runtime data requests are for the two relative JSON paths (D078).
+  The only runtime data requests are for the two relative JSON paths (D078). It stores one
+  value in the browser: that the tour invitation was answered (D082).
+- Both pages offer a **guided tour** on the first visit and from the header. `ui/tour.js` is
+  shared; the steps are in `ui/local-tour.js` and `ai_agent/public/public-tour.js`. It points at
+  the live page, never submits anything and leaves the address unchanged (D082).
 - The **About** tab is static text plus three coverage figures from that same health
   endpoint (`ui/about.js`), so it still explains the project when the data is unavailable.
   Its story section is copied word for word in `ai_agent/public/index.html`; a test

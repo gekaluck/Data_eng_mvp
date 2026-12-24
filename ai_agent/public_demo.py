@@ -20,11 +20,19 @@ SHARED = (
     "demo.js",
     "demo-prices.json",
     "demo-recordings.json",
+    "tour.js",
+    "tour.css",
     # styles.css loads the font by this relative path. The licence travels with it.
     "fonts/archivo-latin.woff2",
     "fonts/OFL.txt",
 )
-SHELL = ("index.html", "public.css", "public.js")
+SHELL = (
+    "index.html",
+    "public.css",
+    "public.js",
+    "public-tour.js",
+    "tour-memory.js",
+)
 
 
 def validate_examples(name, examples):

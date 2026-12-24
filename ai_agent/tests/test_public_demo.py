@@ -17,6 +17,10 @@ def test_static_archive_is_self_contained(tmp_path):
             "index.html",
             "public.js",
             "public.css",
+            "public-tour.js",
+            "tour.js",
+            "tour.css",
+            "tour-memory.js",
             "styles.css",
             "demo.css",
             "demo.js",
@@ -61,6 +65,16 @@ def test_static_archive_is_self_contained(tmp_path):
         contents = "\n".join(
             bundle.read(n).decode() for n in names if not n.endswith(".woff2")
         )
+        # One exception to "no browser storage": this file remembers, under its own key,
+        # that the tour invitation was answered (D082).
+        memory = bundle.read("tour-memory.js").decode()
+        assert re.findall(r"localStorage\.\w+\([^)]*\)", memory) == [
+            "localStorage.getItem(KEY)",
+            'localStorage.setItem(KEY, "1")',
+        ]
+        assert memory.count("localStorage") == 2
+        assert re.findall(r'KEY = "([^"]+)"', memory) == ["market-trace.tour.public.v1"]
+        contents = contents.replace(memory, memory.replace("localStorage", ""))
         assert not re.search(
             r"/v1/|localhost|127\.0\.0\.1|localStorage|sessionStorage|WebSocket|"
             r"request_id|trace_id|model_id|access_token|api_key|sk-ant-|s3://|\.parquet",
