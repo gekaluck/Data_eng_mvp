@@ -1,0 +1,2 @@
+# Local consumption of the versioned Gold export. Not needed by the Trino agent.
+duckdb==2.0.1
