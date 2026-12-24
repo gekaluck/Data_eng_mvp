@@ -1439,3 +1439,37 @@ and its note squeeze the Clear button. The conversation allows breaks anywhere,
 so the label splits across two lines. Let the header wrap as a group and reserve
 space for the button in the next history pass. Check the longer confirmation
 label too. A page can fit the viewport while individual controls still wrap.
+
+**Follow-up, 2026-12-23** · Fixed. The heading and button can now occupy
+separate lines, and the label stays together. Verified both states in Chrome
+with simulated history, including the confirmation button at 390 CSS pixels.
+
+## I56 — Bitcoin volume appeared in the table alone
+
+**2026-12-23** · Fixed. Ask returned 46 daily prices and 45 volume readings
+for Nov 9 through Dec 24. The renderer read only the selected price column.
+It now pairs matching volume with the price line (D077). On Dec 3, the
+readout shows $52,956 and unavailable volume. Check the returned columns
+before attributing a missing chart series to a gap in the warehouse.
+
+## I57 — A new example opened midway through the chart on a phone
+
+**2026-12-23** · Fixed during preview. At 360 pixels wide, switching from
+the expanded counting query to Bitcoin preserved the previous scroll
+position. The question was above the screen. The standalone page now
+brings the example controls into view when they are above the viewport.
+Verified by switching from the open SQL back to the Bitcoin chart.
+
+## I58 — Correct tables under answers that said almost nothing
+
+**2026-12-24** · Fixed (D085). While recording four answers for the public demo, Ask returned "The table
+shows 5 rows." for the five largest coins and "The first of 14 rows shows..." for Bitcoin's price. The rows
+and SQL were right. The check had replaced drafts it couldn't verify, and had no better sentence for
+those shapes.
+
+One of the drafts was wrong. It said Bitcoin had 8 down days and 6 up days. The 14 rows have 10 and 4.
+A second recording showed that column names vary: the 7-snapshot averages came back under new names and
+lost their dollar signs, so units are now read from the words in a name.
+
+**Lesson**: a safe fallback still has to answer the question. Read it as a visitor would, and don't loosen
+the check to get nicer wording.

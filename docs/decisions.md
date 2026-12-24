@@ -3047,3 +3047,218 @@ once by default.
 Putting Evidence below the table made it easy to miss limitations. Expanding
 every detail by default pushed the results off screen. Revisit if readers
 regularly overlook a caveat that changes the interpretation of an answer.
+
+## D076 — Keep demo answers reproducible from local Gold and recorded sessions
+
+**2026-12-23** · Extends D062. Use DuckDB to read a local copy of a single
+tested Gold export. Keep the original pipeline as the only producer of Gold.
+The five approved tables fit in memory. Load them before disabling external
+access so the current snapshot stays usable if the source files change.
+
+Bundle two price studies and five curated recordings with the UI. Show which
+examples were calculated and which came from Ask or an evaluation. An example
+can then be opened repeatedly without spending tokens or changing dates.
+
+A second pipeline would duplicate the business logic. Pointing a public chat
+at the local reader would bypass the current Trino checks. Revisit the query
+boundary and authentication before offering live questions on a hosted demo.
+
+## D077 — Pair a daily price line with its matching volume
+
+**2026-12-23** · Extends D057 and D076. When a validated Ask line uses
+`price_usd` or `price`, show visible `volume_usd_24hr` from the same rows
+as bars below the line. Both names can share an asset prefix. Require a
+price on each row and finite nonnegative volume wherever present. Keep
+missing volume separate from zero. Demo uses the same chart with a fixed
+45-day Bitcoin query.
+
+The two scales differ by orders of magnitude. Aligning the dates and
+sharing a readout keeps them comparable without changing the model
+contract or guessing from question wording. Revisit if another pairing
+needs explicit series selection. D032 still applies to historical gaps.
+
+## D078 — Give the public demo a separate static page
+
+**2026-12-23** · Extend D076 with an examples-only build. Share the chart
+and evidence code with the local Demo tab. Package a dedicated entry page
+and an explicit list of assets. The normal UI starts service checks and
+loads live clients even if a visitor lands directly on Demo. Hiding those
+tabs would leave those dependencies in the public page.
+
+Every visitor sees the same reviewed questions, dates, SQL and rows. There
+is no login, access request, live inference or automatic publication.
+Revisit once invited users need to submit questions and we have a way to
+bound their access, usage and cost.
+
+## D079 — Figures lead an answer; Ask is a query page, not a chat
+
+**2026-12-23** · Amends the look of D049 and D073. Keeps D074's order. (D078 is on the public demo
+branch.)
+
+Ask had drifted into a chat app: a rounded composer, suggestion cards that became pills, and a
+striped card per reply. Every price and percentage was set like the words around it. Now the
+question is the heading of its result, and the figures stand out:
+
+- A one-row answer shows up to four values as large figures, taken from the **returned row**, not
+  from the answer text. A starting or prior value never leads.
+- Inside a sentence, prices, percentages and signed rank moves are heavier and stay on one line.
+  They turn blue or red only when a sign, or a word right before them such as "down", gives the
+  direction. The words of the answer are never changed.
+- SQL is laid out by clause in Ask and Demo. Only whitespace changes, and **Copy query** copies
+  that layout.
+- One bundled font, Archivo (OFL, 90 KB, Latin only), replaces the system fonts. Its narrow cut
+  suits figures. The page still makes no outside requests.
+
+**Alternatives considered**:
+
+- **System fonts**: nothing to add, but large figures looked generic.
+- **Have the model mark up its own figures**: changes the checked answer contract for a display
+  concern.
+- **A SQL formatting library**: a dependency and a build step for about 100 lines of layout.
+
+**Revisit if**: answers use wording that colors a figure the wrong way, or figures in another
+script or currency are needed.
+
+## D080 — A grey page behind white surfaces
+
+**2026-12-24** · Amends the look of D079.
+
+D079 removed boxes and shadows and left white panels on a white page. Market still held together
+through its charts and tinted section, but Demo and Ask read as loose text. Now the page is grey
+(`#e7ecf3`) and content sits on white, bordered surfaces, still without shadows.
+
+The blue band marks the question in Ask, the question and answer in Demo, and what the window
+picker controls in Market. A Demo example has three parts: the answer, the chart or rows it rests
+on, and the query.
+
+**Alternatives considered**: darker borders on a white page, which adds lines without separating
+page from content; shadows, which D079 removed on purpose.
+
+**Revisit if**: a page needs surfaces nested more than one level deep.
+
+## D081 — Call the interface Market Trace and tell one story
+
+**2026-12-24** · Extends D076, D078 and D080. Replaces the About layout from D073.
+
+The local app and the standalone page now share the name **Market Trace**. "Crypto lakehouse" stays
+as the description of the architecture. The word "crypto" sits beside the name, in the public title
+and the Explore heading, not in it. The repository, `#demo` links, example IDs and saved-answer
+storage key keep their names, so existing links and history still work.
+
+- **Explore** (was Demo) opens on Bitcoin and leads with large figures computed from the bundled
+  rows. The counting example shows 7 of 19 or 6 of 19 above the recorded answer, which is unchanged.
+- **The story** sets breaks in commits against missing days: 96 and 87, then 107 and 1. Both pages
+  carry the same text, and a test fails if they differ. A shared script would avoid the copy, but
+  the text would then need JavaScript to appear.
+- **The public package** now includes one folder, `fonts/`. The builder still refuses any file or
+  folder it doesn't list. The page's security policy allows fonts from its own site only.
+- **Market** states full coverage once. Counts return beside the figures as soon as a coin is missing.
+
+**Alternatives considered**: "crypto" in the name, which is clearer on its own but reads like a coin
+product; a logo, which added nothing the name didn't.
+
+**Revisit if**: visitors can't tell from the name and heading what the page is about.
+
+## D082 — Offer a tour of the real page, and let one file remember the answer
+
+**2026-12-24** · Extends D078 and D081.
+
+First-time visitors get a one-line invitation under the header. Nothing moves until they accept.
+The tour then points at the real controls: four steps on the standalone page, five in the local app,
+one per tab. A **Tour** button in the header replays it.
+
+- **One engine, two step lists.** `ui/tour.js` places the callout and knows nothing about views or
+  storage. Each step looks up its target every frame, so a slow view, a redrawn chart or a turned
+  phone needs no special handling.
+- **No trace in the address.** The local tour switches tabs without changing the hash. Back, reload
+  and copied links never contain a tour step. Finishing puts the starting view, scroll position and
+  open sections back. Going elsewhere ends the tour and keeps the visitor's choice.
+- **No paid calls.** Steps open tabs and point. They never send a question or write commentary.
+- **An exception to "the public page stores nothing".** It now saves one value, `1`, under
+  `market-trace.tour.public.v1`, so the invitation doesn't return on every visit. Only
+  `ai_agent/public/tour-memory.js` may touch browser storage. The package test checks its key, value
+  and calls, and still rejects storage in every other file.
+
+**Alternatives considered**: a tour library, which is a dependency for about 300 lines; a welcome
+screen or video, which shows a copy of the page and goes stale; asking on every visit, which avoids
+storage but nags returning visitors.
+
+**Revisit if**: the steps no longer fit in about 30 seconds, or visitors skip the tour and still
+can't find the SQL.
+
+---
+
+## D083 — Give the tour a card and dim the page around what it explains
+
+**2026-12-24** · Extends D082, which still governs steps, storage and the address.
+
+The first tour callout was a plain bordered box, on a page made of bordered boxes. It is now a card
+with a coloured header, an icon and step count, a close button, progress dots, then Back and Next. The
+look follows an onboarding card I already liked.
+
+- **Still a tour of the real page.** A centred card would only describe the app. This one stays
+  beside the control, and the page dims around it.
+- **Everything the step mentions stays lit.** The count and its two dates, or the SQL and "Show table",
+  share one lit box. It stops at the pinned header.
+- **The dimming is only a shadow.** Clicks pass through, so a visitor can still switch dates or
+  examples during the tour. That is why the card isn't a modal dialog.
+- **Arrow keys change steps only while focus is in the card.** Charts and the question box need their
+  own arrow keys.
+
+**Cost**: the card is about 70px taller. On short phones the dots are hidden, because the
+card otherwise covered the volume dash that the step describes.
+
+**Revisit if**: visitors read the dimmed page as disabled.
+
+---
+
+## D084 — Show the whole tool in the public demo, from saved copies
+
+**2026-12-24** · Supersedes D078's examples-only scope. Its other rules stand: a separate entry page,
+an explicit list of files, no login, no live calls and no automatic publishing. Also replaces the
+four public tour steps in D082.
+
+The public page only had saved examples. A visitor could not tell that the project has a Market page
+or an Ask page, and the tour never mentioned them. It now has four tabs: Explore, Market, Ask and a
+short About. Data health and the detailed About sections stay local.
+
+- **Market is the real page on a dated copy.** `market.js` gets its data from `market-source.js`. Each
+  app has its own file with that name: one asks the service, the other reads
+  `market-snapshot.json` (about 160 KB, 20 coins, 180 days). Commentary is left out because the service
+  writes it on request.
+- **Ask replays four recorded answers.** They are the local page's starter questions, each asked once in
+  Fast mode and drawn by the same code (`answer.js`). A list of questions replaces the box, because a box
+  that can't be typed in looks broken.
+- **Recordings are kept word for word.** Some use the plain fallback sentence from D072, such as "The
+  table shows 5 rows." To improve one, improve the agent and record it again.
+- **Identifiers stay out.** The capture drops request and model IDs, and the build rejects unknown fields.
+
+**Alternatives considered**: live questions, which need a host, sign-in and spending limits (D062 is the
+first step); screenshots of the other tabs, which can't be explored; a second copy of the Market code,
+which would drift.
+
+**Revisit if**: a hosted agent exists with limits on access, use and cost.
+
+---
+
+## D085 — Write a real sentence for the result shapes Ask returns most
+
+**2026-12-24** · Extends D072. Accepted for `agent-loop-v9` and `grader-v9` (I58).
+
+When a draft can't be verified, Ask shows a summary computed from the rows. For most multi-row
+results that was "The table shows 5 rows." `summaries.py` now covers three more shapes: one coin's
+prices over time, coins listed by market cap rank, and rank changes over a stated number of days.
+One-row answers name the coin and date first and use rounded, labeled values.
+
+- **The check on drafts is unchanged.** It accepts the same wording as before.
+- **Doubt means the generic sentence.** Repeated dates, a missing price, a previous price that disagrees
+  with the day before, or a rank column with an unclear sign all fall back.
+- **Rounding keeps what matters.** Prices from $1 to $10 keep up to four decimals and smaller ones four
+  significant digits, so a stablecoin at $1.0002 doesn't read as $1.00. Evidence keeps the exact values.
+- **Units come from column names**, because the model renames columns between runs.
+
+**Alternatives considered**: accepting more of the model's wording, which would have needed a rule for
+every phrasing and might have let a wrong count through (I58); asking the model to try again, which costs
+another call and has no independent check.
+
+**Revisit if**: a common question still ends in "The table shows N rows." Add a tested sentence for it.

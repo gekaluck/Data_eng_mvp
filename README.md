@@ -6,6 +6,11 @@ Compose. Only the daily collection runs in the cloud, so a switched-off laptop d
 
 I started it in February 2026 to learn Airflow. [How it grew from there](docs/journey.md).
 
+**Market Trace** is the project's interface: ask about crypto prices in plain English, then check the
+answer against the rows and SQL. A [standalone demo](docs/runbook.md#preview-and-package-the-public-demo)
+shows Explore, Market, Ask and About on a saved copy of the data, with four recorded Ask answers. It
+needs only Python to build and serve locally.
+
 ![A question about falling prices, answered with a sentence, a bar chart and a table](docs/images/ask.png)
 
 ![The Market page: total value, market share and the coins with the most trading](docs/images/market.png)

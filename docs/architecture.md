@@ -198,15 +198,18 @@ call moved from local Airflow to the cloud.
   most four drafts, and a critic pass. Claude 5 adaptive thinking replaces the obsolete
   temperature-zero setting (D042, D070)
 - The same agent process serves a local web UI at `http://127.0.0.1:8010/ui/` (`/`
-  redirects there): one static HTML/CSS/JS page under `ai_agent/agent_service/ui/`, no
-  build step, no extra process, no external requests. It combines Ask with fixed
+  redirects there): one static HTML/CSS/JS page, named Market Trace (D081), under `ai_agent/agent_service/ui/`, no
+  build step, no extra process, no external requests. It combines Ask and Explore with fixed
   Market and Data health views, plus an About page that explains the project. Each Ask
   request is independent. The newest 20 answers are saved in the browser's `localStorage`
   and listed under the question box after a reload; the server keeps none (D073). Cancel
   stops the page waiting, not the agent. The evidence can include checks, SQL, Trino stats, returned rows
   and caveats. Answers with two or
   more rows show them as a formatted table under the answer, plus one line or bar chart
-  when the model asks for one and the rows support it (D057). Model and data text
+  when the model asks for one and the rows support it (D057). A price line
+  can show matching 24h USD volume bars below it on the same dates (D077). A one-row answer
+  shows its values as large figures from that row, and SQL is laid out for reading; the one
+  font, Archivo, is bundled in `ui/fonts/` (D079). Model and data text
   is inserted as text, never parsed as HTML. Because a browser is now the intended
   client, the app rejects any request whose `Host` header is not loopback, so a page on
   another site cannot reach it by DNS rebinding (D049). A refusal caused by an outage
@@ -240,8 +243,27 @@ call moved from local Airflow to the cloud.
   days grouped into runs of one state, the latest day's row count per table, and the lag
   behind today's UTC date. Missing stretches are matched against a short list of known
   gaps with their decision or incident; anything else shows as unexplained (D055)
+- The **Explore** tab (`#demo` in links) reads two static files. `demo-recordings.json` holds five curated
+  Ask and evaluation responses with their original SQL and selected evidence.
+  `demo-prices.json` holds three fixed DuckDB query results. The browser calculates
+  returns and renders the charts locally. Explore never submits an Ask request.
+- The **standalone demo** uses a separate entry page in `ai_agent/public/`.
+  [The packager](../ai_agent/public_demo.py) copies a fixed list of static files,
+  including the chart code, the coin logos and the bundled font with their licences. It produces a folder and a
+  ZIP. Both work independently of the local UI, agent, export and warehouse.
+  Its tabs are Explore, Market, Ask and a short About. Market and Ask run the local app's own code
+  (`market.js`, `answer.js`, `tabs.js`) on saved copies made by
+  [the capture script](../ai_agent/public_snapshot.py). The only runtime data requests are for four
+  relative JSON files (D078, D084). It stores one
+  value in the browser: that the tour invitation was answered (D082).
+- Both pages offer a **guided tour** on the first visit and from the header. `ui/tour.js` is
+  shared; the steps are in `ui/local-tour.js` and `ai_agent/public/public-tour.js`. It points at
+  the live page and dims the rest, never submits anything and leaves the address unchanged
+  (D082, D083).
 - The **About** tab is static text plus three coverage figures from that same health
-  endpoint (`ui/about.js`), so it still explains the project when the data is unavailable
+  endpoint (`ui/about.js`), so it still explains the project when the data is unavailable.
+  Its story section is copied word for word in `ai_agent/public/index.html`; a test
+  compares the two
 
 #### Which Gold tables feed the UI
 
@@ -266,6 +288,7 @@ Expand Evidence for an answer's actual sources. The fixed views read four tables
   rows. It checks supported numerical paraphrases and caveats against that evidence
   and the executed SQL. If the explanation fails verification, the summary replaces
   it and the user keeps the evidence and any valid chart (D072, D073).
+  `summaries.py` writes the replacement for common result shapes (D085).
 - The agent writes an ordered local request trace to the gitignored
   `ai_agent/runtime/agent-trace.jsonl` by default (D043). In `full` mode it records the
   question, rendered prompts, structured model decisions and token usage, MCP arguments
@@ -314,6 +337,10 @@ Expand Evidence for an answer's actual sources. The fixed views read four tables
   not built yet
 - Skips when its write-only key isn't configured; once configured, a failure fails the run
 - Logic is pure and unit-tested in `dags/utils/gold_export.py`
+- The optional local reader in `ai_agent/gold_reader.py` follows one saved pointer
+  and loads the five Parquet files into an in-memory DuckDB catalog. It validates
+  paths, column names, row counts and latest dates before yielding a connection
+  to trusted offline code. The live MCP service continues to use Trino (D076).
 - See `docs/autonomous-daily-capture.md`
 
 ### Capture Sync - the orchestrator's `sync_captured_snapshots` task

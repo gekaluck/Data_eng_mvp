@@ -828,6 +828,108 @@ MCP `ENGINE_ERROR`, check the MCP process, Trino health, and `AI_MCP_URL`. Treat
 `BUDGET_EXCEEDED`, deadline exhaustion, column-shape mismatch, or critic failure as evidence
 to inspect—not as reasons to bypass the guardrail or raise limits for one question.
 
+### Preview and package the public demo
+
+From the repository root, use Python 3.11+ and a browser. No stack, API
+keys, DuckDB installation or new data capture is needed.
+
+```powershell
+python -m ai_agent.public_demo
+python -m http.server 8020 --bind 127.0.0.1 --directory ai_agent/runtime/public-demo
+```
+
+Open [the preview](http://127.0.0.1:8020/) and stop the foreground server
+with Ctrl+C. Links from this preview work only on your computer. For a blank
+page, check that you opened the HTTP URL and that the host serves JavaScript
+modules and all four JSON files from the same directory as `index.html`. If the page
+shows a system font, check that the host serves `fonts/archivo-latin.woff2` and
+that the page's security policy still has `font-src 'self'`.
+If the build reports unexpected files, inspect the output folder first.
+The builder refuses to mix other files into a directory intended for publication.
+
+**Before publishing**, review the questions, answers, SQL and rows in the four
+bundled JSON files and confirm display rights for the included CoinCap
+snapshots. The Market copy holds up to 180 days of prices for 20 coins. Visitors can download the files. The field checks cannot catch
+private text inside an otherwise valid answer. Use only the contents of
+`ai_agent/runtime/public-demo.zip` at the chosen static site path. Keep the
+parent runtime directory, credentials, captures and local app private.
+The build does not deploy anything.
+
+Test the example links on the host, especially `#demo?example=count22`
+(six unchanged) and Dec 21 (seven). Sharing needs HTTPS or localhost for
+clipboard access. The address bar also carries the selected example.
+The daily pipeline never updates a published page. To refresh the charts,
+follow the next section, review the changes, rebuild and publish separately.
+
+### Refresh the public Market copy or the recorded Ask answers
+
+Start the local app with its data stack running. Both commands use port 8010 unless you add `--port`.
+
+```powershell
+.\.venv\Scripts\python.exe -m ai_agent.public_snapshot market
+```
+
+This reads fixed views, takes about 20 seconds and is free. If it says the data changed during the
+capture, the pipeline finished a new day midway. Run it again.
+
+```powershell
+.\.venv\Scripts\python.exe -m ai_agent.public_snapshot ask
+```
+
+This sends **four paid questions**. Add `--only caps` (or `bitcoin`, `ranks`, `solana`) to record one.
+A refusal is never saved. Read each answer before committing, and don't edit its wording. The
+questions must match the starter questions in `ui/index.html`; a test compares them.
+
+Refresh both on the same day, so Market and Ask agree, then rebuild.
+
+### Change or retest the guided tour
+
+The invitation appears once per browser. To see it again, open a private window, or
+delete `market-trace.tour.local.v1` (local app) or `market-trace.tour.public.v1`
+(public demo) in the browser's storage tools. The **Tour** button always works.
+
+After changing the card's text or size, check the Bitcoin chart step at 320×640. The dash
+for Dec 3 must stay visible above the card.
+
+If a step points at a heading instead of a control, its target wasn't found. Either the
+view is still loading or offline, or the selector in `local-tour.js` or `public-tour.js`
+no longer matches the page. The public Explore steps depend on the selected example, so check
+Bitcoin, Seven biggest drops, Rank movers and both dates of the counting example.
+
+### Inspect a local Gold export and refresh the demo price studies
+
+Open [Explore](http://127.0.0.1:8010/ui/#demo) with the local app running. The
+bundled examples work without DuckDB or a model request. The date labels refer
+to saved snapshots. Updating the live warehouse leaves those examples intact.
+
+To inspect a local copy of D062, point the reader at the folder containing
+`latest.json` and `runs/<stamp>/`. That run needs `export.json` and all five
+Parquet files. The reader makes no S3 requests. Keep the full export and dbt
+artifacts outside the UI and version control.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r ai_agent/requirements-gold.txt
+$gold = 'ai_agent/runtime/local/gold-export'
+.\.venv\Scripts\python.exe -m ai_agent.gold_reader $gold
+# Optional. Review the three windows and their dates before committing.
+.\.venv\Scripts\python.exe -m ai_agent.demo_prices $gold ai_agent/agent_service/ui/demo-prices.json
+```
+
+If validation fails, check the pointer, run folder and file counts together.
+The comparison needs a shared start and end exactly 60 calendar days apart.
+SOL needs endpoints 30 days apart and BTC needs 45. An absent price endpoint stops generation before
+writing. A missing interior date breaks the corresponding chart line.
+
+If Ask shows price alone, check the chosen line and the visible columns.
+For example, `btc_price_usd` pairs with `btc_volume_usd_24hr`. Every row
+needs a price and at least one volume must be present. A dash under the
+line means that date has no volume. Check the [saved Bitcoin example](http://127.0.0.1:8010/ui/#demo?example=bitcoin)
+without sending a new question.
+
+The separate `demo-recordings.json` is hand-curated. Keep the original answer,
+SQL, dates and relevant rows. Exclude request identifiers, raw traces, auth
+errors and other private details. The live agent still uses MCP and Trino.
+
 ### Ask the agent from the local web UI
 
 Start MCP and the agent exactly as in the previous entry, then open
@@ -840,7 +942,8 @@ caveats, checks passed, SQL and Trino stats. A partial result is flagged above
 Evidence even when collapsed. Answers with two or more rows show a formatted
 table and sometimes a chart (D057). Open **Evidence → Original rows and columns**
 for the full returned column set, unrounded values and explicit `null` cells.
-Single rows appear directly in Evidence. Saved answers use the same layout.
+A one-row answer shows its values as large figures, with the raw row in
+Evidence (D079). Saved answers use the same layout.
 
 The newest 20 answers are saved in this browser and listed under **Earlier answers** after a
 reload; **Clear** deletes them (D073). Each question goes to the agent on its own, and the agent
@@ -851,7 +954,7 @@ its trace shows whether it did. The **Request** line at the end of Evidence has 
 
 First checks:
 
-- **"Can't reach the agent service"** under the title, or "Something went wrong" after
+- **"Can't reach the agent service"** in the page header, or "Something went wrong" after
   asking: the agent process isn't running or is on another port. Check Terminal 2, then
   `Invoke-RestMethod http://127.0.0.1:8010/health`.
 - **"The model service failed"** under a question: the Anthropic API call failed, and the
@@ -883,6 +986,7 @@ First checks:
   and `caveats_removed` distinguish the two actions. In a full trace, compare
   ANSWER's `verified_summary` input, its draft and the terminal response. A
   correct paraphrase outside the supported wording can still trigger this event.
+  If the summary only counts rows, no sentence in `summaries.py` fits those columns (D085).
   For missing rank headlines check the two dates and distinct identities, then
   inspect the before/after ranks or explicit signed change and the truncation flag.
   For a filtered top-N note, check the SQL ordering and limit. To replay the
