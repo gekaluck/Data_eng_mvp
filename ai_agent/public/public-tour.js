@@ -1,4 +1,5 @@
-// The standalone page's four steps. They follow whichever example is selected.
+// The public demo's six steps: every tab, then the SQL. The Explore steps follow whichever
+// example is selected. They open tabs and point; nothing is sent anywhere.
 
 import { rememberTour, tourHandled } from "./tour-memory.js";
 import { setUpTour, startTour, visible } from "./tour.js";
@@ -13,7 +14,8 @@ function pin(chart) {
   };
 }
 
-function openSql(evidence) {
+function openEvidence(query) {
+  const evidence = query.closest("details");
   if (evidence.open) return null;
   evidence.open = true;
   return () => { evidence.open = false; };
@@ -25,37 +27,22 @@ const CHART_TEXT = {
   bars: "The longest bar is the biggest drop. Point at any bar to see which coin it is.",
 };
 
-const unloaded = () => ({
-  node: visible(".demo-answer"),
-  text: "When the saved examples load, the answer and its data appear here.",
-});
-
-const steps = [
+const steps = (openView) => [
   {
-    kicker: "The questions", icon: "list",
-    title: "Choose a question", sides: ["right", "below"], end: true,
+    kicker: "Explore", icon: "list",
+    title: "Start with a saved question", sides: ["right", "below"], end: true,
+    enter: () => openView("demo"),
     // The list on a wide screen, the picker on a phone.
     find: () => ({
       anchor: visible(".demo-list"), // beside the list's lower end, clear of the question
       node: visible(".demo-list [aria-current]") ?? visible(".demo-picker") ?? visible(".demo-answer"),
-      text: "Pick a saved question. Each example keeps the dates and results from the original analysis.",
+      text: "Each example keeps the dates, chart and SQL from the original analysis. Pick any of them.",
     }),
   },
   {
-    kicker: "The answer", icon: "answer",
-    title: "Read the answer",
-    find() {
-      const node = visible(".demo-lead");
-      if (!node) return unloaded();
-      const dated = "Check the dates first. These numbers describe that period, even if you open the link later.";
-      const counted = "Check the end date first. The count describes the 45 days before it, even if you open the link later.";
-      const recorded = "This is the answer as it was first given. The line under it says when it was recorded.";
-      return { node, text: visible(".demo-dates") ? counted : visible(".demo-period") ? dated : recorded };
-    },
-  },
-  {
-    kicker: "The data", icon: "chart",
-    title: "Inspect a value", next: "Show SQL",
+    kicker: "Explore", icon: "chart",
+    title: "Inspect a value", next: "Next: Market",
+    enter: () => openView("demo"),
     find() {
       const dates = visible(".demo-dates");
       if (dates) {
@@ -68,29 +55,59 @@ const steps = [
       if (chart) return { node: chart, text: CHART_TEXT[chart.dataset.kind], show: pin, corner: "left" };
       const row = visible(".demo-body tbody tr");
       if (row) return { node: row, text: "Each row came back from the query. Compare this one with the answer above." };
-      return unloaded();
+      return { node: visible(".demo-answer"), text: "When the saved examples load, the answer and its data appear here." };
     },
   },
   {
-    kicker: "The SQL", icon: "code",
-    title: "Check the evidence",
+    kicker: "Market", icon: "bars",
+    title: "Compare coins", next: "Next: Ask", sides: ["below", "left", "above"],
+    enter: () => openView("market"),
     find() {
-      const node = visible(".demo-answer .evidence");
-      if (!node) return unloaded();
-      return {
-        node, show: openSql, from: visible(".demo-body .table-twin"),
-        text: visible(".demo-body .table-twin")
-          ? "“Show table” above lists the values behind the answer. This is the SQL used to retrieve the data."
-          : "The table above shows the values behind the answer. This is the SQL used to retrieve the data.",
-      };
+      const node = visible("#market .window-head .segmented");
+      return node
+        ? { node, text: "Switch the period and the charts below follow. Select any coin to see its price history." }
+        : { node: visible("#market h2"), text: "This page compares 20 coins on the latest day and over a period you choose." };
     },
+  },
+  {
+    kicker: "Ask", icon: "ask",
+    title: "See how Ask answers", next: "Show SQL",
+    enter: () => openView("ask"),
+    find: () => ({
+      node: visible(".ask-questions a") ? visible(".ask-questions") : visible("#ask h2"),
+      text: "The full app takes any question in plain English. Pick one of these to see the answer it gave.",
+    }),
+  },
+  {
+    kicker: "Ask", icon: "code",
+    title: "Check the SQL", next: "Next: About",
+    enter: () => openView("ask"),
+    find() {
+      // Evidence is closed at first, so the query has no size until openEvidence runs.
+      const query = document.querySelector("#ask .evidence .query");
+      return query
+        ? { node: query, show: openEvidence, text: "This is the SQL that ran. The checks it passed are above it, and the rows it returned are below." }
+        : { node: visible("#ask .entry"), text: "Every answer comes with its SQL and the rows it returned." };
+    },
+  },
+  {
+    kicker: "About", icon: "story",
+    title: "Why I built it",
+    enter: () => openView("about"),
+    find: () => ({
+      node: visible("#about .story table"),
+      text: "See why I moved collection off my laptop and what happened the next time I took a break.",
+    }),
   },
 ];
 
-setUpTour({
-  invitation: "See how to read a chart and check the numbers behind it.",
-  handled: tourHandled, remember: rememberTour,
-  start: (opener) => startTour({
-    steps, opener, keeps: ".demo-list a, .demo-dates a, .demo-picker select",
-  }),
-});
+export function setUpPublicTour({ openView, home, reroute }) {
+  setUpTour({
+    invitation: "See the charts, how Ask answers and how to check the numbers.",
+    handled: tourHandled, remember: rememberTour,
+    start: (opener) => startTour({
+      steps: steps(openView), opener, home, reroute,
+      keeps: ".demo-list a, .demo-dates a, .demo-picker select, .ask-questions a",
+    }),
+  });
+}

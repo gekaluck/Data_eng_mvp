@@ -2,12 +2,12 @@
 // "Latest day" never changes with the window, and "Change over time" holds the window
 // picker and everything that follows it.
 import { lineChart } from "./charts.js";
-import { dataTable, el, fetchJson, panel, records, skeleton, tableTwin } from "./dom.js";
+import { dataTable, el, panel, records, skeleton, tableTwin } from "./dom.js";
 import { longDate, money, shortDate } from "./format.js";
 import {
   assetColor, assetIcon, breakdown, capChange, changeLabel, changes, isStable, matchingCoins, periodStart, priceSummary, sortRows, volumeChange,
 } from "./market-data.js";
-import { commentary } from "./overview.js";
+import { commentary, loadCoin, loadMarket } from "./market-source.js";
 
 const root = document.getElementById("market");
 const panels = root.querySelector(".panels");
@@ -117,7 +117,7 @@ async function load(days) {
   statusLine.textContent = "Loading snapshots…";
   delete statusLine.dataset.state;
   try {
-    const market = await fetchJson(`/v1/views/market?window=${days}`);
+    const market = await loadMarket(days);
     if (request !== marketRequest) return;
     state.market = market;
     const latest = records(market.latest);
@@ -471,7 +471,7 @@ function priceHistory(market, coin) {
     content.classList.add("refreshing");
     content.setAttribute("aria-busy", "true");
     try {
-      const view = await fetchJson(`/v1/views/coin?coin=${encodeURIComponent(coin.coin_id)}&window=${days}`);
+      const view = await loadCoin(coin.coin_id, days);
       if (request !== coinRequest) return;
       drawHistory(content, market, coin, days, records(view.trend));
     } catch (error) {

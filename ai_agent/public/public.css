@@ -1,9 +1,7 @@
 /* Only what the standalone page adds. Surfaces, type and the examples come from
    styles.css and demo.css, so the two entry points stay alike (D081). */
-.masthead { justify-content: space-between; }
-.masthead nav { display: flex; align-items: center; gap: 1.75rem; white-space: nowrap; }
-.masthead a { padding: 0.65rem 0; color: var(--ink); font-size: 0.9375rem; text-decoration: none; }
-.masthead a:hover { color: var(--blue); text-decoration: underline; text-underline-offset: 0.25em; }
+.repo { margin-left: 1.25rem; padding: 0.65rem 0; color: var(--ink); font-size: 0.9375rem; text-decoration: none; white-space: nowrap; }
+.repo:hover { color: var(--blue); text-decoration: underline; text-underline-offset: 0.25em; }
 .intro {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 0.5rem 1rem; margin: 0 0 1.25rem;
@@ -17,23 +15,24 @@
 }
 #share:hover { border-color: var(--blue); }
 .history-note { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.8125rem; }
-#about { display: grid; gap: var(--space); margin-top: 2.5rem; }
-/* market.css holds these for the local app and isn't packaged. */
-.chart-key { display: flex; gap: 1rem; color: var(--muted); font-size: 0.8125rem; }
-.chart-key span { display: inline-flex; align-items: center; gap: 0.375rem; }
-.chart-key span::before { content: ""; width: 20px; border-top: 3px solid var(--asset); }
-.chart-key .rolling::before { border-top: 2px dashed #344568; }
+/* The recorded questions stand where the local app has its question box. */
+#ask .composer h2 { margin: 0; font-size: 1.375rem; line-height: 1.35; }
+#ask .composer .ask-note { margin: 0.25rem 0 0.875rem; max-width: 75ch; font-size: 0.875rem; }
+.ask-questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.ask-questions a {
+  padding: 0.625rem 0.875rem; border: 1px solid var(--rule); border-radius: 4px;
+  color: var(--ink); font-size: 0.9375rem; line-height: 1.4; text-decoration: none;
+}
+.ask-questions a:hover { border-color: var(--blue); }
+.ask-questions a[aria-current] { background: var(--blue); border-color: var(--blue); color: white; }
+/* Only the live service writes commentary. */
+[data-part="commentary"]:empty { display: none; }
 footer { padding: 0 0 1.5rem; color: var(--muted); font-size: 0.875rem; }
 @media (max-width: 48rem) {
-  .masthead { flex-wrap: nowrap; padding-top: 0; min-height: 3.5rem; }
-  .masthead nav { gap: 1.125rem; }
   .intro { margin-bottom: 0.75rem; }
   .intro h2 { font-size: 1.5rem; }
   #share { padding: 0; border: 0; background: none; color: var(--blue); }
-}
-@media (max-width: 26rem) { .wide { display: none; } }
-@media (max-width: 22rem) {
-  .masthead { gap: 0.75rem; }
-  .masthead nav { gap: 0.75rem; }
-  .masthead a span[aria-hidden] { display: none; }
+  .ask-questions { grid-template-columns: minmax(0, 1fr); }
+  .repo { margin-left: 0.5rem; }
+  .tabs + #tour-button { margin-left: auto; }
 }

@@ -841,15 +841,15 @@ python -m http.server 8020 --bind 127.0.0.1 --directory ai_agent/runtime/public-
 Open [the preview](http://127.0.0.1:8020/) and stop the foreground server
 with Ctrl+C. Links from this preview work only on your computer. For a blank
 page, check that you opened the HTTP URL and that the host serves JavaScript
-modules and both JSON files from the same directory as `index.html`. If the page
+modules and all four JSON files from the same directory as `index.html`. If the page
 shows a system font, check that the host serves `fonts/archivo-latin.woff2` and
 that the page's security policy still has `font-src 'self'`.
 If the build reports unexpected files, inspect the output folder first.
 The builder refuses to mix other files into a directory intended for publication.
 
-**Before publishing**, review the questions, answers, SQL and rows in both
+**Before publishing**, review the questions, answers, SQL and rows in the four
 bundled JSON files and confirm display rights for the included CoinCap
-snapshots. Visitors can download the files. The field checks cannot catch
+snapshots. The Market copy holds up to 180 days of prices for 20 coins. Visitors can download the files. The field checks cannot catch
 private text inside an otherwise valid answer. Use only the contents of
 `ai_agent/runtime/public-demo.zip` at the chosen static site path. Keep the
 parent runtime directory, credentials, captures and local app private.
@@ -860,6 +860,27 @@ Test the example links on the host, especially `#demo?example=count22`
 clipboard access. The address bar also carries the selected example.
 The daily pipeline never updates a published page. To refresh the charts,
 follow the next section, review the changes, rebuild and publish separately.
+
+### Refresh the public Market copy or the recorded Ask answers
+
+Start the local app with its data stack running. Both commands use port 8010 unless you add `--port`.
+
+```powershell
+.\.venv\Scripts\python.exe -m ai_agent.public_snapshot market
+```
+
+This reads fixed views, takes about 20 seconds and is free. If it says the data changed during the
+capture, the pipeline finished a new day midway. Run it again.
+
+```powershell
+.\.venv\Scripts\python.exe -m ai_agent.public_snapshot ask
+```
+
+This sends **four paid questions**. Add `--only caps` (or `bitcoin`, `ranks`, `solana`) to record one.
+A refusal is never saved. Read each answer before committing, and don't edit its wording. The
+questions must match the starter questions in `ui/index.html`; a test compares them.
+
+Refresh both on the same day, so Market and Ask agree, then rebuild.
 
 ### Change or retest the guided tour
 
@@ -872,7 +893,7 @@ for Dec 3 must stay visible above the card.
 
 If a step points at a heading instead of a control, its target wasn't found. Either the
 view is still loading or offline, or the selector in `local-tour.js` or `public-tour.js`
-no longer matches the page. The public steps depend on the selected example, so check
+no longer matches the page. The public Explore steps depend on the selected example, so check
 Bitcoin, Seven biggest drops, Rank movers and both dates of the counting example.
 
 ### Inspect a local Gold export and refresh the demo price studies

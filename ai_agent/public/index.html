@@ -5,48 +5,128 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="Market Trace is a set of saved crypto market studies. See each answer, the data behind it and the SQL.">
-  <title>Market Trace · Crypto market studies</title>
+  <meta name="description" content="Explore crypto market charts, read answers recorded from an AI agent, and check the rows and SQL behind them.">
+  <title>Market Trace · Crypto market data</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="market.css">
   <link rel="stylesheet" href="demo.css">
   <link rel="stylesheet" href="tour.css">
   <link rel="stylesheet" href="public.css">
   <script type="module" src="public.js"></script>
-  <script type="module" src="public-tour.js"></script>
 </head>
 <body>
-  <div class="page">
+  <div class="page" id="page" data-view="demo">
     <header class="masthead">
       <h1>Market Trace</h1>
-      <nav aria-label="Page">
-      <button type="button" id="tour-button" hidden>Tour</button>
-      <a href="#about" id="about-link">About<span class="wide"> this project</span></a>
-      <a href="https://github.com/gekaluck/Data_eng_mvp">GitHub <span aria-hidden="true">↗</span></a>
+      <nav class="tabs" aria-label="Views">
+        <a href="#demo" data-tab="demo">Explore</a>
+        <a href="#market" data-tab="market">Market</a>
+        <a href="#ask" data-tab="ask">Ask</a>
+        <a href="#about" data-tab="about">About</a>
       </nav>
+      <button type="button" id="tour-button" hidden>Tour</button>
+      <a class="repo" href="https://github.com/gekaluck/Data_eng_mvp">GitHub <span aria-hidden="true">↗</span></a>
     </header>
-    <main id="demo">
-      <div class="intro">
-        <div>
-          <h2>Explore crypto markets</h2>
-          <p>Choose a saved question to see the answer, the underlying data and the SQL.</p>
+    <main>
+      <section class="view" id="demo" aria-label="Explore">
+        <div class="intro">
+          <div>
+            <h2>Explore crypto markets</h2>
+            <p>Choose a saved question to see the answer, the underlying data and the SQL.</p>
+          </div>
+          <button type="button" id="share" aria-live="polite" hidden>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M10 13a5 5 0 0 0 7 .2l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 11a5 5 0 0 0-7-.2l-3 3a5 5 0 0 0 7 7l1.5-1.5"/>
+            </svg><span>Copy example link</span>
+          </button>
         </div>
-        <button type="button" id="share" aria-live="polite" hidden>
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path d="M10 13a5 5 0 0 0 7 .2l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 11a5 5 0 0 0-7-.2l-3 3a5 5 0 0 0 7 7l1.5-1.5"/>
-          </svg><span>Copy example link</span>
-        </button>
-      </div>
-      <noscript>Enable JavaScript to explore these saved examples.</noscript>
-      <div class="demo-layout">
-        <nav class="demo-list panel" aria-label="Saved questions"></nav>
-        <label class="demo-picker">Question <select></select></label>
-        <article class="demo-answer panel" aria-live="polite" aria-atomic="true">
-          <p class="note">Loading saved examples…</p>
+        <noscript>Enable JavaScript to explore these saved examples.</noscript>
+        <div class="demo-layout">
+          <nav class="demo-list panel" aria-label="Saved questions"></nav>
+          <label class="demo-picker">Question <select></select></label>
+          <article class="demo-answer panel" aria-live="polite" aria-atomic="true">
+            <p class="note">Loading saved examples…</p>
+          </article>
+        </div>
+        <p class="history-note">Results are historical and keep their original dates. Browsing runs no live queries or AI requests.</p>
+      </section>
+
+      <!-- market:start. The same markup is in public/index.html and agent_service/ui/index.html; a test compares them. -->
+      <section class="view" id="market" aria-label="Market" hidden>
+        <div class="filters">
+          <div>
+            <h2>Market overview</h2>
+            <p class="market-status view-status" role="status"></p>
+          </div>
+          <button type="button" class="find-coin" disabled>
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+            </svg>Find coin
+          </button>
+        </div>
+        <div class="market-loading" hidden></div>
+        <button type="button" class="retry-question market-retry" hidden>Try again</button>
+        <!-- The window picker sits inside the one section it controls (D068). -->
+        <div class="panels" hidden>
+          <section class="market-section" aria-labelledby="latest-heading">
+            <div class="section-head">
+              <div>
+                <h2 id="latest-heading">Latest day</h2>
+                <p class="section-note" data-note="latest"></p>
+              </div>
+            </div>
+            <div class="section-body" data-part="latest"></div>
+          </section>
+          <section class="market-section windowed" aria-labelledby="window-heading">
+            <div class="section-head window-head">
+              <div>
+                <h2 id="window-heading">Change over time</h2>
+                <p class="section-note" data-note="window"></p>
+              </div>
+              <div class="segmented" role="group" aria-label="Window">
+                <button type="button" data-window="1" aria-pressed="false">1 day</button>
+                <button type="button" data-window="14" aria-pressed="true">14 days</button>
+                <button type="button" data-window="60" aria-pressed="false">60 days</button>
+                <button type="button" data-window="180" aria-pressed="false">180 days</button>
+              </div>
+            </div>
+            <div class="section-body" data-part="window"></div>
+          </section>
+          <div data-part="coins"></div>
+          <div data-part="commentary"></div>
+        </div>
+        <dialog class="coin-detail" aria-labelledby="coin-heading">
+          <div class="drawer-head">
+            <h2 id="coin-heading">Coin details</h2>
+            <select id="coin" aria-label="Select a coin"></select>
+            <button type="button" class="close-detail" aria-label="Close coin details" autofocus>×</button>
+          </div>
+          <div class="coin-body" aria-live="polite"></div>
+        </dialog>
+        <p class="source-note">Prices, cap and volume from <code>daily_snapshot</code>, averages from <code>weekly_roll_avg</code>, rank moves from <code>mc_rank_change</code></p>
+      </section>
+      <!-- market:end -->
+
+      <section class="view" id="ask" aria-label="Ask" hidden>
+        <div class="composer">
+          <h2>Ask about the data</h2>
+          <p class="ask-note">In the full app you type a question, and an AI agent writes the SQL and answers from the rows. This demo replays four recorded answers, so you can’t ask your own here.</p>
+          <nav class="ask-questions" aria-label="Recorded questions"></nav>
+        </div>
+        <article class="entry" aria-live="polite">
+          <h3 class="question"></h3>
+          <div class="reply"><p class="note">Loading recorded answers…</p></div>
         </article>
-      </div>
-      <p class="history-note">Results are historical and keep their original dates. Browsing runs no live queries or AI requests.</p>
-      <div id="about">
+        <aside class="sources" aria-label="What the agent can answer">
+          <h2>What the agent can answer</h2>
+          <p>Questions about daily prices, market caps, trading volume and ranks, with recent averages and rank changes.</p>
+          <p class="panel-note">It reads five tested tables and declines when they can’t support an answer.</p>
+        </aside>
+      </section>
+
+      <section class="view" id="about" aria-label="About" hidden>
+        <div class="panels">
         <!-- story:start. The same text is in public/index.html and agent_service/ui/index.html; a test compares them. -->
         <section class="panel story" aria-labelledby="story-title">
           <div class="story-text">
@@ -86,15 +166,15 @@
           </div>
         </section>
         <!-- story:end -->
-        <section class="panel how" aria-labelledby="method-title">
-          <h2 id="method-title">Where the answers come from</h2>
-          <p>A scheduled cloud job captures a CoinCap snapshot each day. Airflow then runs Spark and dbt to build tested tables, and checks compare the two results.</p>
-          <p>The price studies are calculated from a saved copy of those tables with DuckDB. The recorded answers come from earlier AI sessions and evaluation runs, which queried the tables through Trino. This page only replays them.</p>
+        <section class="panel how" aria-labelledby="demo-title">
+          <h2 id="demo-title">About this demo</h2>
+          <p>Everything here is a saved copy. The full app runs on my computer, where the data updates daily and Ask takes any question.</p>
           <p>Read <a href="https://github.com/gekaluck/Data_eng_mvp/blob/main/docs/journey.md">the full story</a> or <a href="https://github.com/gekaluck/Data_eng_mvp/blob/main/docs/architecture.md">how it’s built</a>.</p>
         </section>
-      </div>
+        </div>
+      </section>
     </main>
-    <footer>Historical data from <a href="https://coincap.io/">CoinCap</a>. Dates are in UTC.</footer>
+    <footer>A saved copy of data from <a href="https://coincap.io/">CoinCap</a>. It doesn’t update. Dates are in UTC.</footer>
   </div>
 </body>
 </html>

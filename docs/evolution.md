@@ -610,3 +610,7 @@ The interface also needed a name and a reason to exist. "Crypto lakehouse" descr
 built, which means little to someone who just opened it, so the page is now called Market Trace.
 The About page had listed six pipeline steps. The part worth remembering is simpler. I left twice.
 The first time the data stopped with me, and the second time it didn't (D081).
+
+The public demo went too far in the safe direction. It only showed saved examples, so a visitor would
+never know there was a Market page or that Ask existed. I decided to show the whole tool from saved
+copies, with recorded answers in Ask, and leave live questions for later (D084).

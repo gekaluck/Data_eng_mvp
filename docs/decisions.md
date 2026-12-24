@@ -3209,3 +3209,32 @@ look follows an onboarding card I already liked.
 card otherwise covered the volume dash that the step describes.
 
 **Revisit if**: visitors read the dimmed page as disabled.
+
+---
+
+## D084 — Show the whole tool in the public demo, from saved copies
+
+**2026-12-24** · Supersedes D078's examples-only scope. Its other rules stand: a separate entry page,
+an explicit list of files, no login, no live calls and no automatic publishing. Also replaces the
+four public tour steps in D082.
+
+The public page only had saved examples. A visitor could not tell that the project has a Market page
+or an Ask page, and the tour never mentioned them. It now has four tabs: Explore, Market, Ask and a
+short About. Data health and the detailed About sections stay local.
+
+- **Market is the real page on a dated copy.** `market.js` gets its data from `market-source.js`. Each
+  app has its own file with that name: one asks the service, the other reads
+  `market-snapshot.json` (about 160 KB, 20 coins, 180 days). Commentary is left out because the service
+  writes it on request.
+- **Ask replays four recorded answers.** They are the local page's starter questions, each asked once in
+  Fast mode and drawn by the same code (`answer.js`). A list of questions replaces the box, because a box
+  that can't be typed in looks broken.
+- **Recordings are kept word for word.** Some use the plain fallback sentence from D072, such as "The
+  table shows 5 rows." To improve one, improve the agent and record it again.
+- **Identifiers stay out.** The capture drops request and model IDs, and the build rejects unknown fields.
+
+**Alternatives considered**: live questions, which need a host, sign-in and spending limits (D062 is the
+first step); screenshots of the other tabs, which can't be explored; a second copy of the Market code,
+which would drift.
+
+**Revisit if**: a hosted agent exists with limits on access, use and cost.

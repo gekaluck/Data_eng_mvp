@@ -249,9 +249,12 @@ call moved from local Airflow to the cloud.
   returns and renders the charts locally. Explore never submits an Ask request.
 - The **standalone demo** uses a separate entry page in `ai_agent/public/`.
   [The packager](../ai_agent/public_demo.py) copies a fixed list of static files,
-  including the same two JSON files, the chart code, and the bundled font with its licence. It produces a folder and a
+  including the chart code, the coin logos and the bundled font with their licences. It produces a folder and a
   ZIP. Both work independently of the local UI, agent, export and warehouse.
-  The only runtime data requests are for the two relative JSON paths (D078). It stores one
+  Its tabs are Explore, Market, Ask and a short About. Market and Ask run the local app's own code
+  (`market.js`, `answer.js`, `tabs.js`) on saved copies made by
+  [the capture script](../ai_agent/public_snapshot.py). The only runtime data requests are for four
+  relative JSON files (D078, D084). It stores one
   value in the browser: that the tour invitation was answered (D082).
 - Both pages offer a **guided tour** on the first visit and from the header. `ui/tour.js` is
   shared; the steps are in `ui/local-tour.js` and `ai_agent/public/public-tour.js`. It points at
