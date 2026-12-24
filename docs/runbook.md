@@ -986,6 +986,7 @@ First checks:
   and `caveats_removed` distinguish the two actions. In a full trace, compare
   ANSWER's `verified_summary` input, its draft and the terminal response. A
   correct paraphrase outside the supported wording can still trigger this event.
+  If the summary only counts rows, no sentence in `summaries.py` fits those columns (D085).
   For missing rank headlines check the two dates and distinct identities, then
   inspect the before/after ranks or explicit signed change and the truncation flag.
   For a filtered top-N note, check the SQL ordering and limit. To replay the

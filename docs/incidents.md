@@ -1459,3 +1459,17 @@ the expanded counting query to Bitcoin preserved the previous scroll
 position. The question was above the screen. The standalone page now
 brings the example controls into view when they are above the viewport.
 Verified by switching from the open SQL back to the Bitcoin chart.
+
+## I58 — Correct tables under answers that said almost nothing
+
+**2026-12-24** · Fixed (D085). While recording four answers for the public demo, Ask returned "The table
+shows 5 rows." for the five largest coins and "The first of 14 rows shows..." for Bitcoin's price. The rows
+and SQL were right. The check had replaced drafts it couldn't verify, and had no better sentence for
+those shapes.
+
+One of the drafts was wrong. It said Bitcoin had 8 down days and 6 up days. The 14 rows have 10 and 4.
+A second recording showed that column names vary: the 7-snapshot averages came back under new names and
+lost their dollar signs, so units are now read from the words in a name.
+
+**Lesson**: a safe fallback still has to answer the question. Read it as a visitor would, and don't loosen
+the check to get nicer wording.

@@ -3238,3 +3238,27 @@ first step); screenshots of the other tabs, which can't be explored; a second co
 which would drift.
 
 **Revisit if**: a hosted agent exists with limits on access, use and cost.
+
+---
+
+## D085 — Write a real sentence for the result shapes Ask returns most
+
+**2026-12-24** · Extends D072. Accepted for `agent-loop-v9` and `grader-v9` (I58).
+
+When a draft can't be verified, Ask shows a summary computed from the rows. For most multi-row
+results that was "The table shows 5 rows." `summaries.py` now covers three more shapes: one coin's
+prices over time, coins listed by market cap rank, and rank changes over a stated number of days.
+One-row answers name the coin and date first and use rounded, labeled values.
+
+- **The check on drafts is unchanged.** It accepts the same wording as before.
+- **Doubt means the generic sentence.** Repeated dates, a missing price, a previous price that disagrees
+  with the day before, or a rank column with an unclear sign all fall back.
+- **Rounding keeps what matters.** Prices from $1 to $10 keep up to four decimals and smaller ones four
+  significant digits, so a stablecoin at $1.0002 doesn't read as $1.00. Evidence keeps the exact values.
+- **Units come from column names**, because the model renames columns between runs.
+
+**Alternatives considered**: accepting more of the model's wording, which would have needed a rule for
+every phrasing and might have let a wrong count through (I58); asking the model to try again, which costs
+another call and has no independent check.
+
+**Revisit if**: a common question still ends in "The table shows N rows." Add a tested sentence for it.

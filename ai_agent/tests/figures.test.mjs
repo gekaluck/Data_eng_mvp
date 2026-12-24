@@ -65,3 +65,8 @@ test("ids, flags, nulls and multi-row results give no headline figures", () => {
   assert.deepEqual(headlineFigures(["price_usd", "coin_rank"], [[1, 3]], { columns: ["coin_rank"] }),
     [{ label: "Coin rank", value: "3", tone: null }]);
 });
+
+test("the 7-snapshot averages get readable labels", () => {
+  const figures = headlineFigures(["wkly_roll_avg_price", "roll_avg_volume_7_snapshots"], [[58.6199, 2035588775.2]]);
+  assert.deepEqual(figures.map((figure) => figure.label), ["7-snapshot average price", "7-snapshot average volume"]);
+});

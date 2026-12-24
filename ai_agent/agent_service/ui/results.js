@@ -186,7 +186,12 @@ function plainNumber(value) {
   return value.toLocaleString("en-US", { maximumFractionDigits: Math.abs(value) < 1 ? 6 : 2 });
 }
 
+// The rolling average has several names, because the model may rename the column.
+const ROLLING = /(?:wkly|weekly).*roll.*avg|roll.*avg.*7_snapshot|7_snapshot.*avg/i;
+
 function header(name) {
+  const average = ROLLING.test(name) && /price|volume/i.exec(name);
+  if (average) return `7-snapshot average ${average[0].toLowerCase()}`;
   const words = String(name)
     .split("_")
     .map((word) => (word === "pct" ? "%" : word === "usd" ? "(USD)" : word));

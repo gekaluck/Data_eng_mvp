@@ -288,6 +288,7 @@ Expand Evidence for an answer's actual sources. The fixed views read four tables
   rows. It checks supported numerical paraphrases and caveats against that evidence
   and the executed SQL. If the explanation fails verification, the summary replaces
   it and the user keeps the evidence and any valid chart (D072, D073).
+  `summaries.py` writes the replacement for common result shapes (D085).
 - The agent writes an ordered local request trace to the gitignored
   `ai_agent/runtime/agent-trace.jsonl` by default (D043). In `full` mode it records the
   question, rendered prompts, structured model decisions and token usage, MCP arguments
