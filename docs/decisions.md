@@ -3185,3 +3185,27 @@ storage but nags returning visitors.
 
 **Revisit if**: the steps no longer fit in about 30 seconds, or visitors skip the tour and still
 can't find the SQL.
+
+---
+
+## D083 — Give the tour a card and dim the page around what it explains
+
+**2026-12-24** · Extends D082, which still governs steps, storage and the address.
+
+The first tour callout was a plain bordered box, on a page made of bordered boxes. It is now a card
+with a coloured header, an icon and step count, a close button, progress dots, then Back and Next. The
+look follows an onboarding card I already liked.
+
+- **Still a tour of the real page.** A centred card would only describe the app. This one stays
+  beside the control, and the page dims around it.
+- **Everything the step mentions stays lit.** The count and its two dates, or the SQL and "Show table",
+  share one lit box. It stops at the pinned header.
+- **The dimming is only a shadow.** Clicks pass through, so a visitor can still switch dates or
+  examples during the tour. That is why the card isn't a modal dialog.
+- **Arrow keys change steps only while focus is in the card.** Charts and the question box need their
+  own arrow keys.
+
+**Cost**: the card is about 70px taller. On short phones the dots are hidden, because the
+card otherwise covered the volume dash that the step describes.
+
+**Revisit if**: visitors read the dimmed page as disabled.

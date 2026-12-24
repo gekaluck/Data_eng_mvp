@@ -255,7 +255,8 @@ call moved from local Airflow to the cloud.
   value in the browser: that the tour invitation was answered (D082).
 - Both pages offer a **guided tour** on the first visit and from the header. `ui/tour.js` is
   shared; the steps are in `ui/local-tour.js` and `ai_agent/public/public-tour.js`. It points at
-  the live page, never submits anything and leaves the address unchanged (D082).
+  the live page and dims the rest, never submits anything and leaves the address unchanged
+  (D082, D083).
 - The **About** tab is static text plus three coverage figures from that same health
   endpoint (`ui/about.js`), so it still explains the project when the data is unavailable.
   Its story section is copied word for word in `ai_agent/public/index.html`; a test

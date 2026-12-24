@@ -12,6 +12,7 @@ function loadedOr(selector, heading, text, waiting) {
 
 const steps = (openView) => [
   {
+    kicker: "Ask", icon: "ask",
     title: "Ask a question", next: "Next: Explore",
     enter: () => openView("ask"),
     find: () => ({
@@ -20,6 +21,7 @@ const steps = (openView) => [
     }),
   },
   {
+    kicker: "Explore", icon: "list",
     title: "Explore saved answers", next: "Next: Market",
     enter: () => openView("demo"),
     find: () => loadedOr("#demo .demo-lead", "#demo h2",
@@ -27,6 +29,7 @@ const steps = (openView) => [
       "Saved answers appear here, each with its chart or rows and the SQL behind it."),
   },
   {
+    kicker: "Market", icon: "bars",
     title: "Compare coins", next: "Next: Data health", sides: ["below", "left", "above"],
     enter: () => openView("market"),
     find: () => loadedOr("#market .window-head .segmented", "#market h2",
@@ -34,6 +37,7 @@ const steps = (openView) => [
       "When data is available, this page compares coins on the latest day and over a period you choose."),
   },
   {
+    kicker: "Data health", icon: "calendar",
     title: "Check for missing days", next: "Next: About", sides: ["right", "below", "above", "left"],
     enter: () => openView("health"),
     find: () => loadedOr("#health .calendar-panel", "#health h2",
@@ -41,6 +45,7 @@ const steps = (openView) => [
       "When data is available, a calendar here shows missing days."),
   },
   {
+    kicker: "About", icon: "story",
     title: "Why it works this way",
     enter: () => openView("about"),
     find: () => ({

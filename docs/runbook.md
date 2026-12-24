@@ -867,6 +867,9 @@ The invitation appears once per browser. To see it again, open a private window,
 delete `market-trace.tour.local.v1` (local app) or `market-trace.tour.public.v1`
 (public demo) in the browser's storage tools. The **Tour** button always works.
 
+After changing the card's text or size, check the Bitcoin chart step at 320×640. The dash
+for Dec 3 must stay visible above the card.
+
 If a step points at a heading instead of a control, its target wasn't found. Either the
 view is still loading or offline, or the selector in `local-tour.js` or `public-tour.js`
 no longer matches the page. The public steps depend on the selected example, so check

@@ -1,22 +1,48 @@
-// The guided tour: one callout that points at the real page (D082). Each entry point brings
-// its own steps, so this file knows nothing about views, storage or the local service.
+// The guided tour: one card that points at the real page, which dims around the control being
+// explained (D082, D083). Each entry point brings its own steps, so this file knows nothing
+// about views, storage or the local service.
 //
-// A step is { title, next, sides, end, enter(), find() }:
+// A step is { kicker, icon, title, next, sides, end, enter(), find() }:
+//   kicker   where on the page this is, in the card's header beside one of the ICONS
 //   enter()  optional, runs when the step starts, e.g. to show a tab
 //   find()   returns { node, text, show(node) } for what is on the page right now. It runs
 //            every frame, so a slow view or a redrawn chart is picked up when it appears.
 //            show() makes a temporary change and returns the function that undoes it.
-//            "anchor" is what the callout sits beside, when that isn't the outlined node.
+//            "anchor" is what the callout sits beside, when that isn't the node itself.
 //            "corner" is where the callout goes when no side has room: "left", or right.
 //            "from" is something above the node that the text mentions, kept in view too.
+//            All three stay lit while the rest of the page is dimmed.
 //   sides    where the callout may sit, best first; "end" lines it up with the target's bottom
 
 import { el } from "./dom.js";
 
-const GAP = 12;
+const GAP = 16; // includes the 8px the highlight reaches past its target
 const EDGE = 8;
 const PHONE = "(max-width: 48rem)";
 const FOCUSABLE = 'a[href], button:not(:disabled), select, textarea, input, summary, [tabindex="0"]';
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const ICONS = {
+  ask: "M4 5h16v11h-9l-5 4v-4H4z",
+  list: "M4 6h2M10 6h10M4 12h2M10 12h10M4 18h2M10 18h10",
+  answer: "M5 13l4.5 4.5L19 7",
+  chart: "M3 17l6-6 4 4 8-9",
+  bars: "M5 20v-9M12 20V4M19 20v-6",
+  calendar: "M4 6h16v14H4zM4 11h16M8 3v5M16 3v5",
+  code: "M8 7l-5 5 5 5M16 7l5 5-5 5",
+  story: "M12 7v13M12 7C10 5 7 4 3 4v13c4 0 7 1 9 3 2-2 5-3 9-3V4c-4 0-7 1-9 3",
+  close: "M6 6l12 12M18 6L6 18",
+};
+
+function icon(name) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("d", ICONS[name]);
+  svg.append(path);
+  return svg;
+}
 
 const clamp = (value, low, high) => Math.max(low, Math.min(value, high));
 
@@ -52,6 +78,18 @@ export function phonePanel(target, size, bounds) {
   return { left: bounds.left, top: covered && roomAbove ? bounds.top : bottom };
 }
 
+// The part of the page to keep lit: everything the step mentions, in one box that stops at
+// "ceiling", the bottom of the pinned header.
+export function litArea(boxes, ceiling, pad = 6) {
+  const left = Math.min(...boxes.map((box) => box.left)) - pad;
+  const top = Math.max(ceiling, Math.min(...boxes.map((box) => box.top)) - pad);
+  return {
+    left, top,
+    width: Math.max(...boxes.map((box) => box.right)) + pad - left,
+    height: Math.max(0, Math.max(...boxes.map((box) => box.bottom)) + pad - top),
+  };
+}
+
 let stopCurrent = null;
 
 /**
@@ -74,24 +112,40 @@ export function startTour({ steps, opener, keeps, home, reroute }) {
   const words = el("div");
   words.setAttribute("aria-live", "polite");
   words.setAttribute("aria-atomic", "true");
+  const band = el("div", "tour-band");
+  const badge = el("span", "tour-icon");
+  const kicker = el("p", "tour-kicker");
   const count = el("p", "tour-count");
+  band.append(badge, kicker, count);
   const title = el("h2");
   title.id = "tour-title";
   const text = el("p", "tour-text");
   text.id = "tour-text";
-  words.append(count, title, text);
-  const actions = el("div", "tour-actions");
-  const button = (className, label, onClick) => {
+  words.append(band, title, text);
+  const button = (parent, className, label, onClick) => {
     const node = el("button", className, label);
     node.type = "button";
     node.addEventListener("click", onClick);
-    actions.append(node);
+    parent.append(node);
     return node;
   };
-  const skip = button("tour-quiet", "Skip tour", () => stop(true));
-  const back = button("tour-back", "Back", () => go(index - 1));
-  const next = button("tour-next", "Next", () => (index === steps.length - 1 ? stop(true) : go(index + 1)));
-  callout.append(words, actions);
+  callout.append(words);
+  const close = button(callout, "tour-close", null, () => stop(true));
+  close.setAttribute("aria-label", "Skip tour");
+  close.append(icon("close"));
+  const progress = el("div", "tour-progress");
+  const dots = steps.map((step, i) => {
+    const dot = button(progress, "tour-dot", null, () => go(i));
+    dot.setAttribute("aria-label", `Go to step ${i + 1}: ${step.title}`);
+    return dot;
+  });
+  const actions = el("div", "tour-actions");
+  const back = button(actions, "tour-back", "Back", () => go(index - 1));
+  const next = button(actions, "tour-next", "Next", () => (index === steps.length - 1 ? stop(true) : go(index + 1)));
+  callout.append(progress, actions);
+
+  // Its shadow is the dimming, so the page beneath stays usable.
+  const light = el("div", "tour-light");
 
   let index = -1;
   let target = null;
@@ -127,9 +181,11 @@ export function startTour({ steps, opener, keeps, home, reroute }) {
   }
 
   function position() {
-    const { at } = spot();
+    const { at, area } = spot();
     callout.style.left = `${at.left}px`;
     callout.style.top = `${at.top}px`;
+    const boxes = [found.node, found.anchor, found.from].filter(Boolean).map((node) => node.getBoundingClientRect());
+    for (const [side, value] of Object.entries(litArea(boxes, area.top - EDGE + 2))) light.style[side] = `${value}px`;
   }
 
   // Scroll only when the target and the callout don't already fit on screen together.
@@ -150,7 +206,6 @@ export function startTour({ steps, opener, keeps, home, reroute }) {
   function release() {
     undo?.();
     undo = null;
-    target?.classList.remove("tour-target");
     target = null;
   }
 
@@ -160,7 +215,6 @@ export function startTour({ steps, opener, keeps, home, reroute }) {
     if (found.node !== target) {
       release();
       target = found.node;
-      target.classList.add("tour-target");
       undo = found.show?.(target) ?? null;
       reveal();
     }
@@ -178,10 +232,15 @@ export function startTour({ steps, opener, keeps, home, reroute }) {
     const step = steps[index];
     step.enter?.();
     const last = index === steps.length - 1;
-    count.textContent = `${index + 1} of ${steps.length}`;
+    badge.replaceChildren(icon(step.icon));
+    kicker.textContent = step.kicker;
+    count.textContent = `Step ${index + 1} of ${steps.length}`;
     title.textContent = step.title;
     back.hidden = index === 0;
-    skip.hidden = last;
+    dots.forEach((dot, i) => {
+      if (i === index) dot.setAttribute("aria-current", "step");
+      else dot.removeAttribute("aria-current");
+    });
     next.textContent = last ? "Finish" : step.next ?? "Next";
     if (callout.contains(document.activeElement) && !document.activeElement.getClientRects().length) next.focus();
     update();
@@ -194,8 +253,8 @@ export function startTour({ steps, opener, keeps, home, reroute }) {
     listeners.abort();
     release();
     callout.remove();
+    light.remove();
     document.body.style.paddingBottom = "";
-    document.body.classList.remove("touring");
     stopCurrent = null;
     if (!restore) return;
     home?.();
@@ -232,12 +291,19 @@ export function startTour({ steps, opener, keeps, home, reroute }) {
   listen(document, "keydown", (event) => {
     if (document.querySelector("dialog[open]")) return;
     if (event.key === "Escape") { stop(true); return; }
+    // Only from the card: a chart or the question box needs its own arrow keys.
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (step && callout.contains(document.activeElement)) {
+      event.preventDefault();
+      if (steps[index + step]) go(index + step);
+      return;
+    }
     if (event.key !== "Tab" || !target) return;
     // The callout is last in the page. Tab goes on to the highlighted control, and
     // Shift+Tab from there comes back. Everything else keeps its normal order.
     const usable = (node) => node.matches(FOCUSABLE) && node.getClientRects().length;
     const inTarget = [target, ...target.querySelectorAll("*")].filter(usable);
-    const inCallout = [...actions.children].filter(usable);
+    const inCallout = [...callout.querySelectorAll("button")].filter(usable);
     const active = document.activeElement;
     let to = null;
     if (!event.shiftKey && active === inCallout.at(-1)) to = inTarget[0];
@@ -248,8 +314,7 @@ export function startTour({ steps, opener, keeps, home, reroute }) {
   });
 
   stopCurrent = stop;
-  document.body.classList.add("touring");
-  document.body.append(callout);
+  document.body.append(light, callout);
   go(0);
   next.focus({ preventScroll: true });
   frame = requestAnimationFrame(tick);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { besideTarget, phonePanel } from "../agent_service/ui/tour.js";
+import { besideTarget, litArea, phonePanel } from "../agent_service/ui/tour.js";
 
 const bounds = { left: 8, top: 70, right: 1272, bottom: 712 };
 const size = { width: 328, height: 190 };
@@ -8,7 +8,7 @@ const box = (left, top, right, bottom) => ({ left, top, right, bottom });
 
 test("the callout takes the first side with room and never leaves the window", () => {
   const chart = box(320, 80, 1250, 412);
-  assert.deepEqual(besideTarget(chart, size, bounds, ["right", "below"]), { left: 320, top: 424 });
+  assert.deepEqual(besideTarget(chart, size, bounds, ["right", "below"]), { left: 320, top: 428 });
   // Near the right edge it slides left instead of clipping.
   assert.equal(besideTarget(box(1100, 100, 1260, 140), size, bounds, ["below"]).left, 944);
   assert.equal(besideTarget(box(300, 80, 1250, 700), size, bounds, ["below", "above", "right"]), null);
@@ -25,6 +25,13 @@ test("the phone panel moves up only when it covers the target and there is room"
   assert.equal(phonePanel(box(0, 100, 390, 400), size, phone).top, 646);
   assert.equal(phonePanel(box(0, 500, 390, 800), size, phone).top, 64);
   assert.equal(phonePanel(box(0, 200, 390, 800), size, phone).top, 646);
+});
+
+test("everything a step mentions stays lit, in one box", () => {
+  const boxes = [box(20, 100, 60, 120), box(10, 130, 90, 180)];
+  assert.deepEqual(litArea(boxes, 60), { left: 4, top: 94, width: 92, height: 92 });
+  // It stops at the pinned header.
+  assert.deepEqual(litArea(boxes, 110), { left: 4, top: 110, width: 92, height: 76 });
 });
 
 for (const [name, path, key] of [

@@ -32,6 +32,7 @@ const unloaded = () => ({
 
 const steps = [
   {
+    kicker: "The questions", icon: "list",
     title: "Choose a question", sides: ["right", "below"], end: true,
     // The list on a wide screen, the picker on a phone.
     find: () => ({
@@ -41,6 +42,7 @@ const steps = [
     }),
   },
   {
+    kicker: "The answer", icon: "answer",
     title: "Read the answer",
     find() {
       const node = visible(".demo-lead");
@@ -52,6 +54,7 @@ const steps = [
     },
   },
   {
+    kicker: "The data", icon: "chart",
     title: "Inspect a value", next: "Show SQL",
     find() {
       const dates = visible(".demo-dates");
@@ -69,6 +72,7 @@ const steps = [
     },
   },
   {
+    kicker: "The SQL", icon: "code",
     title: "Check the evidence",
     find() {
       const node = visible(".demo-answer .evidence");
