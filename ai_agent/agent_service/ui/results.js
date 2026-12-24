@@ -47,19 +47,39 @@ export function renderResult(container, data) {
   section.appendChild(dataTable(tableColumns, rows));
 }
 
+// Match the Gold names or a shared asset prefix, e.g. btc_price_usd and
+// btc_volume_usd_24hr. Never pair different assets or plot a rank or change.
+export function volumeColumn(columns, rows, view) {
+  const price = /^(?:([a-z0-9]+)_)?price(?:_usd)?$/i.exec(view.y);
+  if (!price) return -1;
+  const prefix = price[1] ? price[1].toLowerCase() + "_" : "";
+  const name = prefix + "volume_usd_24hr";
+  const index = columns.findIndex(c => c.toLowerCase() === name);
+  if (index < 0 || columns.filter(c => c.toLowerCase() === name).length !== 1) return -1;
+  if (view.columns?.length && !view.columns.includes(columns[index])) return -1;
+  const values = rows.map(row => row[index]).filter(v => v != null);
+  return values.length && values.every(v => isNumeric(v) && Number.isFinite(Number(v)) && Number(v) >= 0)
+    ? index : -1;
+}
+
 function drawLine(container, columns, rows, view) {
   const xi = columns.indexOf(view.x);
   const yi = columns.indexOf(view.y);
   const sorted = [...rows].sort((a, b) => String(a[xi]).localeCompare(String(b[xi])));
+  const vi = volumeColumn(columns, sorted, view);
   const points = sorted
     .filter((row) => row[yi] !== null && row[yi] !== undefined)
-    .map((row) => ({ date: String(row[xi]).slice(0, 10), value: Number(row[yi]) }));
+    .map((row) => ({
+      date: String(row[xi]).slice(0, 10), value: Number(row[yi]),
+      volume: vi < 0 ? null : toNumber(row[vi]),
+    }));
   if (points.length < 2) return false;
   lineChart(container, {
     points,
     domain: [String(sorted[0][xi]).slice(0, 10), String(sorted.at(-1)[xi]).slice(0, 10)],
     format: columnFormat(view.y, points.map((p) => p.value)),
     label: header(view.y),
+    volumeFormat: vi >= 0 && points.length === rows.length ? money : undefined,
   });
   return true;
 }

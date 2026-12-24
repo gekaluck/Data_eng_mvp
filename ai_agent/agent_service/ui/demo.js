@@ -1,11 +1,12 @@
 // Only bundled, curated examples. Never post questions or read personal history.
 import { dataTable, el, fetchJson } from "./dom.js";
-import { dateRange, longDate } from "./format.js";
+import { dateRange, longDate, money } from "./format.js";
 import { divergingBars, lineChart } from "./charts.js";
 import { dollars, percent, priceStudy } from "./demo-data.js";
 
 const examples = [
   ["compare", "ETH vs BTC", "60-day returns"],
+  ["bitcoin", "Bitcoin", "45-day price and volume"],
   ["solana", "Solana", "30-day price trend"],
   ["drops", "Seven biggest drops", "Ask session"],
   ["rank", "Rank movers", "45-day comparison"],
@@ -91,7 +92,8 @@ function render(key, data) {
     const [label, second] = study.labels;
     chart(study.title, plot => lineChart(plot, {
       points: study.points, domain: period, label, averageLabel: second,
-      format: second ? percent : dollars,
+      format: second ? percent : key === "bitcoin" ? money : dollars,
+      volumeFormat: key === "bitcoin" ? money : undefined,
     }));
     if (second) {
       const legend = el("div", "chart-key");
@@ -109,6 +111,7 @@ function render(key, data) {
   const columns = headers.map((label, index) => ({
     label, num: index > 0 && label !== "Coin",
     value: row => {
+      if (key === "bitcoin" && index === 2) return money(row[index]);
       if (study && index) return dollars(row[index]);
       if (key === "drops" && index >= 2) return index === 4 ? percent(row[index]) : dollars(row[index]);
       return row[index];

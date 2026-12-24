@@ -37,6 +37,17 @@ test("SOL reports the actual observed extremes and dates", () => {
   assert.match(study.note, /3 of 31/);
 });
 
+test("Bitcoin keeps the price on a missing-volume day and reports the observed peak", () => {
+  const study = priceStudy("bitcoin", { rows: [
+    ["2026-11-09", 100, 0], ["2026-12-03", 85, null], ["2026-12-24", 80, 8e9],
+  ] });
+  assert.deepEqual(study.points.map(p => p.volume), [0, null, 8e9]);
+  assert.equal(study.points[1].value, 85);
+  assert.match(study.answer, /-20.00%/);
+  assert.match(study.answer, /\$8.0B on Dec 24/);
+  assert.match(study.note, /3 of 46 dates have prices and 2 have volume/);
+});
+
 test("the saved chart and both counting trials have supporting rows", () => {
   const { drops, count21, count22 } = recordings;
   assert.equal(drops.view.kind, "bar");

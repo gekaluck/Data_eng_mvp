@@ -3062,3 +3062,17 @@ can then be opened repeatedly without spending tokens or changing dates.
 A second pipeline would duplicate the business logic. Pointing a public chat
 at the local reader would bypass the current Trino checks. Revisit the query
 boundary and authentication before offering live questions on a hosted demo.
+
+## D077 — Pair a daily price line with its matching volume
+
+**2026-12-23** · Extends D057 and D076. When a validated Ask line uses
+`price_usd` or `price`, show visible `volume_usd_24hr` from the same rows
+as bars below the line. Both names can share an asset prefix. Require a
+price on each row and finite nonnegative volume wherever present. Keep
+missing volume separate from zero. Demo uses the same chart with a fixed
+45-day Bitcoin query.
+
+The two scales differ by orders of magnitude. Aligning the dates and
+sharing a readout keeps them comparable without changing the model
+contract or guessing from question wording. Revisit if another pairing
+needs explicit series selection. D032 still applies to historical gaps.

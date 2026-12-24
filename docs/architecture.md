@@ -206,7 +206,8 @@ call moved from local Airflow to the cloud.
   stops the page waiting, not the agent. The evidence can include checks, SQL, Trino stats, returned rows
   and caveats. Answers with two or
   more rows show them as a formatted table under the answer, plus one line or bar chart
-  when the model asks for one and the rows support it (D057). Model and data text
+  when the model asks for one and the rows support it (D057). A price line
+  can show matching 24h USD volume bars below it on the same dates (D077). Model and data text
   is inserted as text, never parsed as HTML. Because a browser is now the intended
   client, the app rejects any request whose `Host` header is not loopback, so a page on
   another site cannot reach it by DNS rebinding (D049). A refusal caused by an outage
@@ -242,7 +243,7 @@ call moved from local Airflow to the cloud.
   gaps with their decision or incident; anything else shows as unexplained (D055)
 - The **Demo** tab reads two static files. `demo-recordings.json` holds five curated
   Ask and evaluation responses with their original SQL and selected evidence.
-  `demo-prices.json` holds two fixed DuckDB query results. The browser calculates
+  `demo-prices.json` holds three fixed DuckDB query results. The browser calculates
   returns and renders the charts locally. Demo never submits an Ask request.
 - The **About** tab is static text plus three coverage figures from that same health
   endpoint (`ui/about.js`), so it still explains the project when the data is unavailable

@@ -1443,3 +1443,11 @@ label too. A page can fit the viewport while individual controls still wrap.
 **Follow-up, 2026-12-23** · Fixed. The heading and button can now occupy
 separate lines, and the label stays together. Verified both states in Chrome
 with simulated history, including the confirmation button at 390 CSS pixels.
+
+## I56 — Bitcoin volume appeared in the table alone
+
+**2026-12-23** · Fixed. Ask returned 46 daily prices and 45 volume readings
+for Nov 9 through Dec 24. The renderer read only the selected price column.
+It now pairs matching volume with the price line (D077). On Dec 3, the
+readout shows $52,956 and unavailable volume. Check the returned columns
+before attributing a missing chart series to a gap in the warehouse.

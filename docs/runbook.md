@@ -843,14 +843,20 @@ artifacts outside the UI and version control.
 .\.venv\Scripts\python.exe -m pip install -r ai_agent/requirements-gold.txt
 $gold = 'ai_agent/runtime/local/gold-export'
 .\.venv\Scripts\python.exe -m ai_agent.gold_reader $gold
-# Optional. Review the two new windows and their dates before committing.
+# Optional. Review the three windows and their dates before committing.
 .\.venv\Scripts\python.exe -m ai_agent.demo_prices $gold ai_agent/agent_service/ui/demo-prices.json
 ```
 
 If validation fails, check the pointer, run folder and file counts together.
 The comparison needs a shared start and end exactly 60 calendar days apart.
-SOL needs endpoints 30 days apart. An absent endpoint stops generation before
+SOL needs endpoints 30 days apart and BTC needs 45. An absent price endpoint stops generation before
 writing. A missing interior date breaks the corresponding chart line.
+
+If Ask shows price alone, check the chosen line and the visible columns.
+For example, `btc_price_usd` pairs with `btc_volume_usd_24hr`. Every row
+needs a price and at least one volume must be present. A dash under the
+line means that date has no volume. Check the [saved Bitcoin example](http://127.0.0.1:8010/ui/#demo?example=bitcoin)
+without sending a new question.
 
 The separate `demo-recordings.json` is hand-curated. Keep the original answer,
 SQL, dates and relevant rows. Exclude request identifiers, raw traces, auth
