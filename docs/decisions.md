@@ -3076,3 +3076,16 @@ The two scales differ by orders of magnitude. Aligning the dates and
 sharing a readout keeps them comparable without changing the model
 contract or guessing from question wording. Revisit if another pairing
 needs explicit series selection. D032 still applies to historical gaps.
+
+## D078 — Give the public demo a separate static page
+
+**2026-12-23** · Extend D076 with an examples-only build. Share the chart
+and evidence code with the local Demo tab. Package a dedicated entry page
+and an explicit list of assets. The normal UI starts service checks and
+loads live clients even if a visitor lands directly on Demo. Hiding those
+tabs would leave those dependencies in the public page.
+
+Every visitor sees the same reviewed questions, dates, SQL and rows. There
+is no login, access request, live inference or automatic publication.
+Revisit once invited users need to submit questions and we have a way to
+bound their access, usage and cost.

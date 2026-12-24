@@ -592,3 +592,9 @@ hand and wanted to try dbt and Trino together, even on a dataset that fits
 in memory. That choice paid off again in the demo. The same tested Gold
 tables can now be read locally in DuckDB, and the page can replay an actual
 agent answer alongside a fixed price study without another paid request.
+
+Sharing it raised a different question. What should someone be able to do
+when my computer is off? The first standalone demo keeps the parts a visitor
+can check for themselves. Move the end date by one day, see the count change
+from seven to six, then inspect the rows and SQL. The examples run from
+static files, while new questions still need my local setup.
