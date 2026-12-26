@@ -258,8 +258,13 @@ def _daily_prices(records: list[Record]) -> str | None:
         high, low = max(prices, key=prices.get), min(prices, key=prices.get)
         if prices[high] == prices[low]:
             return text
+        # A query may return only some dates, often just the two ends of a period.
+        if len(prices) == 2:
+            return text
+        every_day = (last - first).days + 1 == len(prices)
+        opening = "The" if every_day else f"Of the {len(prices)} dates shown, the"
         return (
-            f"{text} The highest was {usd(prices[high])} on {high} "
+            f"{text} {opening} highest was {usd(prices[high])} on {high} "
             f"and the lowest was {usd(prices[low])} on {low}."
         )
     return text + _daily_moves(changes, len(prices))

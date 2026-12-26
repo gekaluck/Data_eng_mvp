@@ -158,6 +158,19 @@ def test_a_missing_daily_change_is_counted_and_never_treated_as_flat():
     )
 
 
+def test_highest_and_lowest_are_not_claimed_for_dates_the_table_leaves_out():
+    columns, rows = PRICE_COLUMNS[:2], tuple(row[:2] for row in PRICES)
+    ends = (
+        "The price rose from $46,273.46 on 2026-12-11 to $46,974.91 on 2026-12-24 (+1.52%)."
+    )
+    assert verified_summary(columns, (rows[0], rows[-1]), False) == ends
+    without_the_13th = rows[:2] + rows[3:]
+    assert verified_summary(columns, without_the_13th, False) == (
+        f"{ends} Of the 13 dates shown, the highest was $48,056.60 on 2026-12-12 "
+        "and the lowest was $43,978.06 on 2026-12-16."
+    )
+
+
 def test_prices_without_daily_changes_give_the_range():
     rows = tuple(row[:2] for row in PRICES)
     assert verified_summary(PRICE_COLUMNS[:2], rows, False) == (

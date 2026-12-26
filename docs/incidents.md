@@ -1500,3 +1500,13 @@ sticky header 386 px tall inside a 352 px scroll area. Keep words together,
 group coin names with tickers and show the shared ranking date in a caption.
 Check the height of the header and visibility of the first row on phones.
 A page can fit the screen while its table hides every row.
+
+## I62 — An Ask answer gave the wrong highest and lowest price for a period
+
+**2026-12-26** · Fixed. Found by asking 10 real questions through the hosted service.
+"How did Ethereum's price change between April 1 and July 10, 2026?" fetched only those two
+dates. The table was right, but the sentence above it said the highest price was $2,089.44 on
+April 1 and the lowest $1,820.41 on July 10. Gold has $2,140.06 on April 5 and $1,757.67 on
+July 4. The sentence comes from our own code, which treated the returned rows as the whole
+period. Two dates now give only the change, and a list with missing dates says "Of the N dates
+shown". Matching every row with Trino did not catch this: check the sentence as well as the table.
