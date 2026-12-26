@@ -166,6 +166,7 @@ class AgentLoop:
                         request_id,
                         plan.reason,
                         confidence=confidence,
+                        declined=True,
                     )
                 confidence.extend(
                     ("question_classified_answerable", "tables_allowed_by_catalog")
@@ -889,9 +890,11 @@ class AgentLoop:
         caveats: list[str] | None = None,
         confidence: list[str] | None = None,
         service_failure: ServiceFailure | None = None,
+        declined: bool = False,
     ) -> AgentResponse:
         return AgentResponse(
             refusal_reason=reason,
+            declined=declined,
             sql=sql,
             tables_used=tables_used,
             **_result_evidence(result),

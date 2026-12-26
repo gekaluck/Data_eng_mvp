@@ -742,3 +742,51 @@ def test_an_answer_cannot_carry_a_service_failure():
             request_id="request-1",
             model_id="fast-model",
         )
+
+
+def test_a_plan_refusal_is_marked_declined():
+    provider = FakeProvider(plan=[plan(disposition="refuse", tables=())])
+
+    result = run(AgentLoop(provider, FakeGateway(FakeTools())))
+
+    assert result.declined is True
+    assert result.refusal_reason == "not in Gold"
+
+
+def test_a_missed_deadline_is_not_marked_declined(monkeypatch):
+    monkeypatch.setitem(loop_module._PROFILE_TIMEOUTS, "fast", 0.001)
+
+    result = run(AgentLoop(SlowProvider(plan=[plan()]), FakeGateway(FakeTools())))
+
+    assert result.answer is None
+    assert result.declined is False
+
+
+@pytest.mark.parametrize(
+    ("stages", "tools"),
+    [
+        ({"plan": [ProviderError("x")]}, {}),
+        (
+            {"plan": [plan()], "draft": [draft()]},
+            {"explanations": [ToolCallError("ENGINE_ERROR", "x")]},
+        ),
+        ({"plan": [plan(tables=("gold.crypto_dbt.nope",))]}, {}),
+    ],
+    ids=["provider", "tool", "unusable plan"],
+)
+def test_failures_are_not_marked_declined(stages, tools):
+    result = run(AgentLoop(FakeProvider(**stages), FakeGateway(FakeTools(**tools))))
+
+    assert result.answer is None
+    assert result.declined is False
+
+
+def test_an_answer_cannot_be_declined():
+    with pytest.raises(ValueError, match="cannot be marked declined"):
+        AgentResponse(
+            answer="BTC",
+            declined=True,
+            profile="fast",
+            request_id="request-1",
+            model_id="fast-model",
+        )

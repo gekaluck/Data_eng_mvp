@@ -93,6 +93,9 @@ class AgentResponse(AgentModel):
     confidence: tuple[str, ...] = ()
     # Set only when the refusal came from an outage, not from a decision about the question.
     service_failure: ServiceFailure | None = None
+    # True only when PLAN judged the question unanswerable from Gold, so its reason is
+    # written for the reader. Every other refusal is a failed attempt.
+    declined: bool = False
     profile: BudgetProfile
     request_id: str
     model_id: str
@@ -111,6 +114,8 @@ class AgentResponse(AgentModel):
             raise ValueError("Exactly one of answer or refusal_reason must be present.")
         if self.service_failure is not None and self.answer is not None:
             raise ValueError("An answered reply cannot carry a service failure.")
+        if self.declined and self.answer is not None:
+            raise ValueError("An answered reply cannot be marked declined.")
         return self
 
 
