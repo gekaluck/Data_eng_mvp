@@ -222,7 +222,7 @@ def evidence_for(
             dates,
             scalar=records[0] if unique else None,
         )
-    if unique and (sentence := describe_rows(records)):
+    if unique and (sentence := describe_rows(records, dates)):
         return Evidence(sentence, dates)
     if len(rows) <= 3 and len(columns) <= 4:
         return Evidence(". ".join(describe_row(columns, row) for row in rows) + ".", dates)
