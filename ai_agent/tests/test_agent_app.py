@@ -210,7 +210,8 @@ def test_root_redirects_to_the_bundled_web_ui():
     [
         "app.js", "main.js", "market.js", "market-data.js", "charts.js",
         "dom.js", "health.js", "format.js", "results.js", "overview.js",
-        "history.js", "about.js", "about-facts.js",
+        "history.js", "about.js", "about-facts.js", "demo.js", "demo-data.js",
+        "tour.js", "tour-memory.js", "local-tour.js", "tabs.js", "answer.js", "market-source.js",
     ],
 )
 def test_every_ui_script_is_served_local_only_and_never_parses_html(script_name):
@@ -225,6 +226,19 @@ def test_every_ui_script_is_served_local_only_and_never_parses_html(script_name)
     assert "innerHTML" not in text and "insertAdjacentHTML" not in text
     # The browser revalidates instead of running a stale copy after an update.
     assert script.headers["cache-control"] == "no-cache"
+
+
+def test_ui_font_is_bundled_with_its_licence():
+    app = create_app(FakeAgent())
+
+    styles = asyncio.run(request(app, "GET", "/ui/styles.css"))
+    font = asyncio.run(request(app, "GET", "/ui/fonts/archivo-latin.woff2"))
+    licence = asyncio.run(request(app, "GET", "/ui/fonts/OFL.txt"))
+
+    assert 'url("fonts/archivo-latin.woff2")' in styles.text
+    assert "http://" not in styles.text and "https://" not in styles.text
+    assert font.status_code == 200 and font.content.startswith(b"wOF2")
+    assert "SIL Open Font License" in licence.text
 
 
 def test_ui_page_ids_are_unique():

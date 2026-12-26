@@ -103,26 +103,33 @@ export function seriesRuns(points, field) {
 /**
  * Time-series line over a calendar window.
  *
- * points: [{date: "YYYY-MM-DD", value: number, average?: number, note?: string}] sorted by date
+ * points: [{date: "YYYY-MM-DD", value: number, average?: number, volume?: number, note?: string}] sorted by date
  * domain: [startIso, endIso] - the whole window, so gaps at either edge show too
  * format: value -> string; label: what the line is (for the tooltip and aria)
  */
 export function lineChart(container, {
-  points, domain, format, label, height = 220, areaId, averageLabel, tagLast = false,
+  points, domain, format, label, height = 220, areaId, averageLabel, tagLast = false, volumeFormat,
 }) {
   container.replaceChildren();
   container.classList.add("chart");
-  const width = Math.max(container.clientWidth, areaId ? 200 : 280);
+  const width = Math.max(container.clientWidth, 200);
   const showTag = tagLast && width >= 410;
-  const margin = { top: 15, right: showTag ? 74 : areaId ? 12 : 72, bottom: 28, left: 64 };
+  const showEndLabel = !areaId && width >= 340 && !averageLabel;
+  const margin = { top: volumeFormat ? 35 : 15, right: showTag || showEndLabel ? 74 : 12, bottom: 28, left: 64 };
   const color = areaId ? "currentColor" : COLORS.series;
   const averageColor = "#344568";
-  const plotW = width - margin.left - margin.right;
+  let plotW = width - margin.left - margin.right;
   const plotH = height - margin.top - margin.bottom;
 
   const startDay = dayNumber(domain[0]);
   const endDay = dayNumber(domain[1]);
   const span = Math.max(endDay - startDay, 1);
+  // The volume panel shares the date scale, with one half-bar of room at each end.
+  if (volumeFormat) {
+    const inset = plotW / (span + 1) / 2;
+    margin.left += inset;
+    plotW -= 2 * inset;
+  }
   const x = (day) => margin.left + ((day - startDay) / span) * plotW;
   const values = points.map((p) => p.value);
   if (averageLabel) {
@@ -133,13 +140,22 @@ export function lineChart(container, {
   const yMax = ticks[ticks.length - 1];
   const y = (value) => margin.top + plotH - ((value - yMin) / (yMax - yMin || 1)) * plotH;
 
+  const priceBottom = margin.top + plotH;
+  if (volumeFormat) height += 112;
+  const bottom = height - margin.bottom;
+  const chartLabel = label + (averageLabel ? " and " + averageLabel : "") + (volumeFormat ? " and 24h volume" : "");
   const svg = svgEl("svg", {
     width,
     height,
     viewBox: `0 0 ${width} ${height}`,
     role: "img",
-    "aria-label": `${label}${averageLabel ? " and " + averageLabel : ""}, ${shortDate(domain[0])} to ${shortDate(domain[1])}`,
+    "aria-label": `${chartLabel}, ${shortDate(domain[0])} to ${shortDate(domain[1])}`,
   });
+
+  if (volumeFormat) {
+    svg.append(svgEl("text", { x: margin.left, y: 15, class: "end-label" }, label));
+    drawVolume(svg, points, x, plotW / span, priceBottom, bottom, volumeFormat);
+  }
 
   // Missing-day bands: inside the window, between dates that are not consecutive,
   // and before the first / after the last point.
@@ -156,7 +172,7 @@ export function lineChart(container, {
         x: x(Math.max(startDay, from - 0.5)),
         y: margin.top,
         width: Math.max(x(Math.min(endDay, to + 0.5)) - x(Math.max(startDay, from - 0.5)), 1),
-        height: plotH,
+        height: bottom - margin.top,
         fill: COLORS.gap,
       })
     );
@@ -251,7 +267,7 @@ export function lineChart(container, {
       fill: color, stroke: COLORS.surface, "stroke-width": 2,
     })
   );
-  if (!areaId) svg.appendChild(
+  if (showEndLabel) svg.appendChild(
     svgEl("text", {
       x: x(dayNumber(last.date)) + 8, y: y(last.value), "dominant-baseline": "middle",
       class: "end-label",
@@ -260,7 +276,7 @@ export function lineChart(container, {
 
   // Crosshair readout: snaps to the nearest date with data; gaps name themselves.
   const crosshair = svgEl("line", {
-    y1: margin.top, y2: margin.top + plotH, stroke: COLORS.text,
+    y1: margin.top, y2: bottom, stroke: COLORS.text,
     "stroke-width": 1, visibility: "hidden",
   });
   const focusDot = svgEl("circle", {
@@ -286,6 +302,7 @@ export function lineChart(container, {
     focusDot.setAttribute("cy", y(p.value));
     focusDot.setAttribute("visibility", "visible");
     const rows = [{ text: format(p.value), strong: true }, { text: `${label}, ${shortDate(p.date)}` }];
+    if (volumeFormat) rows.push({ text: `24h volume: ${volumeFormat(p.volume)}` });
     if (averageLabel) {
       const available = Number.isFinite(p.average);
       averageDot.setAttribute("visibility", available ? "visible" : "hidden");
@@ -293,7 +310,7 @@ export function lineChart(container, {
         averageDot.setAttribute("cx", px);
         averageDot.setAttribute("cy", y(p.average));
       }
-      rows.push({ text: `${averageLabel} · ${available ? format(p.average) : "n/a"}` });
+      rows.push({ text: `${averageLabel}: ${available ? format(p.average) : "n/a"}` });
     }
     if (p.note) rows.push({ text: p.note });
     const gap = pointerDay !== undefined && gaps.find(([a, b]) => pointerDay >= a && pointerDay <= b);
@@ -313,8 +330,16 @@ export function lineChart(container, {
     averageDot.setAttribute("visibility", "hidden");
     tooltip.hide();
   }
+  // The tour keeps one date open through data-pinned. Pointing at or stepping to another
+  // date still works, and the pinned one returns afterwards, also after a redraw.
+  function rest() {
+    const pinned = points.findIndex((p) => p.date === container.dataset.pinned);
+    if (pinned < 0) hide();
+    else showIndex(pinned);
+  }
+  container.showPinned = rest;
 
-  svg.addEventListener("pointermove", (event) => {
+  function readPointer(event) {
     const box = svg.getBoundingClientRect();
     const pointerDay = startDay + ((event.clientX - box.left - margin.left) / plotW) * span;
     let best = 0;
@@ -322,20 +347,54 @@ export function lineChart(container, {
       if (Math.abs(day - pointerDay) < Math.abs(days[best] - pointerDay)) best = i;
     });
     showIndex(best, Math.round(pointerDay));
+  }
+  svg.addEventListener("pointermove", readPointer);
+  svg.addEventListener("pointerdown", readPointer);
+  svg.addEventListener("pointerleave", (event) => {
+    if (event.pointerType !== "touch") rest();
   });
-  svg.addEventListener("pointerleave", hide);
 
   // Keyboard: the chart is focusable; arrows step through dates.
   container.tabIndex = 0;
-  container.setAttribute("aria-label", `${label}. Use left and right arrows to read values.`);
+  container.setAttribute("aria-label", `${chartLabel}. Use left and right arrows to read values.`);
   container.onfocus = () => showIndex(active);
-  container.onblur = hide;
+  container.onblur = rest;
   container.onkeydown = (event) => {
     if (event.key === "ArrowLeft") showIndex(Math.max(active - 1, 0));
     else if (event.key === "ArrowRight") showIndex(Math.min(active + 1, points.length - 1));
     else return;
     event.preventDefault();
   };
+  rest();
+}
+
+// Volume uses a zero baseline and its own USD scale. A dash marks a missing
+// observation so a day with a known price can still be inspected.
+function drawVolume(svg, points, x, step, priceBottom, bottom, format) {
+  const max = Math.max(0, ...points.map(p => p.volume ?? 0));
+  const top = priceBottom + 41;
+  const left = x(dayNumber(points[0].date));
+  const right = x(dayNumber(points.at(-1).date));
+  svg.append(svgEl("text", { x: left, y: top - 12, class: "end-label" }, "24h volume (USD)"));
+  for (const value of max ? [0, max] : [0]) {
+    const y = value ? top : bottom;
+    svg.append(svgEl("line", { x1: left, x2: right, y1: y, y2: y, stroke: COLORS.grid }));
+    svg.append(svgEl("text", {
+      x: left - 8, y, "text-anchor": "end", "dominant-baseline": "middle", class: "tick",
+    }, value ? format(value, { axis: true }) : "$0"));
+  }
+  const width = Math.min(24, step * 0.72);
+  for (const p of points) {
+    const cx = x(dayNumber(p.date));
+    if (p.volume == null) {
+      svg.append(svgEl("text", { x: cx, y: bottom - 4, "text-anchor": "middle", class: "tick" }, "–"));
+      continue;
+    }
+    const height = (p.volume / (max || 1)) * (bottom - top);
+    svg.append(svgEl("rect", {
+      x: cx - width / 2, y: bottom - height, width, height, rx: 1, fill: "#087b80",
+    }));
+  }
 }
 
 // Where zero sits and how many pixels one unit takes. Names keep a column on the left;
@@ -364,7 +423,7 @@ export function divergingBars(
 ) {
   container.replaceChildren();
   container.classList.add("chart");
-  const width = Math.max(container.clientWidth, 280);
+  const width = Math.max(container.clientWidth, Math.min(labelWidth + 136, 280));
   const rowH = 26;
   const barH = 16;
   const margin = { top: 6, bottom: 6 };
@@ -382,6 +441,10 @@ export function divergingBars(
   );
   container.appendChild(svg);
   const tooltip = makeTooltip(container);
+  // As in lineChart: the bar named by data-pinned keeps its readout.
+  const readouts = new Map();
+  const rest = () => (readouts.get(container.dataset.pinned) ?? tooltip.hide)();
+  container.showPinned = rest;
 
   items.forEach((item, index) => {
     const cy = margin.top + index * rowH + rowH / 2;
@@ -424,10 +487,11 @@ export function divergingBars(
       if (item.detail) rows.push({ text: item.detail });
       tooltip.show(rows, x1, cy - barH / 2);
     };
+    readouts.set(String(item.key), show);
     group.addEventListener("pointerenter", show);
-    group.addEventListener("pointerleave", () => tooltip.hide());
+    group.addEventListener("pointerleave", rest);
     group.addEventListener("focus", show);
-    group.addEventListener("blur", () => tooltip.hide());
+    group.addEventListener("blur", rest);
     if (onSelect) {
       group.addEventListener("click", () => onSelect(item));
       group.addEventListener("keydown", (event) => {
@@ -439,4 +503,5 @@ export function divergingBars(
     }
     svg.appendChild(group);
   });
+  rest();
 }

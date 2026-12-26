@@ -97,7 +97,7 @@ async function load() {
     render();
     const view = state.view;
     statusLine.textContent = view.built_through
-      ? `Coverage through ${longDate(view.built_through)} · UTC capture dates`
+      ? `Coverage through ${longDate(view.built_through)}, UTC capture dates`
       : "The coverage table is empty.";
   } catch (error) {
     if (!state.view) panels.replaceChildren();
@@ -210,6 +210,7 @@ function renderCalendar(view) {
     "Coverage by day",
     "Select a day or use the arrow keys to inspect its coverage."
   );
+  section.classList.add("calendar-panel");
   const days = expandDays(view);
   section.appendChild(legend(new Set([...days.values()].map(stateOf))));
   const chart = el("div", "chart calendar");
@@ -307,7 +308,7 @@ function drawCalendar(container, view, days, readout, previous, next) {
     if (hover) tip.show(rows, x, y);
     else {
       tip.hide();
-      readout.textContent = rows.map((r) => r.text).join(" · ");
+      readout.textContent = rows.map((r) => r.text).join(", ");
       previous.disabled = active === 0;
       next.disabled = active === order.length - 1;
     }
@@ -376,7 +377,7 @@ function renderNotes(view) {
 function renderLayers(day) {
   const section = panel(
     "Latest row counts",
-    `${longDate(day.snapshot_date)} · At least ${day.expected_coins} coins expected`
+    `${longDate(day.snapshot_date)}, at least ${day.expected_coins} coins expected`
   );
   section.appendChild(
     dataTable(

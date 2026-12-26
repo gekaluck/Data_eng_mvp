@@ -6,6 +6,8 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any, Sequence
 
+from ai_agent.agent_service.summaries import describe_row, describe_rows
+
 TRUNCATION_NOTICE = "The result was truncated at the agent's 100-row response cap."
 
 # A whole statement is the unit of verification. A number appearing somewhere in
@@ -183,23 +185,6 @@ def _rank_summary(ranks: tuple[Move, ...], first: date, last: date) -> str:
     return summary
 
 
-def _field(column: str, value: Any) -> str:
-    label = column.replace("_", " ")
-    if value is None:
-        return f"{label} unavailable"
-    if column.endswith("_usd"):
-        try:
-            amount = Decimal(str(value))
-            if amount.is_finite() and -30 <= amount.as_tuple().exponent <= 20:
-                shown = f"{amount:,f}"
-                return f"{label[:-4]} ${shown}"
-        except InvalidOperation:
-            pass
-    if column.endswith("_pct") or "_pct_over_" in column:
-        return f"{label.replace(' pct', '')} {value}%"
-    return f"{label} {value}"
-
-
 def evidence_for(
     columns: Sequence[str], rows: Sequence[Sequence[Any]], truncated: bool
 ) -> Evidence:
@@ -230,20 +215,17 @@ def evidence_for(
         return Evidence(", ".join(str(row[0]) for row in rows) + ".")
 
     # A scalar result has no table in Ask. Preserve every field, including dates and nulls.
-    def describe(row: Sequence[Any]) -> str:
-        return ", ".join(
-            _field(key, value) for key, value in zip(columns, row, strict=True)
-        )
-
-    first = describe(rows[0])
+    first = describe_row(columns, rows[0])
     if len(rows) == 1:
         return Evidence(
             first[:1].upper() + first[1:] + ".",
             dates,
             scalar=records[0] if unique else None,
         )
+    if unique and (sentence := describe_rows(records)):
+        return Evidence(sentence, dates)
     if len(rows) <= 3 and len(columns) <= 4:
-        return Evidence(". ".join(describe(row) for row in rows) + ".", dates)
+        return Evidence(". ".join(describe_row(columns, row) for row in rows) + ".", dates)
     if len(columns) <= 4:
         return Evidence(f"The first of {len(rows)} rows shows {first}.", dates)
     return Evidence(f"The table shows {len(rows)} rows.", dates)

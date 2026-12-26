@@ -1,9 +1,23 @@
 // Run with node --test ai_agent/tests/results-format.test.mjs (Node 22.7+).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { columnFormat } from "../agent_service/ui/results.js";
+import { columnFormat, volumeColumn } from "../agent_service/ui/results.js";
 
 const shown = (name, values) => values.map(columnFormat(name, values));
+
+test("a price line can use its own visible 24h volume, including zero and gaps", () => {
+  const names = ["snapshot_date", "btc_price_usd", "btc_volume_usd_24hr"];
+  const rows = [["2026-12-03", "100", null], ["2026-12-04", "92", "0"]];
+  assert.equal(volumeColumn(names, rows, { y: names[1], columns: names }), 2);
+  assert.equal(volumeColumn(names, rows, { y: names[1], columns: names.slice(0, 2) }), -1);
+  assert.equal(volumeColumn(names, rows, { y: "eth_price_usd" }), -1);
+  assert.equal(volumeColumn(names, rows, { y: "btc_price_change_pct" }), -1);
+  const gold = ["snapshot_date", "price_usd", "volume_usd_24hr"];
+  assert.equal(volumeColumn(gold, rows, { y: "price_usd" }), 2);
+  for (const invalid of [null, -1, "unknown", "1e999"]) {
+    assert.equal(volumeColumn(gold, [["2026-12-03", 5, invalid]], { y: "price_usd" }), -1);
+  }
+});
 
 test("ranks and counts are plain numbers even when the name mentions price or volume", () => {
   assert.deepEqual(shown("price_change_rank", [1, 2]), ["1", "2"]);

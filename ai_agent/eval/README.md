@@ -107,7 +107,7 @@ No intermediate subset is accepted, even if it includes all extremes. Column ali
 additional columns and row order retain the normal equivalence rules. Ordered results,
 truncation cases and questions explicitly asking for only the winners stay strict.
 
-**Answer grounding (grader-v8, D073 grounding).** Evaluate the displayed explanation against the
+**Answer grounding (grader-v9, D073 grounding, D085).** Evaluate the displayed explanation against the
 last executed rows in the trace. This matters when an accepted leaderboard has more
 rows than the short reference. Rebuild the evidence and check the full statement,
 including coin identity, direction, dates, rank values, ties and rounded USD
@@ -326,6 +326,10 @@ All 21 displayed responses passed against the recorded references, and all 63
 edits to dates, figures or extra claims triggered replacement. These examples
 guided the changes, so this measures regression coverage on known wording.
 The original blind scores stand.
+
+Version 9 changes the computed summaries, not which drafts are accepted (D085). On December 24 the
+oracle passed all 53 cases (36 dev, 17 held out), run as two halves. The oracle copies the summary, so
+this checks the wiring and not the model. No paid evaluation was run for v9.
 
 ## Files
 

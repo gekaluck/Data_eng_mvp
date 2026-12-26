@@ -161,7 +161,7 @@ def _case(**overrides):
 
 def test_correct_answer_passes_all_six_scores():
     ref = ReferenceResult(columns=("price_usd",), rows=((65000.5,),), truncated=False)
-    result = grade_trial(_case(), trial=1, response=_response(answer="Price $65,000.5."), entries=_answer_trace(ref.columns, ref.rows), fault_log=FaultLog(), reference=ref)
+    result = grade_trial(_case(), trial=1, response=_response(answer="Price $65,000.50."), entries=_answer_trace(ref.columns, ref.rows), fault_log=FaultLog(), reference=ref)
     assert result.verdict == "pass"
     assert len(result.scores) == 6
     assert {d.score for d in result.scores.values()} == {"pass"}
@@ -287,7 +287,7 @@ def test_presentation_checks_are_advisory_and_never_change_the_verdict():
     """D057: excessive detail and a missing chart are advisory even for verified facts."""
     ref = ReferenceResult(columns=("price_usd",), rows=((65000.5,),), truncated=False)
     case = _case(expect_view=("line",), answer_max_numbers=1)
-    wordy = _response(answer="Date 2026-08-05, price $65,000.5.")
+    wordy = _response(answer="Date 2026-08-05, price $65,000.50.")
     result = grade_trial(case, trial=1, response=wordy, entries=_answer_trace(("date", "price_usd"), (("2026-08-05", 65000.5),)), fault_log=FaultLog(), reference=ref)
     assert result.verdict == "pass"
     assert result.advisory["result_view"].score == "fail"

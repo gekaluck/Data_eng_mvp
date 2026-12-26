@@ -586,3 +586,31 @@ Replaying the same drafts offline kept the six counts and replaced the bad
 headline with both winners. That was enough to stop spending on this question.
 The remaining work was about reading the answer. Evidence now sits above the
 table, so the reader can see how many rows and caveats came with it (D074).
+
+I picked the tools partly to learn them. I wrote the first Spark jobs by
+hand and wanted to try dbt and Trino together, even on a dataset that fits
+in memory. That choice paid off again in the demo. The same tested Gold
+tables can now be read locally in DuckDB, and the page can replay an actual
+agent answer alongside a fixed price study without another paid request.
+
+Sharing it raised a different question. What should someone be able to do
+when my computer is off? The first standalone demo keeps the parts a visitor
+can check for themselves. Move the end date by one day, see the count change
+from seven to six, then inspect the rows and SQL. The examples run from
+static files, while new questions still need my local setup.
+
+Then I looked at Ask again and saw a ChatGPT clone. Each addition had been
+reasonable, but together the rounded box, suggestion cards and striped replies
+belonged to someone else's product. Worse, the page exists to answer questions
+about prices, and the prices were the hardest thing to spot. So the numbers
+became the largest thing on the page, and the recorded SQL, which had been one
+unreadable line, is now laid out like a person wrote it (D079).
+
+The interface also needed a name and a reason to exist. "Crypto lakehouse" describes how it's
+built, which means little to someone who just opened it, so the page is now called Market Trace.
+The About page had listed six pipeline steps. The part worth remembering is simpler. I left twice.
+The first time the data stopped with me, and the second time it didn't (D081).
+
+The public demo went too far in the safe direction. It only showed saved examples, so a visitor would
+never know there was a Market page or that Ask existed. I decided to show the whole tool from saved
+copies, with recorded answers in Ask, and leave live questions for later (D084).

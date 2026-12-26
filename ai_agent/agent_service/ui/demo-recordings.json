@@ -1,0 +1,445 @@
+{
+  "rank": {
+    "label": "45-day moves",
+    "source": "Evaluation",
+    "recorded": "2026-12-23",
+    "question": "Which coins moved up or down the most in market cap rank compared with 45 days ago?",
+    "answer": "Among the 19 coins shown from 2026-11-08 to 2026-12-23, UNUS SED LEO rose the most (+5 places) and Monero fell the most (-4 places). 6 kept the same rank.",
+    "sql": "WITH latest AS (SELECT MAX(snapshot_date) AS latest_date FROM gold.crypto_dbt.daily_snapshot), cur AS (SELECT d.snapshot_date, d.coin_id, d.symbol, d.name, d.coin_rank FROM gold.crypto_dbt.daily_snapshot d JOIN latest l ON d.snapshot_date = l.latest_date), prior AS (SELECT d.snapshot_date, d.coin_id, d.coin_rank FROM gold.crypto_dbt.daily_snapshot d JOIN latest l ON d.snapshot_date = date_add('day', -45, l.latest_date)) SELECT c.coin_id AS coin_id, c.symbol AS symbol, c.name AS name, p.snapshot_date AS prior_snapshot_date, c.snapshot_date AS current_snapshot_date, p.coin_rank AS prior_coin_rank, c.coin_rank AS current_coin_rank, p.coin_rank - c.coin_rank AS rank_improvement FROM cur c JOIN prior p ON c.coin_id = p.coin_id ORDER BY ABS(p.coin_rank - c.coin_rank) DESC, c.coin_rank ASC LIMIT 20",
+    "dates": [
+      "2026-11-08",
+      "2026-12-23"
+    ],
+    "columns": [
+      "Coin",
+      "Prior rank",
+      "End rank"
+    ],
+    "rows": [
+      [
+        "UNUS SED LEO",
+        17,
+        12
+      ],
+      [
+        "Monero",
+        12,
+        16
+      ],
+      [
+        "Wrapped Bitcoin",
+        15,
+        18
+      ],
+      [
+        "USDC",
+        6,
+        4
+      ],
+      [
+        "Hyperliquid",
+        11,
+        9
+      ],
+      [
+        "USDS",
+        16,
+        14
+      ],
+      [
+        "BNB",
+        4,
+        5
+      ],
+      [
+        "XRP",
+        5,
+        6
+      ],
+      [
+        "Lido Staked ETH",
+        9,
+        10
+      ],
+      [
+        "Zcash",
+        10,
+        11
+      ],
+      [
+        "Lido wstETH",
+        14,
+        15
+      ],
+      [
+        "Chainlink",
+        18,
+        17
+      ],
+      [
+        "WETH",
+        19,
+        20
+      ],
+      [
+        "Bitcoin",
+        1,
+        1
+      ],
+      [
+        "Ethereum",
+        2,
+        2
+      ],
+      [
+        "Tether USDt",
+        3,
+        3
+      ],
+      [
+        "Solana",
+        7,
+        7
+      ],
+      [
+        "TRON",
+        8,
+        8
+      ],
+      [
+        "Dogecoin",
+        13,
+        13
+      ]
+    ],
+    "note": "Only coins present on both dates are included. A lower rank number means a higher position."
+  },
+  "count21": {
+    "label": "Dec 21 ranks",
+    "source": "Evaluation",
+    "recorded": "2026-12-23",
+    "question": "How many coins held the same market cap rank from 2026-11-06 to 2026-12-21? State the count in the answer. Show one row for every coin present on both dates, with the two dates, coin name, prior rank and current rank.",
+    "answer": "Among the 19 coins shown from 2026-11-06 to 2026-12-21, UNUS SED LEO rose the most (+5 places) and Monero fell the most (-4 places). 7 kept the same rank.",
+    "sql": "SELECT s1.snapshot_date AS start_date, s2.snapshot_date AS end_date, s2.coin_id AS coin_id, s2.name AS coin_name, s1.coin_rank AS prior_rank, s2.coin_rank AS current_rank, CASE WHEN s1.coin_rank = s2.coin_rank THEN 1 ELSE 0 END AS held_same_rank_flag, SUM(CASE WHEN s1.coin_rank = s2.coin_rank THEN 1 ELSE 0 END) OVER () AS same_rank_coin_count FROM gold.crypto_dbt.daily_snapshot s1 JOIN gold.crypto_dbt.daily_snapshot s2 ON s1.coin_id = s2.coin_id WHERE s1.snapshot_date = DATE '2026-11-06' AND s2.snapshot_date = DATE '2026-12-21' ORDER BY s2.coin_rank, s2.coin_id",
+    "dates": [
+      "2026-11-06",
+      "2026-12-21"
+    ],
+    "columns": [
+      "Coin",
+      "Prior rank",
+      "End rank"
+    ],
+    "rows": [
+      [
+        "Bitcoin",
+        1,
+        1
+      ],
+      [
+        "Ethereum",
+        2,
+        2
+      ],
+      [
+        "Tether USDt",
+        3,
+        3
+      ],
+      [
+        "USDC",
+        6,
+        4
+      ],
+      [
+        "BNB",
+        4,
+        5
+      ],
+      [
+        "XRP",
+        5,
+        6
+      ],
+      [
+        "Solana",
+        7,
+        7
+      ],
+      [
+        "TRON",
+        8,
+        8
+      ],
+      [
+        "Hyperliquid",
+        11,
+        9
+      ],
+      [
+        "Lido Staked ETH",
+        9,
+        10
+      ],
+      [
+        "Zcash",
+        10,
+        11
+      ],
+      [
+        "UNUS SED LEO",
+        17,
+        12
+      ],
+      [
+        "Dogecoin",
+        13,
+        13
+      ],
+      [
+        "USDS",
+        15,
+        14
+      ],
+      [
+        "Lido wstETH",
+        14,
+        15
+      ],
+      [
+        "Monero",
+        12,
+        16
+      ],
+      [
+        "Chainlink",
+        18,
+        17
+      ],
+      [
+        "Wrapped Bitcoin",
+        16,
+        18
+      ],
+      [
+        "WETH",
+        19,
+        19
+      ]
+    ],
+    "note": "Only coins present on both dates are included. A lower rank number means a higher position."
+  },
+  "count22": {
+    "label": "Dec 22 ranks",
+    "source": "Evaluation",
+    "recorded": "2026-12-23",
+    "question": "How many coins held the same market cap rank from 2026-11-07 to 2026-12-22? State the count in the answer. Show one row for every coin present on both dates, with the two dates, coin name, prior rank and current rank.",
+    "answer": "Among the 19 coins shown from 2026-11-07 to 2026-12-22, UNUS SED LEO rose the most (+5 places) and Monero fell the most (-4 places). 6 kept the same rank.",
+    "sql": "SELECT s1.coin_id AS coin_id, s1.name AS coin_name, s1.snapshot_date AS prior_snapshot_date, s2.snapshot_date AS current_snapshot_date, s1.coin_rank AS prior_rank, s2.coin_rank AS current_rank, CASE WHEN s1.coin_rank = s2.coin_rank THEN 1 ELSE 0 END AS held_same_rank_flag, SUM(CASE WHEN s1.coin_rank = s2.coin_rank THEN 1 ELSE 0 END) OVER () AS coins_held_same_rank_count FROM gold.crypto_dbt.daily_snapshot s1 INNER JOIN gold.crypto_dbt.daily_snapshot s2 ON s1.coin_id = s2.coin_id WHERE s1.snapshot_date = DATE '2026-11-07' AND s2.snapshot_date = DATE '2026-12-22' ORDER BY s2.coin_rank, s1.coin_id",
+    "dates": [
+      "2026-11-07",
+      "2026-12-22"
+    ],
+    "columns": [
+      "Coin",
+      "Prior rank",
+      "End rank"
+    ],
+    "rows": [
+      [
+        "Bitcoin",
+        1,
+        1
+      ],
+      [
+        "Ethereum",
+        2,
+        2
+      ],
+      [
+        "Tether USDt",
+        3,
+        3
+      ],
+      [
+        "USDC",
+        6,
+        4
+      ],
+      [
+        "BNB",
+        4,
+        5
+      ],
+      [
+        "XRP",
+        5,
+        6
+      ],
+      [
+        "Solana",
+        7,
+        7
+      ],
+      [
+        "TRON",
+        8,
+        8
+      ],
+      [
+        "Hyperliquid",
+        11,
+        9
+      ],
+      [
+        "Lido Staked ETH",
+        10,
+        10
+      ],
+      [
+        "Zcash",
+        9,
+        11
+      ],
+      [
+        "UNUS SED LEO",
+        17,
+        12
+      ],
+      [
+        "USDS",
+        16,
+        13
+      ],
+      [
+        "Dogecoin",
+        13,
+        14
+      ],
+      [
+        "Lido wstETH",
+        14,
+        15
+      ],
+      [
+        "Monero",
+        12,
+        16
+      ],
+      [
+        "Chainlink",
+        18,
+        17
+      ],
+      [
+        "Wrapped Bitcoin",
+        15,
+        18
+      ],
+      [
+        "WETH",
+        19,
+        20
+      ]
+    ],
+    "note": "Only coins present on both dates are included. A lower rank number means a higher position."
+  },
+  "drops": {
+    "label": "Price drops",
+    "source": "Ask session",
+    "recorded": "2026-12-22",
+    "question": "Which seven coins fell the most in the last 20 days?",
+    "answer": "Zcash (ZEC) fell the most, down about 15.02% from $714.99 to $607.60 between 2026-12-03 and 2026-12-22. The other six declines in the top seven range from about -10.82% (Solana) to -14.99% (Wrapped Bitcoin).",
+    "sql": "WITH bounds AS (SELECT max(snapshot_date) AS max_date FROM gold.crypto_dbt.daily_snapshot), win AS (SELECT s.coin_id, s.symbol, s.name, s.snapshot_date, s.price_usd FROM gold.crypto_dbt.daily_snapshot s CROSS JOIN bounds b WHERE s.snapshot_date > date_add('day', -20, b.max_date) AND s.snapshot_date <= b.max_date), ends AS (SELECT coin_id, max_by(symbol, snapshot_date) AS symbol, max_by(name, snapshot_date) AS name, min(snapshot_date) AS start_date, max(snapshot_date) AS end_date, min_by(price_usd, snapshot_date) AS start_price_usd, max_by(price_usd, snapshot_date) AS end_price_usd, count(*) AS observed_days FROM win GROUP BY coin_id) SELECT coin_id AS coin_id, symbol AS symbol, name AS coin_name, start_date AS start_date, end_date AS end_date, observed_days AS observed_days, start_price_usd AS start_price_usd, end_price_usd AS end_price_usd, (end_price_usd - start_price_usd) / start_price_usd * 100 AS window_price_change_pct FROM ends WHERE observed_days >= 2 AND start_date < end_date AND start_price_usd > 0 ORDER BY window_price_change_pct ASC LIMIT 7",
+    "dates": [
+      "2026-12-03",
+      "2026-12-22"
+    ],
+    "columns": [
+      "Symbol",
+      "Coin",
+      "Start ($)",
+      "End ($)",
+      "Change (%)"
+    ],
+    "rows": [
+      [
+        "ZEC",
+        "Zcash",
+        714.99,
+        607.6,
+        -15.019790486580229
+      ],
+      [
+        "WBTC",
+        "Wrapped Bitcoin",
+        53040.02091314214,
+        45089.58,
+        -14.989513156794775
+      ],
+      [
+        "BTC",
+        "Bitcoin",
+        52956.3,
+        45069.913634832,
+        -14.892253358274651
+      ],
+      [
+        "XRP",
+        "XRP",
+        0.87585,
+        0.752,
+        -14.1405491807958
+      ],
+      [
+        "BNB",
+        "BNB",
+        513.66,
+        441.78,
+        -13.99369232566289
+      ],
+      [
+        "DOGE",
+        "Dogecoin",
+        0.0541213386,
+        0.04744,
+        -12.34510966068381
+      ],
+      [
+        "SOL",
+        "Solana",
+        64.6,
+        57.608,
+        -10.823529411764703
+      ]
+    ],
+    "note": "All seven coins had 20 observations. Prices compare the first and last snapshots in that window.",
+    "view": {
+      "kind": "bar",
+      "x": "symbol",
+      "y": "window_price_change_pct"
+    }
+  },
+  "coverage": {
+    "label": "Coverage",
+    "source": "Ask session",
+    "recorded": "2026-12-15",
+    "question": "What is the most recent date we have market data for, and how many coins does it cover?",
+    "answer": "The most recent date with market data is 2026-12-15, covering 20 coins.",
+    "sql": "SELECT snapshot_date AS snapshot_date, COUNT(DISTINCT coin_id) AS coin_count FROM gold.crypto_dbt.latest_market_snapshot GROUP BY snapshot_date",
+    "dates": [
+      "2026-12-15"
+    ],
+    "columns": [
+      "Snapshot",
+      "Coins"
+    ],
+    "rows": [
+      [
+        "2026-12-15",
+        20
+      ]
+    ],
+    "note": "Latest means the newest snapshot when this question was asked."
+  }
+}
