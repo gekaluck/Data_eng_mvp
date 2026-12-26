@@ -1,8 +1,9 @@
-"""Open one complete local D062 export for trusted, offline analysis."""
+"""Open one complete D062 export from a local folder, checked and locked down."""
 
 import argparse
 import json
 import re
+from collections.abc import Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -40,50 +41,72 @@ def _manifest(root: Path) -> dict:
     return record
 
 
-@contextmanager
-def open_gold(directory: Path):
-    """Pin latest.json once. Expose tables only after all five pass validation.
+def load_gold(
+    directory: Path, settings: Mapping[str, str] | None = None
+) -> tuple[duckdb.DuckDBPyConnection, dict]:
+    """Pin latest.json once and return a connection only after all five tables pass.
 
-    A private in-memory copy allows the files to be replaced after loading.
-    This connection is for trusted Python callers, never arbitrary visitor SQL.
+    A private in-memory copy allows the files to be replaced after loading. File and
+    network access is off and the configuration is locked before it is returned.
+    `settings` are trusted DuckDB options such as query limits. The caller closes it.
     """
     root = Path(directory).resolve(strict=True)
     record = _manifest(root)
-    config = {
-        "autoload_known_extensions": "false",
-        "autoinstall_known_extensions": "false",
-    }
-    with duckdb.connect(config=config) as db:
-        db.execute("ATTACH ':memory:' AS gold")
-        db.execute("CREATE SCHEMA gold.crypto_dbt")
-        latest_dates = []
-        for name, meta in record["tables"].items():
-            relative = f"runs/{record['run']}/{name}.parquet"
-            if meta["key"] != f"gold-export/{relative}":
-                raise ValueError(f"Wrong export run for {name}")
-            path = _local_file(root, relative)
-            table = f"{SOURCE}.{name}"  # checked against the repository allow-list
-            db.execute(
-                f"CREATE TABLE {table} AS SELECT * FROM read_parquet(?)", [str(path)]
-            )
-            columns = db.execute(f"DESCRIBE {table}").fetchall()
-            if [c[0] for c in columns] != [c["name"] for c in meta["columns"]]:
-                raise ValueError(f"Unexpected columns in {name}")
-            count, latest = db.execute(
-                f"SELECT count(*), max(snapshot_date) FROM {table}"
-            ).fetchone()
-            if (
-                not count
-                or count != meta["rows"]
-                or not latest
-                or str(latest) != meta["latest_snapshot_date"]
-            ):
-                raise ValueError(f"Row count or snapshot date mismatch for {name}")
-            latest_dates.append(str(latest))
-        if max(latest_dates) != record["latest_snapshot_date"]:
-            raise ValueError("Inconsistent latest Gold snapshot date")
+    db = duckdb.connect(
+        config={
+            "autoload_known_extensions": "false",
+            "autoinstall_known_extensions": "false",
+        }
+    )
+    try:
+        _load_tables(db, root, record)
+        for name, value in (settings or {}).items():
+            # GLOBAL matters: a plain SET stays on this cursor and never reaches others.
+            db.execute(f"SET GLOBAL {name} = {value}")
         db.execute("SET enable_external_access = false")
         db.execute("SET lock_configuration = true")
+    except BaseException:
+        db.close()
+        raise
+    return db, record
+
+
+def _load_tables(db: duckdb.DuckDBPyConnection, root: Path, record: dict) -> None:
+    db.execute("ATTACH ':memory:' AS gold")
+    db.execute("CREATE SCHEMA gold.crypto_dbt")
+    latest_dates = []
+    for name, meta in record["tables"].items():
+        relative = f"runs/{record['run']}/{name}.parquet"
+        if meta["key"] != f"gold-export/{relative}":
+            raise ValueError(f"Wrong export run for {name}")
+        path = _local_file(root, relative)
+        table = f"{SOURCE}.{name}"  # checked against the repository allow-list
+        db.execute(
+            f"CREATE TABLE {table} AS SELECT * FROM read_parquet(?)", [str(path)]
+        )
+        columns = db.execute(f"DESCRIBE {table}").fetchall()
+        if [c[0] for c in columns] != [c["name"] for c in meta["columns"]]:
+            raise ValueError(f"Unexpected columns in {name}")
+        count, latest = db.execute(
+            f"SELECT count(*), max(snapshot_date) FROM {table}"
+        ).fetchone()
+        if (
+            not count
+            or count != meta["rows"]
+            or not latest
+            or str(latest) != meta["latest_snapshot_date"]
+        ):
+            raise ValueError(f"Row count or snapshot date mismatch for {name}")
+        latest_dates.append(str(latest))
+    if max(latest_dates) != record["latest_snapshot_date"]:
+        raise ValueError("Inconsistent latest Gold snapshot date")
+
+
+@contextmanager
+def open_gold(directory: Path):
+    """The same checked connection for a `with` block, closed at the end."""
+    db, _ = load_gold(directory)
+    with db:
         yield db
 
 

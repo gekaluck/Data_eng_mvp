@@ -1,0 +1,118 @@
+"""Trino SQL on DuckDB: same arithmetic, bounded work, nothing outside the tables."""
+
+import duckdb
+import pytest
+
+from ai_agent.gold_reader import load_gold
+from ai_agent.hosted.duckdb_engine import (
+    HOSTED_SETTINGS,
+    DuckDbCappedRunner,
+    DuckDbRunner,
+)
+from ai_agent.mcp_server.query_executor import RunnerFailure
+
+DAILY = "gold.crypto_dbt.daily_snapshot"
+
+
+@pytest.fixture
+def connection(export):
+    db, _ = load_gold(export[0], HOSTED_SETTINGS)
+    yield db
+    db.close()
+
+
+@pytest.fixture
+def runner(connection):
+    return DuckDbRunner(connection)
+
+
+@pytest.fixture
+def capped(connection):
+    return DuckDbCappedRunner(connection)
+
+
+def run_capped(capped, sql, *, fetch_rows=3, timeout_seconds=5):
+    return capped.execute(
+        sql, fetch_rows=fetch_rows, timeout_seconds=timeout_seconds, max_scan_bytes=1
+    )
+
+
+def test_load_gold_returns_the_export_record(export):
+    db, record = load_gold(export[0])
+    assert record["run"] == "20261224T021033Z"
+    assert db.execute(f"SELECT count(*) FROM {DAILY}").fetchone() == (183,)
+    db.close()
+
+
+def test_limits_reach_every_cursor(connection):
+    memory, threads = connection.cursor().execute(
+        "SELECT current_setting('memory_limit'), current_setting('threads')"
+    ).fetchone()
+    assert memory == "488.2 MiB"  # 512 MB in DuckDB's binary units
+    assert threads == 2
+
+
+def test_integer_division_matches_trino(runner):
+    result = runner.execute("SELECT 5/7 AS a, CAST(5 AS DOUBLE)/2 AS b")
+    assert result.columns == ("a", "b")
+    assert result.rows == ((0, 2.5),)
+
+
+def test_trino_functions_are_translated(runner):
+    sql = f"""SELECT max_by(price_usd, snapshot_date),
+                     date_add('day', -7, max(snapshot_date)) FROM {DAILY}"""
+    assert str(runner.execute(sql).rows[0][1])[:10] == "2026-12-17"
+
+
+def test_only_the_requested_rows_are_fetched(capped):
+    result = run_capped(capped, f"SELECT coin_id FROM {DAILY}")
+    assert result.columns == ("coin_id",)
+    assert len(result.rows) == 3
+    assert result.query_id.startswith("duckdb-")
+
+
+def test_a_runaway_query_is_stopped_and_the_next_one_works(capped):
+    joins = " CROSS JOIN ".join(f"{DAILY} t{i}" for i in range(5))
+    sql = f"SELECT sum(t0.price_usd * t4.price_usd) FROM {joins}"
+    with pytest.raises(RunnerFailure) as failure:
+        run_capped(capped, sql, timeout_seconds=0.5)
+    assert failure.value.kind == "timeout"
+    assert 400 <= failure.value.elapsed_ms < 3000
+    assert run_capped(capped, "SELECT 1 AS a").rows == ((1,),)
+
+
+def test_a_bad_column_is_an_engine_failure(capped):
+    with pytest.raises(RunnerFailure) as failure:
+        run_capped(capped, f"SELECT nope FROM {DAILY}")
+    assert failure.value.kind == "engine"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "CAST(1 AS DOUBLE)/0",
+        "1/0",
+        "CAST('NaN' AS DOUBLE)",
+        "CAST('Infinity' AS DOUBLE)",
+        "ARRAY[CAST('Infinity' AS DOUBLE)]",
+    ],
+)
+def test_non_finite_numbers_become_null(runner, capped, value):
+    sql = f"SELECT {value} AS a"
+    expected = (([None],),) if "ARRAY" in value else ((None,),)
+    assert runner.execute(sql).rows == expected
+    assert run_capped(capped, sql).rows == expected
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM read_text('README.md')",
+        "COPY (SELECT 1) TO 'x.csv'",
+        "SELECT getenv('PATH')",
+        "SET threads=8",
+    ],
+)
+def test_files_environment_and_settings_are_out_of_reach(connection, sql):
+    with pytest.raises(duckdb.Error):
+        connection.cursor().execute(sql).fetchall()
