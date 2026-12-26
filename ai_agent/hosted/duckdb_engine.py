@@ -33,8 +33,11 @@ _DATE_UNITS = {"DAY", "WEEK", "MONTH", "QUARTER", "YEAR"}
 
 
 def to_duckdb(sql: str) -> str:
-    """Translate one Trino statement, keeping date arithmetic as dates."""
-    tree = sqlglot.parse_one(sql, read="trino")
+    """Translate one Trino statement, including what sqlglot leaves subtly different.
+
+    `python -m ai_agent.hosted.compare_engines` checks the result against Trino.
+    """
+    tree = sqlglot.parse_one(sql, read="trino").transform(_use_duckdb_function)
     # Innermost first, so a wrapped expression can sit inside another one.
     for node in reversed(list(tree.find_all(*_DATE_MATH))):
         if _stays_a_date(node):
@@ -42,6 +45,19 @@ def to_duckdb(sql: str) -> str:
             node.replace(wrapped)
             wrapped.set("this", node)
     return tree.sql(dialect="duckdb")
+
+
+def _use_duckdb_function(node: exp.Expression) -> exp.Expression:
+    """Replace functions DuckDB accepts but answers differently."""
+    if isinstance(node, exp.Extract) and node.name.upper() in {"DOW", "DAY_OF_WEEK"}:
+        # Sunday is 7 in Trino and 0 in DuckDB.
+        return exp.Extract(this=exp.var("ISODOW"), expression=node.expression)
+    if isinstance(node, exp.Format):
+        # Trino's patterns are printf-style; DuckDB's format() expects {}.
+        return exp.func("printf", node.this, *node.expressions)
+    if isinstance(node, exp.ApproxQuantile) and not node.args.get("weight"):
+        return exp.func("quantile_cont", node.this, node.args["quantile"])
+    return node
 
 
 _DATE_MATH = (exp.DateAdd, exp.DateSub, exp.DateTrunc, exp.TimestampTrunc, exp.Add, exp.Sub)

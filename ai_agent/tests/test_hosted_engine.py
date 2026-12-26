@@ -78,6 +78,31 @@ def test_date_arithmetic_keeps_trino_types(runner, expression, expected):
     assert (type(value), value) == (type(expected), expected)
 
 
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        # 2026-12-20 is a Sunday. DuckDB numbers it 0; Trino numbers it 7.
+        ("extract(dow FROM DATE '2026-12-20')", 7),
+        ("extract(day_of_week FROM DATE '2026-12-20')", 7),
+        ("day_of_week(DATE '2026-12-20')", 7),
+        ("extract(year FROM DATE '2026-12-20')", 2026),
+        # DuckDB's own format() uses {} and would return the pattern unchanged.
+        ("format('%.2f', 60733.014e0)", "60733.01"),
+        ("format('%s: %d', 'rank', 3)", "rank: 3"),
+    ],
+)
+def test_functions_that_duckdb_would_quietly_answer_differently(
+    runner, expression, expected
+):
+    assert runner.execute(f"SELECT {expression} AS a").rows == ((expected,),)
+
+
+def test_a_median_is_exact(runner):
+    """Both engines only estimate it, and differently, so ask DuckDB for the real one."""
+    sql = "SELECT approx_percentile(x, 0.5e0) FROM (VALUES 1e0, 2e0, 10e0, 20e0) t(x)"
+    assert runner.execute(sql).rows == ((6.0,),)
+
+
 def test_only_the_requested_rows_are_fetched(capped):
     result = run_capped(capped, f"SELECT coin_id FROM {DAILY}")
     assert result.columns == ("coin_id",)
