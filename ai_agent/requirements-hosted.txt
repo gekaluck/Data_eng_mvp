@@ -1,0 +1,4 @@
+# The public site: live Ask and Market over the Gold upload in S3.
+-r requirements.txt
+-r requirements-gold.txt
+boto3>=1.35,<2
