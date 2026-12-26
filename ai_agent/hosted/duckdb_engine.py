@@ -12,6 +12,8 @@ from uuid import uuid4
 
 import duckdb
 import sqlglot
+from sqlglot import exp
+from sqlglot.errors import SqlglotError
 
 from ai_agent.mcp_server.query_executor import RunnerFailure, RunnerResult
 from ai_agent.mcp_server.trino_metadata import QueryResult
@@ -27,9 +29,47 @@ HOSTED_SETTINGS = {
 }
 
 
+_DATE_UNITS = {"DAY", "WEEK", "MONTH", "QUARTER", "YEAR"}
+
+
 def to_duckdb(sql: str) -> str:
-    """Translate one Trino statement."""
-    return sqlglot.transpile(sql, read="trino", write="duckdb")[0]
+    """Translate one Trino statement, keeping date arithmetic as dates."""
+    tree = sqlglot.parse_one(sql, read="trino")
+    # Innermost first, so a wrapped expression can sit inside another one.
+    for node in reversed(list(tree.find_all(*_DATE_MATH))):
+        if _stays_a_date(node):
+            wrapped = exp.Cast(this=exp.null(), to=exp.DataType.build("date"))
+            node.replace(wrapped)
+            wrapped.set("this", node)
+    return tree.sql(dialect="duckdb")
+
+
+_DATE_MATH = (exp.DateAdd, exp.DateSub, exp.DateTrunc, exp.TimestampTrunc, exp.Add, exp.Sub)
+
+
+def _stays_a_date(node: exp.Expression) -> bool:
+    """True for whole-day arithmetic on a date.
+
+    Trino keeps those as dates; DuckDB returns timestamps, which would print as
+    "2026-12-17 00:00:00". Gold has no timestamp columns, so only an explicit timestamp
+    in the query itself needs to stay one.
+    """
+    if isinstance(node, exp.Add | exp.Sub):
+        interval = next(
+            (side for side in (node.left, node.right) if isinstance(side, exp.Interval)),
+            None,
+        )
+        unit = interval and interval.args.get("unit")
+    else:
+        unit = node.args.get("unit")
+    if unit is None or unit.name.upper() not in _DATE_UNITS:
+        return False
+    return not any(
+        isinstance(part, exp.CurrentTimestamp | exp.Localtimestamp)
+        or (isinstance(part, exp.Cast) and part.is_type(*exp.DataType.TEMPORAL_TYPES)
+            and not part.is_type("date"))
+        for part in node.walk()
+    )
 
 
 def _json_safe(value: Any) -> Any:
@@ -59,23 +99,32 @@ class DuckDbCappedRunner:
     ) -> RunnerResult:
         # max_scan_bytes is unused: DuckDB does not report it, and the whole export is
         # far smaller than the limit. Time and memory are the limits that matter here.
+        return self._run(
+            "", sql, fetch_rows=fetch_rows, timeout_seconds=timeout_seconds
+        )
+
+    def explain(self, sql: str, *, timeout_seconds: float) -> str:
+        """Plan the statement without running it, and return the plan text."""
+        result = self._run(
+            "EXPLAIN ", sql, fetch_rows=None, timeout_seconds=timeout_seconds
+        )
+        return "\n".join(str(row[-1]) for row in result.rows)
+
+    def _run(
+        self, prefix: str, sql: str, *, fetch_rows: int | None, timeout_seconds: float
+    ) -> RunnerResult:
         query_id = f"duckdb-{uuid4().hex[:12]}"
         started = perf_counter()
 
-        def failure(kind: str, message: str) -> RunnerFailure:
-            return RunnerFailure(
-                kind,
-                message,
-                query_id=query_id,
-                elapsed_ms=int((perf_counter() - started) * 1000),
-            )
+        def elapsed_ms() -> int:
+            return round((perf_counter() - started) * 1000)
 
         cursor = self._connection.cursor()
         timer = Timer(timeout_seconds, cursor.interrupt)
         timer.daemon = True
         timer.start()
         try:
-            cursor.execute(to_duckdb(sql))
+            cursor.execute(prefix + to_duckdb(sql))
             rows = (
                 cursor.fetchall()
                 if fetch_rows is None
@@ -83,11 +132,16 @@ class DuckDbCappedRunner:
             )
             columns = tuple(item[0] for item in cursor.description or ())
         except duckdb.InterruptException as exc:
-            raise failure(
-                "timeout", f"The query exceeded the {timeout_seconds:g} second limit."
+            raise RunnerFailure(
+                "timeout",
+                f"The query exceeded the {timeout_seconds:g} second limit.",
+                query_id=query_id,
+                elapsed_ms=elapsed_ms(),
             ) from exc
-        except (duckdb.Error, sqlglot.errors.SqlglotError) as exc:
-            raise failure("engine", str(exc)) from exc
+        except (duckdb.Error, SqlglotError) as exc:
+            raise RunnerFailure(
+                "engine", str(exc), query_id=query_id, elapsed_ms=elapsed_ms()
+            ) from exc
         finally:
             timer.cancel()
             cursor.close()
@@ -97,7 +151,7 @@ class DuckDbCappedRunner:
             query_id=query_id,
             rows_read=0,
             bytes_read=0,
-            elapsed_ms=int((perf_counter() - started) * 1000),
+            elapsed_ms=elapsed_ms(),
         )
 
 

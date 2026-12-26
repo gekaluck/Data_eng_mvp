@@ -44,6 +44,22 @@ def export(tmp_path):
                     {"name": "volume_usd_24hr", "trino_type": "double"},
                 ],
             }
+    artifact = {"metadata": {"invocation_id": "dbt-run"}, "sources": {}}
+    nodes = {
+        f"model.market.{name}": {
+            "resource_type": "model",
+            "name": name,
+            "database": "gold",
+            "schema": "crypto_dbt",
+            "alias": name,
+            "description": f"Test copy of {name}.",
+            "columns": {"coin_id": {"name": "coin_id", "description": "CoinCap id"}},
+        }
+        for name in tables
+    }
+    maps = {"parent_map": {}, "child_map": {}}
+    (folder / "manifest.json").write_text(json.dumps({**artifact, **maps, "nodes": nodes}))
+    (folder / "catalog.json").write_text(json.dumps({**artifact, "nodes": {}}))
     (root / "latest.json").write_text(json.dumps(pointer))
     manifest = folder / "export.json"
     manifest.write_text(

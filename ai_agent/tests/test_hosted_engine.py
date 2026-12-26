@@ -1,5 +1,7 @@
 """Trino SQL on DuckDB: same arithmetic, bounded work, nothing outside the tables."""
 
+from datetime import date
+
 import duckdb
 import pytest
 
@@ -58,10 +60,22 @@ def test_integer_division_matches_trino(runner):
     assert result.rows == ((0, 2.5),)
 
 
-def test_trino_functions_are_translated(runner):
-    sql = f"""SELECT max_by(price_usd, snapshot_date),
-                     date_add('day', -7, max(snapshot_date)) FROM {DAILY}"""
-    assert str(runner.execute(sql).rows[0][1])[:10] == "2026-12-17"
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ("date_add('day', -7, max(snapshot_date))", date(2026, 12, 17)),
+        ("max(snapshot_date) - INTERVAL '1' MONTH", date(2026, 11, 24)),
+        ("date_trunc('month', max(snapshot_date))", date(2026, 12, 1)),
+        ("CAST(date_add('day', -7, max(snapshot_date)) AS varchar)", "2026-12-17"),
+        ("date_add('day', 1, date_trunc('month', max(snapshot_date)))", date(2026, 12, 2)),
+        ("date_diff('day', min(snapshot_date), max(snapshot_date))", 60),
+        ("max_by(price_usd, snapshot_date)", 10.0),
+    ],
+)
+def test_date_arithmetic_keeps_trino_types(runner, expression, expected):
+    """DuckDB turns a date plus an interval into a timestamp; Trino keeps the date."""
+    value = runner.execute(f"SELECT {expression} FROM {DAILY}").rows[0][0]
+    assert (type(value), value) == (type(expected), expected)
 
 
 def test_only_the_requested_rows_are_fetched(capped):
@@ -116,3 +130,12 @@ def test_non_finite_numbers_become_null(runner, capped, value):
 def test_files_environment_and_settings_are_out_of_reach(connection, sql):
     with pytest.raises(duckdb.Error):
         connection.cursor().execute(sql).fetchall()
+
+
+def test_explain_plans_without_running(capped):
+    assert "daily_snapshot" in capped.explain(
+        f"SELECT coin_id FROM {DAILY}", timeout_seconds=5
+    )
+    with pytest.raises(RunnerFailure) as failure:
+        capped.explain(f"SELECT nope FROM {DAILY}", timeout_seconds=5)
+    assert isinstance(failure.value.__cause__, duckdb.BinderException)
