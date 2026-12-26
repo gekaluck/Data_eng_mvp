@@ -107,7 +107,7 @@ No intermediate subset is accepted, even if it includes all extremes. Column ali
 additional columns and row order retain the normal equivalence rules. Ordered results,
 truncation cases and questions explicitly asking for only the winners stay strict.
 
-**Answer grounding (grader-v9, D073 grounding, D085).** Evaluate the displayed explanation against the
+**Answer grounding (grader-v10, D073 grounding, D085, D086).** Evaluate the displayed explanation against the
 last executed rows in the trace. This matters when an accepted leaderboard has more
 rows than the short reference. Rebuild the evidence and check the full statement,
 including coin identity, direction, dates, rank values, ties and rounded USD

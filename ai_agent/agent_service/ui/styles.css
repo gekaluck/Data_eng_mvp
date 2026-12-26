@@ -245,6 +245,7 @@ textarea::placeholder { color: var(--muted); }
 /* the result rows under an answer (D057) */
 .result-view { margin-top: 0.5rem; }
 .result-chart { overflow-x: auto; margin-bottom: 0.75rem; }
+.result-view th { white-space: normal; text-wrap: balance; }
 
 .refusal-title { margin: 0 0 0.25rem; font-weight: 700; color: var(--refused); }
 .refusal-reason { margin: 0; white-space: pre-wrap; }
@@ -412,25 +413,17 @@ th[aria-sort="descending"] .sort::after { content: " ↓"; }
 .story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem 3rem; padding-bottom: 1.375rem; }
 .story h2 { margin: 0 0 0.75rem; font-size: 1.375rem; line-height: 1.3; }
 .story h2:focus { outline: none; }
-.story-text { max-width: 38rem; }
-.story-text p, .how p { margin: 0 0 0.875rem; }
+.story-text, .story-example { max-width: 38rem; }
+.story p, .how p { margin: 0 0 0.875rem; }
 .story-text .byline { margin: 0; font-weight: 600; }
+.story-example { background: var(--answered-wash); border-radius: 6px; padding: 1.125rem; }
+.story-example h2 { font-size: 1.125rem; }
+.coverage-details summary { cursor: pointer; width: fit-content; color: var(--blue); }
+.coverage-details .metrics { margin-top: 0.75rem; }
 /* Heading in the first of the story's two columns, text in the second. */
-.how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 3rem; }
+.how { display: grid; grid-template-columns: 1fr 3fr; column-gap: 3rem; }
 .how h2 { grid-row: span 3; }
-.how p { grid-column: 2; max-width: 38rem; }
-.breaks { display: block; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
-.breaks text { fill: var(--ink); }
-.breaks .row-name { font-weight: 600; }
-.breaks .month { fill: var(--muted); }
-.breaks .gap { text-anchor: middle; }
-.breaks .lost { fill: var(--loss); font-weight: 600; }
-.breaks .work { fill: #8fa1b9; }
-.breaks .data { fill: var(--blue); }
-.story table { margin-top: 0.5rem; }
-.story :is(th, td) { white-space: normal; padding-inline: 0 0.75rem; vertical-align: bottom; }
-.story :is(th, td).num { padding-inline: 0.5rem 0; }
-.story tbody th { position: static; background: none; color: var(--ink); }
+.how p { grid-column: 2; max-width: 68ch; }
 
 /* Data health */
 .coverage-layout { align-items: stretch; grid-template-columns: minmax(0, 2fr) minmax(21rem, 1fr); }

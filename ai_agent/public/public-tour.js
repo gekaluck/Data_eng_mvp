@@ -22,7 +22,7 @@ function openEvidence(query) {
 }
 
 const CHART_TEXT = {
-  missing: "Bitcoin has a price here, but no volume was recorded. The dash means missing data, not zero.",
+  missing: "The dash marks missing volume.",
   line: "This readout shows one saved day. Point at the chart or use the arrow keys to check another.",
   bars: "The longest bar is the biggest drop. Point at any bar to see which coin it is.",
 };
@@ -75,7 +75,7 @@ const steps = (openView) => [
     enter: () => openView("ask"),
     find: () => ({
       node: visible(".ask-questions a") ? visible(".ask-questions") : visible("#ask h2"),
-      text: "The full app takes any question in plain English. Pick one of these to see the answer it gave.",
+      text: "Pick a recorded question. Ask adds a chart when the data fits, and you can inspect the rows behind the answer.",
     }),
   },
   {
@@ -92,11 +92,11 @@ const steps = (openView) => [
   },
   {
     kicker: "About", icon: "story",
-    title: "Why I built it",
+    title: "Why dates matter",
     enter: () => openView("about"),
     find: () => ({
-      node: visible("#about .story table"),
-      text: "See why I moved collection off my laptop and what happened the next time I took a break.",
+      node: visible("#about .story-example"),
+      text: "Moving both dates by one day changes the answer. Follow the link to compare the two sets of rows in Explore.",
     }),
   },
 ];

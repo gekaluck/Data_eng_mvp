@@ -65,6 +65,79 @@ def swap(rows, row, column, value):
     return tuple(map(tuple, changed))
 
 
+# "What are the 5 worst performing coins in the last 60 days?" Recreate the
+# displayed values with sample prices. The screenshot rounded both USD and %.
+WINDOW_COLUMNS = (
+    "name",
+    "symbol",
+    "start_date",
+    "end_date",
+    "observed_days",
+    "start_price_usd",
+    "end_price_usd",
+    "window_price_change_pct",
+)
+WINDOW_ROWS = tuple(
+    (
+        name,
+        symbol,
+        "2026-10-27",
+        "2026-12-26",
+        61,
+        start,
+        end,
+        (end - start) * 100 / start,
+    )
+    for name, symbol, start, end in (
+        ("Solana", "SOL", 100.10, 59.87),
+        ("Bitcoin", "BTC", 79797, 48988),
+        ("Wrapped Bitcoin", "WBTC", 79658, 48988),
+        ("XRP", "XRP", 1.298, 0.802),
+        ("BNB", "BNB", 922.89, 578.49),
+    )
+)
+
+
+def test_price_drops_compare_only_the_coins_shown_over_the_same_window():
+    expected = (
+        "From 2026-10-27 to 2026-12-26, all 5 coins shown fell. "
+        "Solana had the largest drop (-40.19%) and BNB the smallest (-37.32%)."
+    )
+    facts = evidence_for(WINDOW_COLUMNS, WINDOW_ROWS, False)
+    assert facts.summary == expected
+    assert supported_answer(expected, facts, None)
+    assert verified_summary(WINDOW_COLUMNS, WINDOW_ROWS[::-1], False) == expected
+    assert not supported_answer(expected.replace("Solana", "Bitcoin"), facts, None)
+    assert "truncated" in verified_summary(WINDOW_COLUMNS, WINDOW_ROWS, True)
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        swap(WINDOW_ROWS, 1, 0, "Solana"),
+        swap(WINDOW_ROWS, 1, 2, "2026-10-28"),
+        swap(WINDOW_ROWS, 1, 4, 62),
+        swap(WINDOW_ROWS, 1, 5, 0),
+        swap(WINDOW_ROWS, 1, 6, None),
+        swap(WINDOW_ROWS, 1, 7, -40.1),
+        (WINDOW_ROWS[0], ("Other", "OTH", *WINDOW_ROWS[0][2:]), *WINDOW_ROWS[2:]),
+    ],
+)
+def test_uncertain_window_or_tied_extreme_does_not_claim_one_leader(rows):
+    assert verified_summary(WINDOW_COLUMNS, rows, False) == "The table shows 5 rows."
+
+
+def test_window_gains_and_mixed_results():
+    first = ("A", "AAA", "2026-12-01", DAY, 20, 100, 125, 25)
+    second = ("B", "BBB", "2026-12-01", DAY, 24, 100, 120, 20)
+    assert verified_summary(WINDOW_COLUMNS, (first, second), False) == (
+        "From 2026-12-01 to 2026-12-24, both coins shown rose. "
+        "A had the largest gain (+25%) and B the smallest (+20%)."
+    )
+    mixed = (first, (*second[:6], 80, -20))
+    assert verified_summary(WINDOW_COLUMNS, mixed, False) == "The table shows 2 rows."
+
+
 def test_daily_prices_state_the_endpoints_counts_and_largest_moves():
     assert verified_summary(PRICE_COLUMNS, PRICES, False) == PRICE_SUMMARY
     assert verified_summary(PRICE_COLUMNS, PRICES[::-1], False) == PRICE_SUMMARY

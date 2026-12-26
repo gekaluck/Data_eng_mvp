@@ -3262,3 +3262,30 @@ every phrasing and might have let a wrong count through (I58); asking the model 
 another call and has no independent check.
 
 **Revisit if**: a common question still ends in "The table shows N rows." Add a tested sentence for it.
+
+---
+
+## D086 — Compare price changes over a shared window
+
+**2026-12-26** · Extends D085 for `agent-loop-v10` and `grader-v10` (I59).
+
+When Ask replaces an unsupported draft, it can now name the largest and smallest drops
+or gains among the coins shown. Each row must cover the same dates and its percentage
+must agree with the two USD prices. Mixed directions and tied extremes keep the generic
+fallback. This avoids treating a limited result as a ranking of the entire market.
+
+The grader reconstructs the same sentence from the rows. A new model call would cost
+money and still need verification. Revisit when other column names or ties recur.
+
+## D087 — Offer Data health at the end of the local tour
+
+**2026-12-26** · Revises the story in D081 and the local steps in D082.
+
+Most visitors can finish after Ask, Explore, Market and About. Anyone interested in
+coverage can extend the tour by two steps. A choice on the card works on every visit
+without a feature flag, user roles or another saved preference. The public demo has
+no Data health tab and keeps its own tour.
+
+About now pairs the project's learning goal with a comparison readers can repeat in
+Explore. The detailed collection history stays in the project journal. Revisit if
+visitors need different access to the data itself.

@@ -1,6 +1,6 @@
 // The written commentary on the Market page (D061). The server saves one per set of
 // figures, so reading is free. Nothing is written until the reader asks for it (D068).
-import { el, fetchJson, panel } from "./dom.js";
+import { el, fetchJson, figureText, panel } from "./dom.js";
 import { shortDate } from "./format.js";
 
 function windowTitle(days) {
@@ -51,7 +51,7 @@ function block(days) {
       // written_at is UTC; show the reader's own calendar day.
       const day = overview.written_at && new Date(overview.written_at).toLocaleDateString("en-CA");
       const written = day ? `Written ${shortDate(day)}` : "Written";
-      show(el("p", "written-text", overview.text),
+      show(figureText("answer written-text", overview.text ?? ""),
         el("p", "panel-note", `${written} for data through ${shortDate(overview.anchor_date)}, by ${overview.model_id}`));
     } else if (overview.status === "rejected") {
       show(el("p", "panel-note", `The overview wasn't shown: it quoted ${overview.reason.replace(/^figures not on the page/, "figures that aren't on this page")}.`),
