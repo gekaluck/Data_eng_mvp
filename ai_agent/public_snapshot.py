@@ -13,6 +13,8 @@ from time import perf_counter
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
+from ai_agent.agent_service.contracts import ANSWER_FIELDS
+
 PUBLIC = Path(__file__).resolve().parent / "public"
 WINDOWS = (1, 14, 60, 180)
 
@@ -35,20 +37,6 @@ QUESTIONS = {
         "What are the latest 7-snapshot averages for Solana’s price and volume?",
     ),
 }
-# Everything the answer shows. Request and model identifiers stay out of the public file.
-ANSWER_FIELDS = (
-    "answer",
-    "sql",
-    "result_columns",
-    "result_rows",
-    "result_view",
-    "result_truncated",
-    "result_stats",
-    "tables_used",
-    "caveats",
-    "confidence",
-    "profile",
-)
 
 
 def call(port, path, body=None):

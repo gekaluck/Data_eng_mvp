@@ -119,6 +119,22 @@ class AgentResponse(AgentModel):
         return self
 
 
+# Everything an answer shows. Request and model identifiers never reach the public site.
+ANSWER_FIELDS = (
+    "answer",
+    "sql",
+    "result_columns",
+    "result_rows",
+    "result_view",
+    "result_truncated",
+    "result_stats",
+    "tables_used",
+    "caveats",
+    "confidence",
+    "profile",
+)
+
+
 class PlanDecision(AgentModel):
     """Structured PLAN output: scope verdict and a bounded table shortlist."""
 
