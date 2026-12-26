@@ -13,7 +13,7 @@ const views = Object.fromEntries([...document.querySelectorAll(".view")].map((vi
 export function setUpTabs({ first, load, filled }) {
   function parseHash() {
     const [name, query = ""] = location.hash.slice(1).split("?");
-    return { name: name in views ? name : first, params: new URLSearchParams(query) };
+    return { name: views[name]?.isConnected ? name : first, params: new URLSearchParams(query) };
   }
 
   function route() {

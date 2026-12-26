@@ -252,7 +252,9 @@ call moved from local Airflow to the cloud.
   [The packager](../ai_agent/public_demo.py) copies a fixed list of static files,
   including the chart code, the coin logos and the bundled font with their licences. It produces a folder and a
   ZIP. Both work independently of the local UI, agent, export and warehouse.
-  Its tabs are Explore, Market, Ask and a short About. Market and Ask run the local app's own code
+  Its default tabs are Explore, Market, Ask and About. The `?view=technical` link adds
+  SQL, evidence and Data health for the saved trends (D089). Both views use the same files.
+  Market and Ask run the local app's own code
   (`market.js`, `answer.js`, `tabs.js`) on saved copies made by
   [the capture script](../ai_agent/public_snapshot.py). The only runtime data requests are for four
   relative JSON files (D078, D084). It stores one

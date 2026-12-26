@@ -3289,3 +3289,22 @@ no Data health tab and keeps its own tour.
 About now pairs the project's learning goal with a comparison readers can repeat in
 Explore. The detailed collection history stays in the project journal. Revisit if
 visitors need different access to the data itself.
+
+---
+
+## D089 — Two views of one saved demo
+
+**2026-12-26** · Extends D084 and revises D087 for the standalone demo. D088 is
+reserved for the interface work on `feat/softer-interface`.
+
+The default link opens the charts and recorded answers. The `?view=technical`
+link also shows SQL, checks, data coverage and the pipeline explanation. Both
+views show the dates and preserve missing readings in charts. The technical
+coverage counts come from the saved Market trends, so they describe exactly
+what a visitor can inspect without connecting to the local service.
+
+Two builds would let the data drift. A saved browser preference would make a
+shared link unpredictable. Keep one static package and let the link choose the
+presentation. Anyone with access can inspect the four JSON files. The host
+controls access to the entire package. Revisit if different audiences need
+different permissions or live questions.

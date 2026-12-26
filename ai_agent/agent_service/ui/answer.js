@@ -26,7 +26,7 @@ export function renderEnvelope(container, data, asked, retry) {
       const count = (data.result_rows || []).length;
       container.appendChild(el("p", "partial-result", `Partial result. Only the first ${plural(count, "row")} shown.`));
     }
-    container.appendChild(renderEvidence(data, asked.request));
+    if (asked.showEvidence !== false) container.appendChild(renderEvidence(data, asked.request));
     renderResult(container, data);
     container.appendChild(el("p", "meta", asked.note));
     return;

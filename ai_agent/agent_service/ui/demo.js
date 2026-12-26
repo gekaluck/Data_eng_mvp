@@ -20,21 +20,25 @@ const answer = root.querySelector("article");
 const link = key => `#demo?example=${key}`;
 let bundle, observer, selected;
 
-for (const [key, title, subtitle] of examples) {
-  const item = el("a");
-  item.href = link(key);
-  item.append(el("strong", null, title), el("span", null, subtitle));
-  list.append(item);
-  const option = el("option", null, `${title}, ${subtitle}`);
-  option.value = key;
-  picker.append(option);
+function fillPicker(choices) {
+  for (const [key, title, subtitle] of choices) {
+    const item = el("a");
+    item.href = link(key);
+    item.append(el("strong", null, title), el("span", null, subtitle));
+    list.append(item);
+    const option = el("option", null, `${title}, ${subtitle}`);
+    option.value = key;
+    picker.append(option);
+  }
 }
 picker.addEventListener("change", () => { location.hash = link(picker.value); });
 
-export async function showDemo(params) {
+export async function showDemo(params, technical = true) {
+  const choices = technical ? examples : examples.filter(([id]) => id !== "coverage");
+  if (!list.childElementCount) fillPicker(choices);
   const requested = params.get("example");
-  const key = requested === "count22" || examples.some(([id]) => id === requested)
-    ? requested : examples[0][0];
+  const key = requested === "count22" || choices.some(([id]) => id === requested)
+    ? requested : choices[0][0];
   selected = key;
   picker.value = key === "count22" ? "count21" : key;
   for (const item of list.children) {
@@ -45,7 +49,7 @@ export async function showDemo(params) {
     bundle ??= Promise.all([fetchJson("demo-prices.json"), fetchJson("demo-recordings.json")]);
     const [prices, recordings] = await bundle;
     if (selected !== key) return;
-    render(key, prices[key] ?? recordings[key]);
+    render(key, prices[key] ?? recordings[key], technical);
   } catch {
     bundle = null;
     answer.replaceChildren(el("p", "note", "Couldn’t load the saved examples. Reload the page to try again."));
@@ -67,7 +71,7 @@ function chart(body, title, kind, point, draw) {
   observer.observe(plot);
 }
 
-function render(key, data) {
+function render(key, data, technical) {
   const keepFocus = !!document.activeElement?.closest(".demo-dates");
   observer?.disconnect();
   answer.replaceChildren();
@@ -96,11 +100,11 @@ function render(key, data) {
   const figures = study?.figures ?? (count ? [count.figure] : null);
   if (figures) lead.append(headlineList(figures));
   lead.append(figureText("answer", study?.answer ?? data.answer));
-  lead.append(el("p", "demo-source", source));
+  lead.append(el("p", "demo-source", technical || study ? source : `Recorded ${longDate(data.recorded)}`));
 
   if (study) {
     const [label, second] = study.labels;
-    const missing = key === "bitcoin" ? study.points.find(p => p.volume == null) : null;
+    const missing = technical && key === "bitcoin" ? study.points.find(p => p.volume == null) : null;
     const middle = study.points[Math.floor(study.points.length / 2)];
     chart(body, study.title, missing ? "missing" : "line", (missing ?? middle).date, plot => lineChart(plot, {
       points: study.points, domain: period, label, averageLabel: second,
@@ -143,6 +147,12 @@ function render(key, data) {
   const note = study?.note ?? data.note;
   body.append(el("p", "note", counting
     ? `${note} Switching the date moves both ends of the 45-day window by one day.` : note));
+  if (technical) answer.append(queryDetails(data, counting, study));
+  // Switching the date redraws the switcher, so put keyboard focus back on it.
+  if (keepFocus) lead.querySelector(".demo-dates [aria-current]")?.focus({ preventScroll: true });
+}
+
+function queryDetails(data, counting, study) {
   const evidence = el("details", "evidence");
   const summary = el("summary");
   summary.append(el("span", null, counting ? "Original question and SQL" : "View SQL"),
@@ -150,7 +160,5 @@ function render(key, data) {
   evidence.append(summary);
   if (counting) evidence.append(el("p", "panel-note", data.question));
   evidence.append(sqlBlock(data.sql));
-  answer.append(evidence);
-  // Switching the date redraws the switcher, so put keyboard focus back on it.
-  if (keepFocus) lead.querySelector(".demo-dates [aria-current]")?.focus({ preventScroll: true });
+  return evidence;
 }
