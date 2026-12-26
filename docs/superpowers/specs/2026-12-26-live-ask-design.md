@@ -1,6 +1,6 @@
 # Live Ask on the hosted site
 
-**Date**: 2026-12-26 · **Status**: draft, waiting for Yevhenii's approval
+**Date**: 2026-12-26 · **Status**: approved by Yevhenii on 2026-12-26
 **Branch**: `feat/live-ask`, on top of `feat/demo-views` (#63)
 
 Items marked **(my call)** were chosen by the agent who wrote this, not by Yevhenii.
