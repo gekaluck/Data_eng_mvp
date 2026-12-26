@@ -3262,3 +3262,36 @@ every phrasing and might have let a wrong count through (I58); asking the model 
 another call and has no independent check.
 
 **Revisit if**: a common question still ends in "The table shows N rows." Add a tested sentence for it.
+
+---
+
+## D088 — Soften the surfaces, and let each figure carry its context
+
+**2026-12-26** · Amends the look of D079 and D080. Their other rules stand: a grey page, white
+surfaces, no shadows, one font. (D086 and D087 are on the `feat/ask-tour` branch.)
+
+With 4 to 6px corners everywhere, the interface looked hard and boxy, and three places used their space
+badly.
+
+- **Corners step down with size.** Sheets are 14px, controls 9px and small marks 6px, set as variables in
+  `styles.css`. The question box (18px) and Market's tinted section (20px) are the two larger exceptions.
+- **Ask is one box.** Text, the Fast/Thorough switch and the Ask button share a surface, with examples as
+  chips under it. This reverses D079's plain query bar, which looked unfinished. Answers are still
+  results headed by their question, not chat bubbles.
+- **Explore shows a price journey.** The start and end prices are the same size, joined by a line that
+  carries the change. The old header set the change at 48px, then repeated all three figures in the
+  sentence. Computed sentences now add something new, such as the peak volume or the range. Recorded
+  answers keep their exact words.
+- **Latest day explains its totals.** Under each figure, a bar and one line: coins up and down with the
+  day's price move, volume against its 7-snapshot average, and which coins make up the stablecoins.
+  They use the rows Market already loads.
+
+The day's price move works back each coin's previous cap from its price change, so it leaves out changes
+in supply. It is worded as "Prices", not "Market cap". A coin with no previous day is left out, and the
+line then gives the count.
+
+**Alternatives considered**: equal tiles or a large sentence in Explore, which were mocked up and not
+chosen; polishing the old Ask bar in place; small trend lines in the Latest day figures, which would
+need a window in the one section that has none (D068).
+
+**Revisit if**: the average tick or the up and down bar needs explaining to a new reader.

@@ -10,7 +10,7 @@
 .intro p { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.875rem; }
 #share {
   display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem;
-  padding: 0.5rem 0.875rem; border: 1px solid var(--rule); border-radius: 4px;
+  padding: 0.5rem 0.875rem; border: 1px solid var(--rule); border-radius: var(--round);
   background: white; color: var(--ink); font: 600 0.875rem/1.4 var(--ui); cursor: pointer;
 }
 #share:hover { border-color: var(--blue); }
@@ -20,7 +20,7 @@
 #ask .composer .ask-note { margin: 0.25rem 0 0.875rem; max-width: 75ch; font-size: 0.875rem; }
 .ask-questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
 .ask-questions a {
-  padding: 0.625rem 0.875rem; border: 1px solid var(--rule); border-radius: 4px;
+  padding: 0.625rem 0.875rem; border: 1px solid var(--rule); border-radius: var(--round);
   color: var(--ink); font-size: 0.9375rem; line-height: 1.4; text-decoration: none;
 }
 .ask-questions a:hover { border-color: var(--blue); }

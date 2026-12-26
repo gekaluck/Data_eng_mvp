@@ -87,6 +87,38 @@ export function volumeChange(coin) {
   return (current / average - 1) * 100;
 }
 
+// How far prices moved the whole set in a day. Each coin's cap the day before is worked back
+// from its price change, so this is about prices: coins issued that day don't count.
+export function dayMove(latest) {
+  const coins = latest.filter((c) => c.market_cap_usd > 0
+    && Number.isFinite(c.price_change_pct) && c.price_change_pct > -100);
+  if (!coins.length) return null;
+  const now = coins.reduce((sum, c) => sum + c.market_cap_usd, 0);
+  const before = coins.reduce((sum, c) => sum + c.market_cap_usd / (1 + c.price_change_pct / 100), 0);
+  const up = coins.filter((c) => c.price_change_pct > 0).length;
+  const down = coins.filter((c) => c.price_change_pct < 0).length;
+  return { delta: (now / before - 1) * 100, up, down, flat: coins.length - up - down, count: coins.length };
+}
+
+// Total volume against the total of the rolling averages, over coins that have both.
+export function totalVolumeChange(latest) {
+  const coins = latest.filter((c) => volumeChange(c) !== null);
+  if (!coins.length) return null;
+  const current = coins.reduce((sum, c) => sum + c.volume_usd_24hr, 0);
+  const average = coins.reduce((sum, c) => sum + c.wkly_roll_avg_volume, 0);
+  return { current, average, delta: (current / average - 1) * 100, count: coins.length };
+}
+
+// Which stablecoins make up the stablecoin cap, largest first.
+export function stableParts(latest) {
+  const coins = latest.filter((c) => isStable(c) && c.market_cap_usd > 0)
+    .sort((a, b) => b.market_cap_usd - a.market_cap_usd);
+  const total = coins.reduce((sum, c) => sum + c.market_cap_usd, 0);
+  return coins.map((c) => ({
+    label: c.symbol, color: assetColor(c), share: 100 * c.market_cap_usd / total,
+  }));
+}
+
 // The breadth counts use unrounded moves. Keep their direction visible too.
 export function changeLabel(value) {
   if (value && Math.abs(value) < 0.005) {

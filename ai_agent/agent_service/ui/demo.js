@@ -67,6 +67,17 @@ function chart(body, title, kind, point, draw) {
   observer.observe(plot);
 }
 
+// Start price, change, end price. A list, so it reads in that order without the line.
+function journeyList({ from, change, to }) {
+  const list = el("dl", "journey");
+  for (const [className, { label, value, tone }] of [["stop", from], ["change", change], ["stop", to]]) {
+    const item = el("div", className);
+    item.append(el("dt", null, label), el("dd", tone, value));
+    list.append(item);
+  }
+  return list;
+}
+
 function render(key, data) {
   const keepFocus = !!document.activeElement?.closest(".demo-dates");
   observer?.disconnect();
@@ -80,7 +91,8 @@ function render(key, data) {
   const counting = key === "count21" || key === "count22";
   const title = counting ? "How many coins kept the same market cap rank?" : study?.question ?? data.question;
   lead.append(el("h3", null, title));
-  if (period.length > 1) lead.append(el("p", "demo-period", dateRange(...period)));
+  // A journey already carries both dates.
+  if (period.length > 1 && !study?.journey) lead.append(el("p", "demo-period", dateRange(...period)));
   if (counting) {
     const switcher = el("div", "demo-dates");
     switcher.append(el("span", null, "45 days ending"));
@@ -94,6 +106,7 @@ function render(key, data) {
   }
   const count = counting ? rankCount(data) : null;
   const figures = study?.figures ?? (count ? [count.figure] : null);
+  if (study?.journey) lead.append(journeyList(study.journey));
   if (figures) lead.append(headlineList(figures));
   lead.append(figureText("answer", study?.answer ?? data.answer));
   lead.append(el("p", "demo-source", source));

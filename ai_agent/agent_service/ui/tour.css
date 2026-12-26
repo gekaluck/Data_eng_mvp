@@ -4,7 +4,7 @@
 
 .tour-invite {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem;
-  margin-top: 1rem; padding: 0.625rem 1rem; background: white; border: 1px solid var(--rule); border-radius: 6px;
+  margin-top: 1rem; padding: 0.625rem 1rem; background: white; border: 1px solid var(--rule); border-radius: var(--round-sheet);
   font-size: 0.9375rem;
 }
 .tour-invite p { margin: 0; }
@@ -59,7 +59,7 @@ body:has(dialog[open]) .tour-invite { display: none; }
 
 /* Everything outside this box is dimmed. Clicks pass through to the page. */
 .tour-light {
-  position: fixed; z-index: 29; border-radius: 8px; pointer-events: none;
+  position: fixed; z-index: 29; border-radius: var(--round-sheet); pointer-events: none;
   outline: 2px solid white; box-shadow: 0 0 0 200vmax rgb(12 27 52 / 0.5);
 }
 

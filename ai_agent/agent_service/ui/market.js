@@ -5,7 +5,8 @@ import { lineChart } from "./charts.js";
 import { dataTable, el, panel, records, skeleton, tableTwin } from "./dom.js";
 import { longDate, money, shortDate } from "./format.js";
 import {
-  assetColor, assetIcon, breakdown, capChange, changeLabel, changes, isStable, matchingCoins, periodStart, priceSummary, sortRows, volumeChange,
+  assetColor, assetIcon, breakdown, capChange, changeLabel, changes, dayMove, isStable, matchingCoins, periodStart, priceSummary, sortRows, stableParts,
+  totalVolumeChange, volumeChange,
 } from "./market-data.js";
 import { commentary, loadCoin, loadMarket } from "./market-source.js";
 
@@ -199,12 +200,11 @@ function renderLatest(market, latest, pick) {
   sectionNote("latest").textContent = `${longDate(market.anchor_date)}, the same for every window.`
     + (complete ? ` All ${latest.length} coins report market cap and volume.` : "");
   const reporting = (count) => complete ? null : `${count} of ${latest.length} coins reporting`;
-  const strip = el("div", "metrics");
+  const strip = el("div", "metrics latest-strip");
   strip.append(
-    metric("Market cap", money(cap.total), reporting(cap.count)),
-    metric("24h volume", money(volume.total), reporting(volume.count)),
-    metric("Stablecoin cap share", share(cap.stableValue, cap.total),
-      `${money(cap.stableValue)} across ${latest.filter(isStable).length} labeled`)
+    capTile(latest, cap, reporting(cap.count)),
+    volumeTile(latest, volume, reporting(volume.count)),
+    stableTile(latest, cap)
   );
   const pair = el("div", "latest-pair");
   pair.append(composition(latest), volumeLeaders(latest, pick));
@@ -241,6 +241,77 @@ function metric(label, value, note) {
     caption.append(note);
     tile.append(caption);
   }
+  return tile;
+}
+
+// The three latest-day tiles share one shape: a figure, a bar that puts it in context, and
+// a line that says what the bar shows (D088). A tile with nothing to compare keeps its figure.
+const covered = (count, latest) => count < latest.length ? ` (${count} of ${latest.length} coins)` : "";
+
+function segments(parts) {
+  const bar = el("div", "context-bar");
+  bar.setAttribute("aria-hidden", "true"); // the line below says the same in words
+  for (const { size, className, color } of parts) {
+    if (!size) continue;
+    const mark = el("span", className);
+    mark.style.flex = size;
+    if (color) mark.style.background = color;
+    bar.append(mark);
+  }
+  return bar;
+}
+
+function contextLine(...content) {
+  const line = el("p", "context-line");
+  line.append(...content);
+  return line;
+}
+
+function capTile(latest, cap, note) {
+  const tile = metric("Market cap", money(cap.total), note);
+  const move = dayMove(latest);
+  if (!move) return tile;
+  const counts = [`${move.up} up`, `${move.down} down`];
+  if (move.flat) counts.push(`${move.flat} flat`);
+  tile.append(
+    segments([{ size: move.up, className: "up" }, { size: move.flat, className: "flat" }, { size: move.down, className: "down" }]),
+    contextLine("Prices ", signed(move.delta), ` in a day, ${counts.join(", ")}${covered(move.count, latest)}`)
+  );
+  return tile;
+}
+
+function volumeTile(latest, volume, note) {
+  const tile = metric("24h volume", money(volume.total), note);
+  const total = totalVolumeChange(latest);
+  if (!total) return tile;
+  // The bar runs to the larger of the two, and a tick marks the average.
+  const top = Math.max(total.current, total.average);
+  const bar = el("div", "context-bar against-average");
+  bar.setAttribute("aria-hidden", "true");
+  const fill = el("span", "fill");
+  fill.style.width = `${100 * total.current / top}%`;
+  const tick = el("span", "tick-mark");
+  tick.style.left = `${100 * total.average / top}%`;
+  bar.append(fill, tick);
+  tile.append(bar, contextLine(signed(total.delta),
+    ` vs. ${averageLabel} of ${money(total.average)}${covered(total.count, latest)}`));
+  return tile;
+}
+
+function stableTile(latest, cap) {
+  const tile = metric("Stablecoin cap share", share(cap.stableValue, cap.total));
+  if (cap.stableValue) tile.querySelector("strong").append(el("span", "beside", money(cap.stableValue)));
+  const parts = stableParts(latest);
+  if (!parts.length) return tile;
+  const line = contextLine();
+  for (const part of parts) {
+    const key = el("span", "context-key");
+    const dot = el("span", "context-dot");
+    dot.style.background = part.color;
+    key.append(dot, `${part.label} ${part.share < 1 ? "<1" : Math.round(part.share)}%`);
+    line.append(key);
+  }
+  tile.append(segments(parts.map((p) => ({ size: p.share, color: p.color }))), line);
   return tile;
 }
 

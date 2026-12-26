@@ -29,31 +29,35 @@
     <main>
       <section class="view" id="ask" aria-label="Ask">
         <h2 class="visually-hidden">Ask Market Trace</h2>
-        <form class="composer" id="composer">
-          <label class="question-label" for="question">Question</label>
-          <div class="question-row">
+        <form class="ask-form" id="composer">
+          <label class="question-label" for="question">What do you want to know?</label>
+          <div class="ask-box">
             <textarea id="question" name="question" rows="1" maxlength="4000" required
               placeholder="Prices, market caps, volume or ranks"></textarea>
-            <button type="submit" class="ask" id="ask-button">Ask</button>
+            <div class="ask-controls">
+              <fieldset class="profile">
+                <legend class="visually-hidden">Analysis mode</legend>
+                <label>
+                  <input type="radio" name="profile" value="fast" aria-describedby="fast-note" checked>
+                  <span>Fast</span>
+                </label>
+                <label>
+                  <input type="radio" name="profile" value="thorough" aria-describedby="thorough-note">
+                  <span>Thorough</span>
+                </label>
+              </fieldset>
+              <span class="mode-note" id="fast-note">Up to 30 seconds</span>
+              <span class="mode-note" id="thorough-note">Up to 2 minutes, with a second check</span>
+              <button type="submit" class="ask" id="ask-button">Ask</button>
+            </div>
           </div>
-          <fieldset class="profile">
-            <legend class="visually-hidden">Analysis mode</legend>
-            <label>
-              <input type="radio" name="profile" value="fast" checked>
-              <span><strong>Fast</strong>, up to 30 seconds</span>
-            </label>
-            <label>
-              <input type="radio" name="profile" value="thorough">
-              <span><strong>Thorough</strong>, up to 2 minutes with a second check</span>
-            </label>
-          </fieldset>
           <!-- An example fills the box for editing; only Ask sends it. -->
-          <p class="examples"><span>Try</span>
+          <div class="examples" role="group" aria-label="Example questions">
             <button type="button" class="example" data-question="Which five coins have the largest market cap in the latest snapshot?">Largest market caps</button>
             <button type="button" class="example" data-question="How did Bitcoin’s daily price change over the last 14 days of data?">Bitcoin over 14 days</button>
             <button type="button" class="example" data-question="Which coins moved up the most in market cap rank compared with 30 days ago?">Rank changes</button>
             <button type="button" class="example" data-question="What are the latest 7-snapshot averages for Solana’s price and volume?">Solana averages</button>
-          </p>
+          </div>
           <p class="ask-note">Each question stands alone. <a href="#demo">Explore saved answers</a></p>
         </form>
         <!-- Newest first, right under the question box. -->

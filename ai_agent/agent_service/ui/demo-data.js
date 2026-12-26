@@ -1,5 +1,5 @@
 // Fixed price studies use exact calendar endpoints, independent of today's date.
-import { money, shortDate } from "./format.js";
+import { longDate, money, shortDate } from "./format.js";
 
 export function dollars(value) {
   if (value == null) return "n/a";
@@ -11,6 +11,13 @@ export function dollars(value) {
 export function percent(value) {
   return (value > 0 ? "+" : "") + value.toFixed(2) + "%";
 }
+
+// The two prices and the change between them, drawn as one line (D088).
+const journey = (days, first, last, format) => ({
+  from: { label: longDate(first[0]), value: format(first[1]) },
+  to: { label: longDate(last[0]), value: format(last[1]) },
+  change: signedFigure(`${days}-day change`, (last[1] / first[1] - 1) * 100),
+});
 
 const signedFigure = (label, value) =>
   ({ label, value: percent(value), tone: value < 0 ? "loss" : value > 0 ? "gain" : null });
@@ -52,10 +59,9 @@ export function priceStudy(key, data) {
       ? "Both returned the same percentage to two decimal places."
       : `${lead > 0 ? "ETH" : "BTC"} outperformed ${lead > 0 ? "BTC" : "ETH"} by ${Math.abs(lead).toFixed(2)} percentage points.`;
     return {
-      figures: [signedFigure("ETH", end.value), signedFigure("BTC", end.average),
-        { label: "Difference", value: `${Math.abs(lead).toFixed(2)} points` }],
+      figures: [signedFigure("ETH", end.value), signedFigure("BTC", end.average)],
       question: "How did Ethereum compare with Bitcoin over 60 days?",
-      answer: `ETH returned ${percent(end.value)} and BTC returned ${percent(end.average)}. ${comparison}`,
+      answer: comparison,
       period, points, headers: ["Date", "ETH (USD)", "BTC (USD)"],
       title: "Price change from day one", labels: ["ETH", "BTC"],
       note: `Both series start at 0%. ${points.length} of 61 dates have prices for both coins. Returns use the first and last USD prices, 60 calendar days apart.`,
@@ -68,10 +74,9 @@ export function priceStudy(key, data) {
       ? `The highest recorded 24h volume was ${money(peak.volume)} on ${shortDate(peak.date)}.`
       : "No 24h volume was recorded.";
     return {
-      figures: [signedFigure("45-day change", change(last[1], first[1])),
-        { label: shortDate(first[0]), value: money(first[1]) }, { label: shortDate(last[0]), value: money(last[1]) }],
+      journey: journey(45, first, last, money),
       question: "How did Bitcoin’s price and volume change over 45 days?",
-      answer: `BTC went from ${money(first[1])} to ${money(last[1])} (${percent(change(last[1], first[1]))}). ${volumeSummary}`,
+      answer: volumeSummary,
       period, points, headers: ["Date", "BTC price (USD)", "24h volume (USD)"],
       title: "Bitcoin price and trading volume", labels: ["BTC price (USD)"],
       note: `${points.length} of 46 dates have prices and ${volumes.length} have volume. Each bar shows the preceding 24 hours. ${missingVolume(points)}`.trim(),
@@ -80,10 +85,9 @@ export function priceStudy(key, data) {
   const low = points.reduce((a, b) => a.value <= b.value ? a : b);
   const high = points.reduce((a, b) => a.value >= b.value ? a : b);
   return {
-    figures: [signedFigure("30-day change", change(last[1], first[1])),
-      { label: shortDate(first[0]), value: dollars(first[1]) }, { label: shortDate(last[0]), value: dollars(last[1]) }],
+    journey: journey(30, first, last, dollars),
     question: "How did Solana perform over 30 days?",
-    answer: `SOL went from ${dollars(first[1])} to ${dollars(last[1])} (${percent(change(last[1], first[1]))}). Daily snapshots ranged from ${dollars(low.value)} on ${shortDate(low.date)} to ${dollars(high.value)} on ${shortDate(high.date)}.`,
+    answer: `Daily snapshots ranged from ${dollars(low.value)} on ${shortDate(low.date)} to ${dollars(high.value)} on ${shortDate(high.date)}.`,
     period, points, headers: ["Date", "SOL (USD)"],
     title: "Daily price in USD", labels: ["SOL"],
     note: `${points.length} of 31 dates have prices. The endpoints are 30 calendar days apart. Highs and lows reflect daily snapshots only.`,
