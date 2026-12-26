@@ -190,6 +190,7 @@ function plainNumber(value) {
 const ROLLING = /(?:wkly|weekly).*roll.*avg|roll.*avg.*7_snapshot|7_snapshot.*avg/i;
 
 function header(name) {
+  if (name === "window_price_change_pct") return "Price change (%)";
   const average = ROLLING.test(name) && /price|volume/i.exec(name);
   if (average) return `7-snapshot average ${average[0].toLowerCase()}`;
   const words = String(name)

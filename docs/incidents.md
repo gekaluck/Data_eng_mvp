@@ -1473,3 +1473,21 @@ lost their dollar signs, so units are now read from the words in a name.
 
 **Lesson**: a safe fallback still has to answer the question. Read it as a visitor would, and don't loosen
 the check to get nicer wording.
+
+## I59 — Five price drops produced only a row count
+
+**2026-12-26** · Fixed (D086). Asking for the five worst performers over 60 days
+returned a chart and a table for Oct 27 to Dec 26, but the summary said only
+"The table shows 5 rows." D085 covered daily prices for one coin and rank changes,
+but missed endpoint returns across coins. An offline test reproduces the displayed
+percentages using sample prices. Check the endpoints and bound the comparison to
+the coins shown before describing a winner or loser.
+
+## I60 — Tour controls hid keyboard focus and a chart marker
+
+**2026-12-26** · Fixed during browser testing. Selecting Explore Data health hid the
+focused button before the tour checked focus, leaving arrow keys inactive. Capture
+focus before the step changes and move it to Next when its control disappears.
+On the public tour at 320 × 640 the card also covered the missing-volume dash it
+described. Shortening the explanation exposed the mark. Test the actual keyboard
+transition and the chart underneath the card.
