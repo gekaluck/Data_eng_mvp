@@ -1,13 +1,16 @@
 """Check the actual publishable files, independent of the live Ask service."""
 
 import json
+import os
 import re
-from zipfile import ZipFile
+import subprocess
+import sys
 
 import pytest
 
 from ai_agent.public_demo import (
     PUBLIC,
+    SERVICE,
     UI,
     build,
     validate_examples,
@@ -16,130 +19,225 @@ from ai_agent.public_demo import (
 from ai_agent.public_snapshot import QUESTIONS, record_answer
 
 
-def test_static_archive_is_self_contained(tmp_path):
-    site = tmp_path / "portfolio" / "demo"
-    with ZipFile(build(site)) as bundle:
-        names = set(bundle.namelist())
-        coins = {name for name in names if name.startswith("coins/")}
-        assert coins == {
-            f"coins/{path.name}"
-            for path in (UI / "coins").iterdir()
-            if path.suffix in (".svg", ".txt")
-        }
-        assert names - coins == {
-            "ask-recordings.json",
-            "public-ask.js",
-            "live-ask.js",
-            "coverage.js",
-            "market-source.js",
-            "market.js",
-            "market-data.js",
-            "market.css",
-            "answer.js",
-            "results.js",
-            "tabs.js",
-            "index.html",
-            "public.js",
-            "public.css",
-            "public-tour.js",
-            "tour.js",
-            "tour.css",
-            "tour-memory.js",
-            "styles.css",
-            "demo.css",
-            "demo.js",
-            "demo-data.js",
-            "demo-prices.json",
-            "demo-recordings.json",
-            "dom.js",
-            "charts.js",
-            "format.js",
-            "fonts/archivo-latin.woff2",
-            "fonts/OFL.txt",
-        }
-        assert names == {
-            path.relative_to(site).as_posix()
-            for path in site.rglob("*")
-            if path.is_file()
-        }
-        for name in names:
-            assert bundle.read(name) == (site / name).read_bytes()
-        html = bundle.read("index.html").decode()
-        assert 'src="public.js"' in html and 'id="demo"' in html
-        # default-src is 'none', so the bundled font needs its own permission.
-        assert "font-src 'self'" in html
-        assert set(
-            re.findall(r'url\("([^"]+)"\)', bundle.read("styles.css").decode())
-        ) == {"fonts/archivo-latin.woff2"}
-        assert bundle.read("fonts/archivo-latin.woff2").startswith(b"wOF2")
-        assert "connect-src 'self'" in html and "form-action 'none'" in html
-        # One form, sent by script. form-action stops the browser sending it anywhere itself.
-        assert re.findall(r"<form[^>]*>", html) == ['<form class="try-form" hidden>']
-        assert all(
-            path in names
-            for path in re.findall(r'(?:src|href)="([^"]+\.(?:css|js))"', html)
-        )
-        scripts = "\n".join(bundle.read(n).decode() for n in names if n.endswith(".js"))
-        assert set(re.findall(r'from "\./([^"]+)"', scripts)) <= names
-        # The Market page reads the service, never a packed copy that goes stale.
-        source = bundle.read("market-source.js").decode()
-        assert re.findall(r"fetchJson\(`([^?`]+)", source) == [
-            "v1/views/market",
-            "v1/views/coin",
-        ]
-        assert set(re.findall(r'fetchJson\("([^"]+)"', scripts)) == {
-            "demo-prices.json",
-            "demo-recordings.json",
-            "ask-recordings.json",
-            "v1/data",
-        }
-        # One GET helper, and one file that posts to one address.
-        live = bundle.read("live-ask.js").decode()
-        assert re.findall(r"fetch\(([^,]+),", live) == ['"v1/questions"']
-        assert re.findall(r'method: "(\w+)"', live) == ["POST"]
-        rest = scripts.replace(live, "")
-        assert not re.search(r"method:|POST|XMLHttpRequest|sendBeacon", rest)
-        assert re.findall(r"fetch\(([^,]+),", rest) == ["url"]
-        contents = "\n".join(
-            bundle.read(n).decode() for n in names if not n.endswith(".woff2")
-        )
-        # One exception to "no browser storage": this file remembers, under its own key,
-        # that the tour invitation was answered (D082).
-        memory = bundle.read("tour-memory.js").decode()
-        assert re.findall(r"localStorage\.\w+\([^)]*\)", memory) == [
-            "localStorage.getItem(KEY)",
-            'localStorage.setItem(KEY, "1")',
-        ]
-        assert memory.count("localStorage") == 2
-        assert re.findall(r'KEY = "([^"]+)"', memory) == ["market-trace.tour.public.v1"]
-        contents = contents.replace(memory, memory.replace("localStorage", ""))
-        assert not re.search(
-            r"localhost|127\.0\.0\.1|localStorage|sessionStorage|WebSocket|"
-            r"request_id|trace_id|model_id|access_token|api_key|sk-ant-|s3://|\.parquet",
-            contents,
-            re.IGNORECASE,
-        )
+def files_in(folder):
+    return {
+        path.relative_to(folder).as_posix()
+        for path in folder.rglob("*")
+        if path.is_file()
+    }
+
+
+def test_static_site_is_self_contained(tmp_path):
+    static = build(tmp_path / "portfolio" / "demo") / "public"
+    names = files_in(static)
+    coins = {name for name in names if name.startswith("coins/")}
+    assert coins == {
+        f"coins/{path.name}"
+        for path in (UI / "coins").iterdir()
+        if path.suffix in (".svg", ".txt")
+    }
+    assert names - coins == {
+        "ask-recordings.json",
+        "public-ask.js",
+        "live-ask.js",
+        "coverage.js",
+        "market-source.js",
+        "market.js",
+        "market-data.js",
+        "market.css",
+        "answer.js",
+        "results.js",
+        "tabs.js",
+        "index.html",
+        "public.js",
+        "public.css",
+        "public-tour.js",
+        "tour.js",
+        "tour.css",
+        "tour-memory.js",
+        "styles.css",
+        "demo.css",
+        "demo.js",
+        "demo-data.js",
+        "demo-prices.json",
+        "demo-recordings.json",
+        "dom.js",
+        "charts.js",
+        "format.js",
+        "fonts/archivo-latin.woff2",
+        "fonts/OFL.txt",
+    }
+    html = (static / "index.html").read_bytes().decode()
+    assert 'src="public.js"' in html and 'id="demo"' in html
+    # default-src is 'none', so the bundled font needs its own permission.
+    assert "font-src 'self'" in html
+    assert set(
+        re.findall(r'url\("([^"]+)"\)', (static / "styles.css").read_bytes().decode())
+    ) == {"fonts/archivo-latin.woff2"}
+    assert (static / "fonts/archivo-latin.woff2").read_bytes().startswith(b"wOF2")
+    assert "connect-src 'self'" in html and "form-action 'none'" in html
+    # One form, sent by script. form-action stops the browser sending it anywhere itself.
+    assert re.findall(r"<form[^>]*>", html) == ['<form class="try-form" hidden>']
+    assert all(
+        path in names
+        for path in re.findall(r'(?:src|href)="([^"]+\.(?:css|js))"', html)
+    )
+    scripts = "\n".join(
+        (static / n).read_bytes().decode() for n in names if n.endswith(".js")
+    )
+    assert set(re.findall(r'from "\./([^"]+)"', scripts)) <= names
+    # The Market page reads the service, never a packed copy that goes stale.
+    source = (static / "market-source.js").read_bytes().decode()
+    assert re.findall(r"fetchJson\(`([^?`]+)", source) == [
+        "v1/views/market",
+        "v1/views/coin",
+    ]
+    assert set(re.findall(r'fetchJson\("([^"]+)"', scripts)) == {
+        "demo-prices.json",
+        "demo-recordings.json",
+        "ask-recordings.json",
+        "v1/data",
+    }
+    # One GET helper, and one file that posts to one address.
+    live = (static / "live-ask.js").read_bytes().decode()
+    assert re.findall(r"fetch\(([^,]+),", live) == ['"v1/questions"']
+    assert re.findall(r'method: "(\w+)"', live) == ["POST"]
+    rest = scripts.replace(live, "")
+    assert not re.search(r"method:|POST|XMLHttpRequest|sendBeacon", rest)
+    assert re.findall(r"fetch\(([^,]+),", rest) == ["url"]
+    contents = "\n".join(
+        (static / n).read_bytes().decode() for n in names if not n.endswith(".woff2")
+    )
+    # One exception to "no browser storage": this file remembers, under its own key,
+    # that the tour invitation was answered (D082).
+    memory = (static / "tour-memory.js").read_bytes().decode()
+    assert re.findall(r"localStorage\.\w+\([^)]*\)", memory) == [
+        "localStorage.getItem(KEY)",
+        'localStorage.setItem(KEY, "1")',
+    ]
+    assert memory.count("localStorage") == 2
+    assert re.findall(r'KEY = "([^"]+)"', memory) == ["market-trace.tour.public.v1"]
+    contents = contents.replace(memory, memory.replace("localStorage", ""))
+    assert not re.search(
+        r"localhost|127\.0\.0\.1|localStorage|sessionStorage|WebSocket|"
+        r"request_id|trace_id|model_id|access_token|api_key|sk-ant-|s3://|\.parquet",
+        contents,
+        re.IGNORECASE,
+    )
 
 
 def test_stale_files_do_not_get_published_or_deleted(tmp_path):
     site = tmp_path / "site"
-    archive = build(site)
+    build(site)
     build(site)
     extra = site / "other.json"
     extra.write_text("private")
     with pytest.raises(ValueError, match="Unexpected files"):
         build(site)
     assert extra.read_text() == "private"
-    with ZipFile(archive) as bundle:
-        assert extra.name not in bundle.namelist()
 
 
 def test_unexpected_files_in_an_allowed_folder_stop_the_build(tmp_path):
     site = tmp_path / "site"
     build(site)
-    (site / "fonts" / "notes.txt").write_text("private")
+    (site / "public" / "fonts" / "notes.txt").write_text("private")
     with pytest.raises(ValueError, match="Unexpected files"):
         build(site)
+
+
+def test_a_folder_linked_to_vercel_can_be_rebuilt(tmp_path):
+    site = tmp_path / "site"
+    build(site)
+    (site / ".vercel").mkdir()
+    (site / ".vercel" / "project.json").write_text("{}")
+    (site / ".gitignore").write_text(".vercel")
+    build(site)
+    assert (site / ".vercel" / "project.json").read_text() == "{}"
+    # Vercel's own tool can write keys here, and they would be deployed.
+    (site / ".env.local").write_text("KEY=value")
+    with pytest.raises(ValueError, match="Unexpected files"):
+        build(site)
+
+
+def test_the_service_folder_holds_only_what_it_needs(tmp_path):
+    site = build(tmp_path / "site")
+    names = {name for name in files_in(site) if not name.startswith("public/")}
+    code = {name for name in names if name.startswith("ai_agent/")}
+    assert names - code == {
+        "app.py",
+        "vercel.json",
+        "requirements.txt",
+        ".python-version",
+        "config/ai-agent/allowed-tables.json",
+    }
+    assert code == {f"ai_agent/{name}" for name in SERVICE}
+    assert all(name.endswith(".py") for name in code)
+    assert not any(re.search(r"/(tests|eval|runtime|ui)/", name) for name in code)
+    requirements = (site / "requirements.txt").read_text()
+    assert "-r " not in requirements
+    for package in ("fastapi", "anthropic", "duckdb==2.0.1", "boto3"):
+        assert re.search(rf"^{package}", requirements, re.MULTILINE)
+    assert json.loads((site / "vercel.json").read_text()) == {
+        "functions": {"app.py": {"maxDuration": 60}}
+    }
+    assert (site / ".python-version").read_text().strip() == "3.12"
+
+
+ALONE = """
+import asyncio, json, sys
+from pathlib import Path
+from httpx import ASGITransport, AsyncClient
+from app import app
+from ai_agent.hosted.gold_store import GoldStore, folder_reader
+from ai_agent.hosted.service import create_hosted_app
+
+async def main():
+    async def call(target, method, path, **kwargs):
+        transport = ASGITransport(app=target)
+        async with AsyncClient(transport=transport, base_url="http://site") as client:
+            reply = await client.request(method, path, **kwargs)
+            return [reply.status_code, reply.json()]
+    question = {"json": {"question": "Which coin is largest?"}}
+    loaded = create_hosted_app(GoldStore(folder_reader(Path(sys.argv[1]))), None)
+    return {
+        "question": await call(app, "POST", "/v1/questions", **question),
+        "no_data": await call(app, "GET", "/v1/data"),
+        "data": await call(loaded, "GET", "/v1/data"),
+    }
+
+result = asyncio.run(main())
+result["modules"] = [
+    module.__file__ for name, module in sys.modules.items()
+    if name.split(".")[0] == "ai_agent"
+]
+print(json.dumps(result))
+"""
+
+
+def test_the_packaged_service_starts_alone(tmp_path, export):
+    site = build(tmp_path / "site")
+    secrets = ("ANTHROPIC", "GOLD_S3", "AWS_", "PYTHONPATH")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(secrets)}
+    # No sign-in saved on this computer may stand in for the missing key.
+    env |= {"PYTHONDONTWRITEBYTECODE": "1", "APPDATA": str(tmp_path)}
+    run = subprocess.run(
+        [sys.executable, "-c", ALONE, str(export[0])],
+        cwd=site,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert run.returncode == 0, run.stderr
+    result = json.loads(run.stdout.splitlines()[-1])
+    status, reply = result["question"]
+    assert (status, reply["outcome"]) == (200, "unavailable")
+    assert result["no_data"][0] == 503
+    assert result["data"] == [200, {"data_as_of": "2026-12-24"}]
+    # A module missing from SERVICE would be found in this repository instead.
+    for path in result["modules"]:
+        assert os.path.realpath(path).startswith(os.path.realpath(site)), path
 
 
 def test_an_unlisted_folder_stops_the_build(tmp_path):

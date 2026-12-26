@@ -27,7 +27,7 @@ from ai_agent.public_demo import PUBLIC, build
 def create_preview(
     gold: Path, site: Path, *, fake_answers: bool, delay: float = 2
 ) -> FastAPI:
-    build(site)
+    static = build(site) / "public"
     store = GoldStore(folder_reader(gold))
     app = create_hosted_app(store, AnthropicStructuredLlm.from_env)
     if fake_answers:
@@ -54,7 +54,7 @@ def create_preview(
         app.add_api_route("/v1/questions", fake, methods=["POST"], response_model=None)
         # First match wins, so the stand-in goes ahead of the real route.
         app.router.routes.insert(0, app.router.routes.pop())
-    app.mount("/", StaticFiles(directory=site, html=True))
+    app.mount("/", StaticFiles(directory=static, html=True))
     return app
 
 
