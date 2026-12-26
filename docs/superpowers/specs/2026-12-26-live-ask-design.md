@@ -80,7 +80,12 @@ The upload already works. It succeeded once a day from Dec 21 to Dec 26, 2026.
 - The model still writes Trino SQL and Evidence still shows it. Validate the Trino SQL first,
   then translate it with sqlglot and run it on DuckDB.
 - Table descriptions come from the dbt `manifest.json` and `catalog.json` in the same run.
-  Types, row counts and update times come from `export.json`.
+  Types and row counts come from `export.json`. That file has no Iceberg history, so use its
+  `exported_at` as the update time, the Parquet file size as the table size, and an empty
+  snapshot list. Never invent snapshot values, because they go into the model's prompt. The
+  exporter doesn't change **(my call)**.
+- Evidence names the engine that ran the query. Recorded answers keep "Trino" and live hosted
+  answers say "DuckDB". Today those labels are fixed text in `answer.js`.
 - Fast profile only. The server sets it and ignores anything the browser sends.
 - Questions are limited to 300 characters **(my call)**.
 
@@ -138,10 +143,18 @@ After the click, the box opens in place and takes focus:
 - The box stays open for the rest of the visit. A live answer replaces the one on screen and
   is drawn by the same code as recorded answers. It says "Live answer, data as of <date>".
 - While waiting, the button is disabled and the page shows that it is working.
-- A refusal ("Not answered") is a normal result and keeps its reason.
+- What a visitor sees when there is no answer **(my call)**:
+
+  | What happened | Message |
+  |---|---|
+  | The agent decided the data can't answer the question | "Not answered", with its reason |
+  | It tried and failed: time limit, rejected SQL, a failed check or unusable model output | "Couldn't answer that one. Try rewording it or asking something simpler." |
+  | The model or data service is unavailable, or the cap is reached | "Live questions aren't available right now. The recorded answers still work." |
+
+  Today the loop returns the first two the same way, with technical text in the second. Add a
+  field to the shared response that says which kind it is. The hosted service uses it to choose
+  the message and removes raw error text before replying. The local app looks the same.
 - Rate limited: "You've asked a lot of questions in a short time. Try again in 10 minutes."
-- Cap reached, or any model or data failure: "Live questions aren't available right now. The
-  recorded answers still work." The page doesn't try to tell these causes apart.
 
 ### Market
 
@@ -162,7 +175,8 @@ it used. Old links to it open the first example. The other examples stay fixed a
 
 ### About
 
-Remove the "One day makes a difference" panel. The story is shared with the local app and
+Remove the "One day makes a difference" panel. Both tours have a step that points at it, so
+point that step at the story instead. The story is shared with the local app and
 changes in both:
 
 > **Why I built Market Trace**
