@@ -115,7 +115,7 @@ def validate_examples(name, examples):
         expected = {"bitcoin", "solana", "compare"}
         fields = {"columns", "rows", "sql"}
     else:
-        expected = {"rank", "count21", "count22", "drops", "coverage"}
+        expected = {"rank", "drops", "coverage"}
         fields = {
             "columns",
             "rows",

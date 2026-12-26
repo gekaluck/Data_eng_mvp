@@ -1,4 +1,4 @@
-// The saved demo's tabs. Relative asset URLs
+// The public site's tabs. Relative asset URLs
 // and hash links work even under a portfolio subdirectory.
 import { showDemo } from "./demo.js";
 import { showMarket } from "./market.js";
@@ -28,8 +28,7 @@ function showExample(params) {
 share.hidden = !navigator.clipboard?.writeText;
 share.addEventListener("click", async () => {
   // Copy only the selected example and the known view, never unrelated query parameters.
-  const active = document.querySelector(".demo-dates [aria-current]")
-    ?? document.querySelector(".demo-list [aria-current]");
+  const active = document.querySelector(".demo-list [aria-current]");
   if (!active) return;
   try {
     const url = new URL(active.hash, location.href);
@@ -56,7 +55,7 @@ function load(name, params) {
 
 const FILLED = { demo: ".demo-lead", ask: "#ask .answered" };
 const tabs = setUpTabs({
-  first: "demo", load,
+  first: "ask", load,
   filled: (name) => name in FILLED && Boolean(document.querySelector(FILLED[name])),
 });
 setUpPublicTour({ openView: tabs.openView, home: tabs.home, reroute: tabs.route, technical });

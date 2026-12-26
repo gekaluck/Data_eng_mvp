@@ -185,17 +185,12 @@
         <div class="panels">
         <!-- story:start. The same text is in public/index.html and agent_service/ui/index.html; a test compares them. -->
         <section class="panel story" aria-labelledby="story-title">
+          <h2 id="story-title" tabindex="-1">Why I built Market Trace</h2>
           <div class="story-text">
-            <h2 id="story-title" tabindex="-1">Why I built Market Trace</h2>
-            <p>I started Market Trace in February 2026 to try out different data engineering tools. I chose crypto because prices change around the clock, giving me fresh data to work with every day.</p>
-            <p>I learned to collect and clean daily snapshots, then turn them into tables of price changes and market cap rankings. I built those tables two different ways to see if the results matched.</p>
-            <p>Next, I wanted to ask questions in plain English. I built an AI agent to look up the answers. Here you can explore the charts and check the numbers for yourself.</p>
+            <p>I started Market Trace in February 2026 to practice data engineering. Crypto prices change every day, so there was always new data to work with. The first job just fetched prices. By April it had grown into a full pipeline.</p>
+            <p>Then I stopped for three months, and so did the data. It only arrived when my laptop was on. Fixing that taught me more than the original plan: collection now runs in the cloud, and a missed day shows up as a gap instead of a guess.</p>
+            <p>With data I could trust, I added an AI agent. You can ask it questions in plain English and check its answers against the data.</p>
             <p class="byline">Built by Yevhenii Lukianchuk</p>
-          </div>
-          <div class="story-example">
-            <h2>One day makes a difference</h2>
-            <p>On Dec 21, 2026, seven of 19 coins had the same market cap rank as 45 days earlier. On Dec 22, only six did.</p>
-            <a href="#demo?example=count21">Compare dates in Explore</a>
           </div>
         </section>
         <!-- story:end -->

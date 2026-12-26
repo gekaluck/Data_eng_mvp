@@ -160,6 +160,23 @@ def test_both_entry_points_share_the_same_markup(part):
     assert shared(PUBLIC / "index.html") == shared(UI / "index.html")
 
 
+def test_the_retired_example_is_gone():
+    files = [PUBLIC / "index.html", *UI.glob("*.html"), *UI.glob("*.js")]
+    for path in [*files, *PUBLIC.glob("*.js"), UI / "demo-recordings.json"]:
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(
+            r"One day makes a difference|count2[12]|story-example", text
+        )
+
+
+def test_the_public_site_opens_on_ask():
+    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
+    tabs = ["ask", "demo", "market", "health", "about"]
+    assert re.findall(r'data-tab="(\w+)"', html) == tabs
+    shown = re.findall(r'<section class="view" id="(\w+)"(?![^>]*hidden)', html)
+    assert shown == ["ask"]
+
+
 def test_recorded_questions_are_the_ones_ask_offers():
     html = (UI / "index.html").read_text(encoding="utf-8")
     offered = re.findall(r'data-question="([^"]+)">([^<]+)</button>', html)

@@ -22,12 +22,6 @@ const journey = (days, first, last, format) => ({
 const signedFigure = (label, value) =>
   ({ label, value: percent(value), tone: value < 0 ? "loss" : value > 0 ? "gain" : null });
 
-// The counting example leads with a number taken from its rows, not from the answer text.
-export function rankCount({ rows }) {
-  const kept = rows.filter(([, before, after]) => before === after).map(([name]) => name);
-  return { kept, figure: { label: "Coins that kept their rank", value: `${kept.length} of ${rows.length}` } };
-}
-
 // Why the volume chart shows a dash. The dates come from the rows, so new data can't
 // leave a stale caption behind.
 function missingVolume(points) {

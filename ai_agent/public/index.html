@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="Compare crypto prices, explore daily market snapshots and browse recorded answers.">
+  <meta name="description" content="Ask questions about crypto market data, compare coins and explore daily prices.">
   <title>Market Trace · Crypto market data</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
@@ -16,13 +16,13 @@
   <script type="module" src="public.js"></script>
 </head>
 <body>
-  <div class="page" id="page" data-view="demo">
+  <div class="page" id="page" data-view="ask">
     <header class="masthead">
       <h1>Market Trace</h1>
       <nav class="tabs" aria-label="Views">
+        <a href="#ask" data-tab="ask">Ask</a>
         <a href="#demo" data-tab="demo">Explore</a>
         <a href="#market" data-tab="market">Market</a>
-        <a href="#ask" data-tab="ask">Ask</a>
         <a href="#health" data-tab="health" data-technical>Data health</a>
         <a href="#about" data-tab="about">About</a>
       </nav>
@@ -30,7 +30,44 @@
       <a class="repo" data-technical href="https://github.com/gekaluck/Data_eng_mvp">GitHub</a>
     </header>
     <main>
-      <section class="view" id="demo" aria-label="Explore">
+      <section class="view" id="ask" aria-label="Ask">
+        <noscript>Enable JavaScript to use this site.</noscript>
+        <div class="composer">
+          <div class="ask-head">
+            <h2>Ask about the data</h2>
+            <p class="data-date"></p>
+          </div>
+          <p class="ask-note">Choose a recorded question to see how it works.<span data-technical> Open Evidence for the SQL and checks.</span></p>
+          <nav class="ask-questions" aria-label="Recorded questions"></nav>
+        </div>
+        <button type="button" class="retry-question back-to-live" hidden></button>
+        <article class="entry" aria-live="polite">
+          <h3 class="question"></h3>
+          <div class="reply"><p class="note">Loading recorded answers…</p></div>
+        </article>
+        <section class="try-ask" aria-label="Ask your own question">
+          <div class="try-invite">
+            <p>Want to try your own?</p>
+            <button type="button" class="ask">Ask a question</button>
+          </div>
+          <form class="try-form" hidden>
+            <label for="live-question">Your question</label>
+            <div class="try-row">
+              <input id="live-question" type="text" maxlength="300" autocomplete="off" aria-describedby="live-note"
+                placeholder="Which coin gained the most over the last 30 days?">
+              <button type="submit" class="ask">Ask</button>
+            </div>
+            <p class="ask-note" id="live-note">Answers usually take about 10 seconds. Questions are processed by Claude.</p>
+          </form>
+        </section>
+        <aside class="sources" aria-label="What the agent can answer">
+          <h2>What the agent can answer</h2>
+          <p>Questions about daily prices, market caps, trading volume and ranks, with recent averages and rank changes.</p>
+          <p class="panel-note" data-technical>It reads five tested tables and declines when they can’t support an answer.</p>
+        </aside>
+      </section>
+
+      <section class="view" id="demo" aria-label="Explore" hidden>
         <div class="intro">
           <div>
             <h2>Explore Market Trace</h2>
@@ -42,7 +79,6 @@
             </svg><span>Copy example link</span>
           </button>
         </div>
-        <noscript>Enable JavaScript to explore these saved examples.</noscript>
         <div class="demo-layout">
           <nav class="demo-list panel" aria-label="Saved questions"></nav>
           <label class="demo-picker">Question <select></select></label>
@@ -109,42 +145,6 @@
       </section>
       <!-- market:end -->
 
-      <section class="view" id="ask" aria-label="Ask" hidden>
-        <div class="composer">
-          <div class="ask-head">
-            <h2>Ask about the data</h2>
-            <p class="data-date"></p>
-          </div>
-          <p class="ask-note">Choose a recorded question to see how it works.<span data-technical> Open Evidence for the SQL and checks.</span></p>
-          <nav class="ask-questions" aria-label="Recorded questions"></nav>
-        </div>
-        <button type="button" class="retry-question back-to-live" hidden></button>
-        <article class="entry" aria-live="polite">
-          <h3 class="question"></h3>
-          <div class="reply"><p class="note">Loading recorded answers…</p></div>
-        </article>
-        <section class="try-ask" aria-label="Ask your own question">
-          <div class="try-invite">
-            <p>Want to try your own?</p>
-            <button type="button" class="ask">Ask a question</button>
-          </div>
-          <form class="try-form" hidden>
-            <label for="live-question">Your question</label>
-            <div class="try-row">
-              <input id="live-question" type="text" maxlength="300" autocomplete="off" aria-describedby="live-note"
-                placeholder="Which coin gained the most over the last 30 days?">
-              <button type="submit" class="ask">Ask</button>
-            </div>
-            <p class="ask-note" id="live-note">Answers usually take about 10 seconds. Questions are processed by Claude.</p>
-          </form>
-        </section>
-        <aside class="sources" aria-label="What the agent can answer">
-          <h2>What the agent can answer</h2>
-          <p>Questions about daily prices, market caps, trading volume and ranks, with recent averages and rank changes.</p>
-          <p class="panel-note" data-technical>It reads five tested tables and declines when they can’t support an answer.</p>
-        </aside>
-      </section>
-
       <section class="view" id="health" aria-label="Data health" data-technical hidden>
         <div class="filters">
           <div>
@@ -170,29 +170,24 @@
         <div class="panels">
         <!-- story:start. The same text is in public/index.html and agent_service/ui/index.html; a test compares them. -->
         <section class="panel story" aria-labelledby="story-title">
+          <h2 id="story-title" tabindex="-1">Why I built Market Trace</h2>
           <div class="story-text">
-            <h2 id="story-title" tabindex="-1">Why I built Market Trace</h2>
-            <p>I started Market Trace in February 2026 to try out different data engineering tools. I chose crypto because prices change around the clock, giving me fresh data to work with every day.</p>
-            <p>I learned to collect and clean daily snapshots, then turn them into tables of price changes and market cap rankings. I built those tables two different ways to see if the results matched.</p>
-            <p>Next, I wanted to ask questions in plain English. I built an AI agent to look up the answers. Here you can explore the charts and check the numbers for yourself.</p>
+            <p>I started Market Trace in February 2026 to practice data engineering. Crypto prices change every day, so there was always new data to work with. The first job just fetched prices. By April it had grown into a full pipeline.</p>
+            <p>Then I stopped for three months, and so did the data. It only arrived when my laptop was on. Fixing that taught me more than the original plan: collection now runs in the cloud, and a missed day shows up as a gap instead of a guess.</p>
+            <p>With data I could trust, I added an AI agent. You can ask it questions in plain English and check its answers against the data.</p>
             <p class="byline">Built by Yevhenii Lukianchuk</p>
-          </div>
-          <div class="story-example">
-            <h2>One day makes a difference</h2>
-            <p>On Dec 21, 2026, seven of 19 coins had the same market cap rank as 45 days earlier. On Dec 22, only six did.</p>
-            <a href="#demo?example=count21">Compare dates in Explore</a>
           </div>
         </section>
         <!-- story:end -->
         <section class="panel how" aria-labelledby="demo-title">
           <h2 id="demo-title">About this demo</h2>
-          <p>This demo uses saved snapshots and recorded answers. The full app collects data daily and lets you ask your own questions.</p>
+          <p>Recorded answers and Explore examples are fixed. Market and live Ask read the latest upload, which refreshes when my computer is on.</p>
           <p data-technical>Read <a href="https://github.com/gekaluck/Data_eng_mvp/blob/main/docs/journey.md">the full story</a> or <a href="https://github.com/gekaluck/Data_eng_mvp/blob/main/docs/architecture.md">how it’s built</a>.</p>
         </section>
         </div>
       </section>
     </main>
-    <footer>A saved copy of data from <a href="https://coincap.io/">CoinCap</a>. It doesn’t update. Dates are in UTC.</footer>
+    <footer>Market data from <a href="https://coincap.io/">CoinCap</a>. Each page shows the dates it covers, in UTC.</footer>
   </div>
 </body>
 </html>

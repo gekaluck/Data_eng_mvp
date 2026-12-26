@@ -2,12 +2,11 @@
 import { dataTable, el, fetchJson, figureText, headlineList, sqlBlock } from "./dom.js";
 import { dateRange, longDate, money } from "./format.js";
 import { divergingBars, lineChart } from "./charts.js";
-import { dollars, percent, priceStudy, rankCount } from "./demo-data.js";
+import { dollars, percent, priceStudy } from "./demo-data.js";
 
 const examples = [
   ["bitcoin", "Bitcoin", "45-day price and volume"],
   ["compare", "ETH vs BTC", "60-day returns"],
-  ["count21", "How much does one day matter?", "Compare two 45-day windows"],
   ["solana", "Solana", "30-day price trend"],
   ["drops", "Seven biggest drops", "Recorded answer"],
   ["rank", "Rank movers", "45-day comparison"],
@@ -37,12 +36,11 @@ export async function showDemo(params, technical = true) {
   const choices = technical ? examples : examples.filter(([id]) => id !== "coverage");
   if (!list.childElementCount) fillPicker(choices);
   const requested = params.get("example");
-  const key = requested === "count22" || choices.some(([id]) => id === requested)
-    ? requested : choices[0][0];
+  const key = choices.some(([id]) => id === requested) ? requested : choices[0][0];
   selected = key;
-  picker.value = key === "count22" ? "count21" : key;
+  picker.value = key;
   for (const item of list.children) {
-    if (item.hash === link(picker.value)) item.setAttribute("aria-current", "true");
+    if (item.hash === link(key)) item.setAttribute("aria-current", "true");
     else item.removeAttribute("aria-current");
   }
   try {
@@ -83,7 +81,6 @@ function journeyList({ from, change, to }) {
 }
 
 function render(key, data, technical) {
-  const keepFocus = !!document.activeElement?.closest(".demo-dates");
   observer?.disconnect();
   answer.replaceChildren();
   const study = data.recorded ? null : priceStudy(key, data);
@@ -92,26 +89,11 @@ function render(key, data, technical) {
   const lead = el("div", "demo-lead");
   const body = el("div", "demo-body");
   answer.append(lead, body);
-  const counting = key === "count21" || key === "count22";
-  const title = counting ? "How many coins kept the same market cap rank?" : study?.question ?? data.question;
-  lead.append(el("h3", null, title));
+  lead.append(el("h3", null, study?.question ?? data.question));
   // A journey already carries both dates.
   if (period.length > 1 && !study?.journey) lead.append(el("p", "demo-period", dateRange(...period)));
-  if (counting) {
-    const switcher = el("div", "demo-dates");
-    switcher.append(el("span", null, "45 days ending"));
-    for (const day of [21, 22]) {
-      const date = el("a", null, `Dec ${day}`);
-      date.href = link("count" + day);
-      if (key === "count" + day) date.setAttribute("aria-current", "true");
-      switcher.append(date);
-    }
-    lead.append(switcher);
-  }
-  const count = counting ? rankCount(data) : null;
-  const figures = study?.figures ?? (count ? [count.figure] : null);
   if (study?.journey) lead.append(journeyList(study.journey));
-  if (figures) lead.append(headlineList(figures));
+  if (study?.figures) lead.append(headlineList(study.figures));
   lead.append(figureText("answer", study?.answer ?? data.answer));
   lead.append(el("p", "demo-source", technical || study ? source : `Recorded ${longDate(data.recorded)}`));
 
@@ -151,27 +133,17 @@ function render(key, data, technical) {
     const rows = el("details", "table-twin");
     rows.append(el("summary", null, `Show table (${data.rows.length} rows)`), table);
     body.append(rows);
-  } else {
-    if (counting) {
-      body.append(el("p", "demo-count", `Kept their rank: ${count.kept.join(", ")}`));
-    }
-    body.append(table);
-  }
-  const note = study?.note ?? data.note;
-  body.append(el("p", "note", counting
-    ? `${note} Switching the date moves both ends of the 45-day window by one day.` : note));
-  if (technical) answer.append(queryDetails(data, counting, study));
-  // Switching the date redraws the switcher, so put keyboard focus back on it.
-  if (keepFocus) lead.querySelector(".demo-dates [aria-current]")?.focus({ preventScroll: true });
+  } else body.append(table);
+  body.append(el("p", "note", study?.note ?? data.note));
+  if (technical) answer.append(queryDetails(data, study));
 }
 
-function queryDetails(data, counting, study) {
+function queryDetails(data, study) {
   const evidence = el("details", "evidence");
   const summary = el("summary");
-  summary.append(el("span", null, counting ? "Original question and SQL" : "View SQL"),
+  summary.append(el("span", null, "View SQL"),
     el("span", "evidence-counts", study ? "DuckDB" : `Trino, recorded ${longDate(data.recorded)}`));
   evidence.append(summary);
-  if (counting) evidence.append(el("p", "panel-note", data.question));
   evidence.append(sqlBlock(data.sql));
   return evidence;
 }

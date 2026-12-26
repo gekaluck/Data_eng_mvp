@@ -1,5 +1,5 @@
-// The saved demo tour. The technical link also covers SQL and data health. Explore follows whichever
-// example is selected. They open tabs and point; nothing is sent anywhere.
+// The public tour. The technical link also covers SQL and data health. Explore follows whichever
+// example is selected. Steps open tabs and point; nothing is sent anywhere.
 
 import { rememberTour, tourHandled } from "./tour-memory.js";
 import { setUpTour, startTour, visible } from "./tour.js";
@@ -29,6 +29,36 @@ const CHART_TEXT = {
 
 const steps = (openView, technical) => [
   {
+    kicker: "Ask", icon: "ask",
+    title: "See how Ask answers", next: technical ? "Show SQL" : "Next: your own question",
+    enter: () => openView("ask"),
+    find: () => ({
+      node: visible(".ask-questions a") ? visible(".ask-questions") : visible("#ask h2"),
+      text: "Pick a recorded question. Ask adds a chart when the data fits, and you can inspect the rows behind the answer.",
+    }),
+  },
+  ...(technical ? [{
+    kicker: "Ask", icon: "code",
+    title: "Check the SQL", next: "Next: your own question",
+    enter: () => openView("ask"),
+    find() {
+      // Evidence is closed at first, so the query has no size until openEvidence runs.
+      const query = document.querySelector("#ask .evidence .query");
+      return query
+        ? { node: query, show: openEvidence, text: "This is the SQL that ran. The checks it passed are above it, and the rows it returned are below." }
+        : { node: visible("#ask .entry"), text: "Every answer comes with its SQL and the rows it returned." };
+    },
+  }] : []),
+  {
+    kicker: "Ask", icon: "ask",
+    title: "Ask your own question", next: "Next: Explore",
+    enter: () => openView("ask"),
+    find: () => ({
+      node: visible(".try-invite") ?? visible(".try-form"),
+      text: "Open the box to ask something of your own. Nothing is sent until you press Ask.",
+    }),
+  },
+  {
     kicker: "Explore", icon: "list",
     title: "Start with a saved question", sides: ["right", "below"], end: true,
     enter: () => openView("demo"),
@@ -44,13 +74,6 @@ const steps = (openView, technical) => [
     title: "Inspect a value", next: "Next: Market",
     enter: () => openView("demo"),
     find() {
-      const dates = visible(".demo-dates");
-      if (dates) {
-        return {
-          node: dates, anchor: visible(".demo-lead"), // keep the count in view while it changes
-          text: "Switch between Dec 21 and Dec 22. Moving the 45-day window by one day changes the count.",
-        };
-      }
       const chart = visible(".demo-chart");
       if (chart) return { node: chart, text: CHART_TEXT[chart.dataset.kind], show: pin, corner: "left" };
       const row = visible(".demo-body tbody tr");
@@ -60,37 +83,16 @@ const steps = (openView, technical) => [
   },
   {
     kicker: "Market", icon: "bars",
-    title: "Compare coins", next: "Next: Ask", sides: ["below", "left", "above"],
+    title: "Compare coins", next: technical ? "Next: Data health" : "Next: About", sides: ["below", "left", "above"],
     enter: () => openView("market"),
     find() {
       const node = visible("#market .window-head .segmented");
       return node
         ? { node, text: "Switch the period and the charts below follow. Select any coin to see its price history." }
-        : { node: visible("#market h2"), text: "This page compares 20 coins on the latest day and over a period you choose." };
+        : { node: visible("#market h2"), text: "This page compares coins on the latest day and over a period you choose." };
     },
-  },
-  {
-    kicker: "Ask", icon: "ask",
-    title: "See how Ask answers", next: technical ? "Show SQL" : "Next: About",
-    enter: () => openView("ask"),
-    find: () => ({
-      node: visible(".ask-questions a") ? visible(".ask-questions") : visible("#ask h2"),
-      text: "Pick a recorded question. Ask adds a chart when the data fits, and you can inspect the rows behind the answer.",
-    }),
   },
   ...(technical ? [{
-    kicker: "Ask", icon: "code",
-    title: "Check the SQL", next: "Next: Data health",
-    enter: () => openView("ask"),
-    find() {
-      // Evidence is closed at first, so the query has no size until openEvidence runs.
-      const query = document.querySelector("#ask .evidence .query");
-      return query
-        ? { node: query, show: openEvidence, text: "This is the SQL that ran. The checks it passed are above it, and the rows it returned are below." }
-        : { node: visible("#ask .entry"), text: "Every answer comes with its SQL and the rows it returned." };
-    },
-  },
-  {
     kicker: "Data health", icon: "calendar",
     title: "Check the dates", next: "Next: About",
     enter: () => openView("health"),
@@ -101,22 +103,22 @@ const steps = (openView, technical) => [
   }] : []),
   {
     kicker: "About", icon: "story",
-    title: "Why dates matter",
+    title: "How it started",
     enter: () => openView("about"),
     find: () => ({
-      node: visible("#about .story-example"),
-      text: "Moving both dates by one day changes the answer. Follow the link to compare the two sets of rows in Explore.",
+      node: visible("#about .story-text"),
+      text: "This is the short story of the project and why the data has a gap.",
     }),
   },
 ];
 
 export function setUpPublicTour({ openView, home, reroute, technical }) {
   setUpTour({
-    invitation: "See the charts, how Ask answers and how to check the numbers.",
+    invitation: "See how Ask answers, how to ask your own question and how to compare coins.",
     handled: tourHandled, remember: rememberTour,
     start: (opener) => startTour({
       steps: steps(openView, technical), opener, home, reroute,
-      keeps: ".demo-list a, .demo-dates a, .demo-picker select, .ask-questions a",
+      keeps: ".demo-list a, .demo-picker select, .ask-questions a",
     }),
   });
 }

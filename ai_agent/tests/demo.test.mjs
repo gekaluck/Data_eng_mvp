@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { priceStudy, rankCount } from "../agent_service/ui/demo-data.js";
+import { priceStudy } from "../agent_service/ui/demo-data.js";
 import { seriesRuns } from "../agent_service/ui/charts.js";
 
 const load = name => JSON.parse(readFileSync(new URL(`../agent_service/ui/demo-${name}.json`, import.meta.url)));
@@ -55,16 +55,13 @@ test("Bitcoin keeps the price on a missing-volume day and reports the observed p
   assert.doesNotMatch(study.answer, /\$100.00|-20.00%/);
 });
 
-test("the saved chart and both counting trials have supporting rows", () => {
-  const { drops, count21, count22 } = recordings;
+test("the saved chart has supporting rows", () => {
+  const { drops } = recordings;
+  assert.deepEqual(Object.keys(recordings).sort(), ["coverage", "drops", "rank"]);
   assert.equal(drops.view.kind, "bar");
   assert.equal(drops.rows.length, 7);
   for (const [, , start, end, change] of drops.rows) {
     assert.ok(Math.abs(100 * (end / start - 1) - change) < 1e-9);
-  }
-  for (const [recording, count] of [[count21, 7], [count22, 6]]) {
-    assert.equal(recording.rows.filter(([, a, b]) => a === b).length, count);
-    assert.ok(recording.answer.includes(`${count} kept the same rank`));
   }
   for (const recording of Object.values(recordings)) {
     assert.match(recording.sql, /gold\.crypto_dbt\./);
@@ -76,9 +73,4 @@ test("the volume caption follows the data instead of naming a fixed day", () => 
   const note = rows => priceStudy("bitcoin", { rows }).note;
   assert.doesNotMatch(note([["2026-11-09", 100, 5], ["2026-12-24", 80, 8]]), /dash|missing/);
   assert.match(note([["2026-11-09", 100, null], ["2026-11-10", 90, null], ["2026-12-24", 80, 8]]), /each of the 2 days/);
-});
-
-test("the counting example leads with a count and denominator from its rows", () => {
-  assert.equal(rankCount(recordings.count21).figure.value, "7 of 19");
-  assert.equal(rankCount(recordings.count22).figure.value, "6 of 19");
 });
