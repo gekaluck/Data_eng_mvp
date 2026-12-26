@@ -31,6 +31,7 @@ def test_static_archive_is_self_contained(tmp_path):
             "market-snapshot.json",
             "ask-recordings.json",
             "public-ask.js",
+            "live-ask.js",
             "coverage.js",
             "market-source.js",
             "market.js",
@@ -74,7 +75,8 @@ def test_static_archive_is_self_contained(tmp_path):
         ) == {"fonts/archivo-latin.woff2"}
         assert bundle.read("fonts/archivo-latin.woff2").startswith(b"wOF2")
         assert "connect-src 'self'" in html and "form-action 'none'" in html
-        assert "<form" not in html and "<input" not in html
+        # One form, sent by script. form-action stops the browser sending it anywhere itself.
+        assert re.findall(r"<form[^>]*>", html) == ['<form class="try-form" hidden>']
         assert all(
             path in names
             for path in re.findall(r'(?:src|href)="([^"]+\.(?:css|js))"', html)
@@ -86,11 +88,15 @@ def test_static_archive_is_self_contained(tmp_path):
             "demo-recordings.json",
             "market-snapshot.json",
             "ask-recordings.json",
+            "v1/data",
         }
-        # No live request: one GET helper, and nothing that posts.
-        assert not re.search(r"method:|POST|XMLHttpRequest|sendBeacon", scripts)
-        assert scripts.count("fetch(") == 1
-        assert "fetch(url," in scripts
+        # One GET helper, and one file that posts to one address.
+        live = bundle.read("live-ask.js").decode()
+        assert re.findall(r"fetch\(([^,]+),", live) == ['"v1/questions"']
+        assert re.findall(r'method: "(\w+)"', live) == ["POST"]
+        rest = scripts.replace(live, "")
+        assert not re.search(r"method:|POST|XMLHttpRequest|sendBeacon", rest)
+        assert re.findall(r"fetch\(([^,]+),", rest) == ["url"]
         contents = "\n".join(
             bundle.read(n).decode() for n in names if not n.endswith(".woff2")
         )
@@ -105,7 +111,7 @@ def test_static_archive_is_self_contained(tmp_path):
         assert re.findall(r'KEY = "([^"]+)"', memory) == ["market-trace.tour.public.v1"]
         contents = contents.replace(memory, memory.replace("localStorage", ""))
         assert not re.search(
-            r"/v1/|localhost|127\.0\.0\.1|localStorage|sessionStorage|WebSocket|"
+            r"localhost|127\.0\.0\.1|localStorage|sessionStorage|WebSocket|"
             r"request_id|trace_id|model_id|access_token|api_key|sk-ant-|s3://|\.parquet",
             contents,
             re.IGNORECASE,

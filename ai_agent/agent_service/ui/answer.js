@@ -14,9 +14,9 @@ const FAILURE_TITLES = {
   agent: "The agent hit an error",
 };
 
-// asked: { note, request }. "note" is the line saying when it was asked and how long it took.
+// asked: { note, request, engine }. "note" is the line saying when it was asked and how long it took.
 // "request" names the model and request, for matching an answer to its trace; the public
-// page has none.
+// page has none. "engine" is what ran the SQL: DuckDB for live answers on the public site.
 export function renderEnvelope(container, data, asked, retry) {
   if (data.answer) {
     container.classList.add("answered");
@@ -26,7 +26,7 @@ export function renderEnvelope(container, data, asked, retry) {
       const count = (data.result_rows || []).length;
       container.appendChild(el("p", "partial-result", `Partial result. Only the first ${plural(count, "row")} shown.`));
     }
-    if (asked.showEvidence !== false) container.appendChild(renderEvidence(data, asked.request));
+    if (asked.showEvidence !== false) container.appendChild(renderEvidence(data, asked.request, asked.engine));
     renderResult(container, data);
     container.appendChild(el("p", "meta", asked.note));
     return;
@@ -43,7 +43,7 @@ export function renderEnvelope(container, data, asked, retry) {
   }
 
   container.appendChild(el("p", "meta", asked.note));
-  container.appendChild(renderEvidence(data, asked.request));
+  container.appendChild(renderEvidence(data, asked.request, asked.engine));
 }
 
 export function renderError(container, message, retry, { title = "Something went wrong", raw, again: label = "Try again" } = {}) {
@@ -63,7 +63,7 @@ export function renderError(container, message, retry, { title = "Something went
   container.appendChild(again);
 }
 
-function renderEvidence(data, request) {
+function renderEvidence(data, request, engine) {
   const rows = data.result_rows || [];
   const caveats = data.caveats || [];
 
@@ -91,7 +91,7 @@ function renderEvidence(data, request) {
   if ((data.confidence || []).length) {
     body.appendChild(el("h4", null, "Checks passed"));
     const list = el("ul", "checks");
-    for (const check of data.confidence) list.appendChild(el("li", null, humanize(check)));
+    for (const check of data.confidence) list.appendChild(el("li", null, checkLabel(check, engine)));
     body.appendChild(list);
   }
 
@@ -105,7 +105,7 @@ function renderEvidence(data, request) {
     if ((data.tables_used || []).length) {
       body.appendChild(el("p", "tables", `Tables: ${data.tables_used.join(", ")}`));
     }
-    if (data.result_stats) body.appendChild(el("p", "stats", describeStats(data.result_stats)));
+    if (data.result_stats) body.appendChild(el("p", "stats", describeStats(data.result_stats, engine)));
   }
 
   if (data.result_stats || rows.length) {
@@ -191,7 +191,6 @@ export function plural(count, noun) {
 // Plain-language names for the checks the loop reports in `confidence` (loop.py).
 const CHECK_LABELS = {
   live_schema_loaded: "Read the live table schema",
-  sql_planned_by_trino: "Trino accepted the query plan",
   execution_succeeded: "Query ran",
   result_shape_matches_draft: "Columns match what was planned",
   execution_matches_planned_tables: "Used only the planned tables",
@@ -201,7 +200,8 @@ const CHECK_LABELS = {
   critic_passed: "Second model check passed",
 };
 
-function humanize(check) {
+export function checkLabel(check, engine = "Trino") {
+  if (check === "sql_planned_by_trino") return `${engine} accepted the query plan`;
   if (CHECK_LABELS[check]) return CHECK_LABELS[check];
   const text = String(check).replaceAll("_", " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -218,7 +218,9 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function describeStats(stats) {
+export function describeStats(stats, engine = "Trino") {
+  // DuckDB doesn't report how much it read, so there is only a time to show.
+  if (engine !== "Trino") return `${engine} ran this in ${stats.elapsed_ms} ms.`;
   const rowsRead = Number(stats.rows_read).toLocaleString();
   return `Trino read ${rowsRead} rows (${formatBytes(stats.bytes_read)}) in ${stats.elapsed_ms} ms.`;
 }

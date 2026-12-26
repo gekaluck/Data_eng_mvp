@@ -16,6 +16,24 @@
 #share:hover { border-color: var(--blue); }
 .history-note { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.8125rem; }
 /* The recorded questions stand where the local app has its question box. */
+.ask-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.125rem 1rem; }
+.data-date { margin: 0; color: var(--muted); font-size: 0.875rem; }
+.back-to-live { display: block; margin-top: 0; margin-bottom: 1.25rem; }
+.back-to-live[hidden] { display: none; }
+#ask .reply .refusal-reason { margin: 0; }
+/* The visitor's own question, opened from an invitation under the recorded answers. */
+.try-ask { margin-bottom: 1.25rem; padding: 1.125rem 1.375rem; border: 1px solid var(--band-rule); border-radius: var(--round-sheet); background: white; }
+.try-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
+.try-invite[hidden] { display: none; }
+.try-invite p { margin: 0; font-size: 1.125rem; font-weight: 600; }
+.try-form label { display: block; margin-bottom: 0.5rem; font-weight: 600; }
+.try-row { display: flex; gap: 0.625rem; }
+.try-row input {
+  flex: 1; min-width: 0; min-height: 2.875rem; padding: 0.5rem 0.875rem; border: 1px solid var(--rule);
+  border-radius: var(--round); background: white; color: var(--ink); font: 400 1rem/1.4 var(--ui);
+}
+.try-row input::placeholder { color: var(--muted); }
+.try-row input:focus-visible { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgb(40 92 234 / 0.18); }
 #ask .composer h2 { margin: 0; font-size: 1.375rem; line-height: 1.35; }
 #ask .composer .ask-note { margin: 0.25rem 0 0.875rem; max-width: 75ch; font-size: 0.875rem; }
 .ask-questions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }

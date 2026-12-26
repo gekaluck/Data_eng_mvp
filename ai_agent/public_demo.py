@@ -75,6 +75,7 @@ SHELL = (
     "public.js",
     "public-tour.js",
     "public-ask.js",
+    "live-ask.js",
     "coverage.js",
     "market-source.js",
     "tour-memory.js",
