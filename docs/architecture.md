@@ -232,6 +232,8 @@ call moved from local Airflow to the cloud.
   latest day apart from a *Change over time* section, which holds the window picker and
   everything it changes. The coin table sorts by any column, with missing values last.
   Market cap change compares the same coins on both dates (D068).
+  Each Latest day figure has a bar for context, computed in the browser from the latest
+  rows: the day's price move, volume against its average, and the stablecoin split (D088).
 - The Market tab's **Commentary** panel is where that tab calls a model (D061).
   `GET /v1/views/overview` returns the saved overview for the current figures (or
   `not_written`) without calling it; `POST` writes one with a single Sonnet call over a

@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { seriesRuns } from "../agent_service/ui/charts.js";
 import {
-  assetColor, assetIcon, breakdown, capChange, changeLabel, changes, isStable, matchingCoins, periodStart, priceSummary, sortRows, volumeChange,
+  assetColor, assetIcon, breakdown, capChange, changeLabel, changes, dayMove, isStable, matchingCoins, periodStart, priceSummary, sortRows, stableParts, totalVolumeChange, volumeChange,
 } from "../agent_service/ui/market-data.js";
 
 test("the average breaks for missing values and dates without breaking valid prices", () => {
@@ -161,4 +161,41 @@ test("sorting coins keeps missing values last in both directions", () => {
   assert.equal(names((r) => r.v, false), "abcxy");
   assert.equal(names((r) => r.n, false), "abcxy");
   assert.equal(rows[0].n, "b", "the original order is left alone");
+});
+
+test("the day's move weighs each coin by its cap the day before", () => {
+  // 100 -> 50 and 100 -> 150: the caps cancel out, though an average weighted by today's cap would not.
+  const even = dayMove([
+    { market_cap_usd: 50, price_change_pct: -50 }, { market_cap_usd: 150, price_change_pct: 50 },
+  ]);
+  assert.ok(Math.abs(even.delta) < 1e-9);
+  assert.deepEqual([even.up, even.flat, even.down, even.count], [1, 0, 1, 2]);
+  // No previous day after a gap: the coin is left out rather than counted as flat.
+  const gap = dayMove([
+    { market_cap_usd: 110, price_change_pct: 10 }, { market_cap_usd: 900, price_change_pct: null },
+  ]);
+  assert.ok(Math.abs(gap.delta - 10) < 1e-9);
+  assert.equal(gap.count, 1);
+  assert.equal(dayMove([{ market_cap_usd: 900, price_change_pct: null }]), null);
+});
+
+test("total volume is compared with the averages of the same coins", () => {
+  const rows = [
+    { volume_usd_24hr: 80, wkly_roll_avg_volume: 100 }, { volume_usd_24hr: 40, wkly_roll_avg_volume: 100 },
+    { volume_usd_24hr: 500, wkly_roll_avg_volume: null }, { volume_usd_24hr: null, wkly_roll_avg_volume: 70 },
+  ];
+  const result = totalVolumeChange(rows);
+  assert.deepEqual([result.current, result.average, result.count], [120, 200, 2]);
+  assert.ok(Math.abs(result.delta + 40) < 1e-9);
+  assert.equal(totalVolumeChange([{ volume_usd_24hr: 5, wkly_roll_avg_volume: 0 }]), null);
+});
+
+test("stablecoins are split by cap, largest first, without missing caps", () => {
+  const parts = stableParts([
+    { coin_id: "bitcoin", symbol: "BTC", market_cap_usd: 1000 },
+    { coin_id: "usd-coin", symbol: "USDC", market_cap_usd: 25 },
+    { coin_id: "tether", symbol: "USDT", market_cap_usd: 75 },
+    { coin_id: "usds", symbol: "USDS", market_cap_usd: null },
+  ]);
+  assert.deepEqual(parts.map((p) => [p.label, p.share]), [["USDT", 75], ["USDC", 25]]);
 });

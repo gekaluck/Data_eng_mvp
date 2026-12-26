@@ -9,11 +9,11 @@ const prices = load("prices");
 const recordings = load("recordings");
 
 test("each asset starts at zero and uses its own price as the denominator", () => {
-  const { points, answer } = priceStudy("compare", {
+  const { points, answer, figures } = priceStudy("compare", {
     rows: [["2026-10-25", 100, 2000], ["2026-12-24", 95, 1600]],
   });
   assert.deepEqual([points[0].value, points[0].average], [0, 0]);
-  assert.match(answer, /ETH returned -5.00% and BTC returned -20.00%/);
+  assert.deepEqual(figures.map(f => [f.label, f.value]), [["ETH", "-5.00%"], ["BTC", "-20.00%"]]);
   assert.match(answer, /ETH outperformed BTC by 15.00 percentage points/);
   assert.equal(seriesRuns(points, "value").length, 2);
 });
@@ -32,7 +32,7 @@ test("SOL reports the actual observed extremes and dates", () => {
   const study = priceStudy("solana", {
     rows: [["2026-11-24", 100], ["2026-12-01", 80], ["2026-12-24", 90]],
   });
-  assert.match(study.answer, /-10.00%/);
+  assert.equal(study.journey.change.value, "-10.00%");
   assert.match(study.answer, /\$80.00 on Dec 1 to \$100.00 on Nov 24/);
   assert.match(study.note, /3 of 31/);
 });
@@ -43,11 +43,16 @@ test("Bitcoin keeps the price on a missing-volume day and reports the observed p
   ] });
   assert.deepEqual(study.points.map(p => p.volume), [0, null, 8e9]);
   assert.equal(study.points[1].value, 85);
-  assert.match(study.answer, /-20.00%/);
   assert.match(study.answer, /\$8.0B on Dec 24/);
   assert.match(study.note, /3 of 46 dates have prices and 2 have volume/);
   assert.match(study.note, /On Dec 3, Bitcoin’s price was available/);
-  assert.deepEqual(study.figures[0], { label: "45-day change", value: "-20.00%", tone: "loss" });
+  assert.deepEqual(study.journey, {
+    from: { label: "Nov 9, 2026", value: "$100.00" },
+    to: { label: "Dec 24, 2026", value: "$80.00" },
+    change: { label: "45-day change", value: "-20.00%", tone: "loss" },
+  });
+  // The sentence adds to the figures above it instead of repeating them (D088).
+  assert.doesNotMatch(study.answer, /\$100.00|-20.00%/);
 });
 
 test("the saved chart and both counting trials have supporting rows", () => {
