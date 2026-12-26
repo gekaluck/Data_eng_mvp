@@ -1513,7 +1513,7 @@ shown". Matching every row with Trino did not catch this: check the sentence as 
 
 ## I63 — Three real questions got a poor reply from hosted Ask
 
-**2026-12-26** · Fixed in code; not yet asked again with the real model. From the same 10 questions as I62.
+**2026-12-26** · Fixed, and right when asked again with the real model. From the same 10 questions as I62.
 "What was Bitcoin's price on May 15, 2026?" falls in the data gap and got "Couldn't answer that one":
 the empty result asked for a second draft, but Fast allows three queries and the budget was spent.
 "whats the biggest loser this past week" got the worst single day (Zcash, -7.60%) instead of the week
