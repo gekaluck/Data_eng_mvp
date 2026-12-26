@@ -217,8 +217,10 @@ def evidence_for(
     # A scalar result has no table in Ask. Preserve every field, including dates and nulls.
     first = describe_row(columns, rows[0])
     if len(rows) == 1:
+        window = dates and "window_price_change_pct" in columns
+        sentence = describe_rows(records, dates) if window else None
         return Evidence(
-            first[:1].upper() + first[1:] + ".",
+            sentence or first[:1].upper() + first[1:] + ".",
             dates,
             scalar=records[0] if unique else None,
         )

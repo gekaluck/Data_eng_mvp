@@ -108,6 +108,17 @@ def test_a_declined_question_gives_the_agents_reason(store):
     }
 
 
+def test_a_date_without_data_is_explained_after_one_paid_draft(store):
+    sql = f"SELECT coin_id FROM {DAILY} WHERE snapshot_date = DATE '2026-05-15'"
+    provider = answering(sql)  # A second draft would find no reply left and fail.
+    assert ask(store, provider).json() == {
+        "outcome": "declined",
+        "data_as_of": "2026-12-24",
+        "reason": "There's no data for May 15, 2026. "
+        "The nearest day with data is October 25, 2026.",
+    }
+
+
 def test_a_failed_attempt_has_one_plain_message(store):
     provider = FakeProvider(plan=[ProviderError(SECRET)])
     reply = ask(store, provider)

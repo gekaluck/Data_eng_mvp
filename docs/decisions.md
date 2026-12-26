@@ -3378,3 +3378,21 @@ keeping live Ask local and only recording more answers, which still doesn't show
 
 **Revisit if**: the site is promoted, the cap is reached often, or a hosted answer differs from the local
 one for the same data and SQL.
+
+## D091 — Say when a date has no data, and compare the ends of a period
+
+**2026-12-26** · Extends D085 and D090 for `agent-loop-v11` (I63).
+
+- **Dates without data get an explanation.** On the hosted site, when a query returns nothing and names
+  dates Gold has no rows for, Ask says so and gives the nearest days with data. Code reads the dates
+  from the SQL, so the model can't get them wrong. It also skips the second paid draft, which couldn't
+  have found the day either. An empty result on a covered date still goes back to the agent.
+- **A change over a period compares its two ends.** The draft prompt now says so, with 7 days for a week
+  and 30 for "lately", and names the columns the summary sentence can read.
+- **Mixed directions get a sentence.** One coin rising while another falls used to give only a row count.
+
+**Alternatives considered**: a larger Fast query budget, which pays for another attempt that finds the
+same gap; doing the same for local Ask, whose tools would need another Trino query for each empty result.
+
+**Revisit if**: people mean something else by "lately", or the evaluation set scores lower on v11.
+The evaluation set has not been run on v11 yet.

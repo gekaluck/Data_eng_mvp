@@ -166,3 +166,47 @@ def test_a_huge_cell_never_reaches_the_paid_model(call):
               FROM {DAILY} a CROSS JOIN (VALUES 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) t(n)"""
     with pytest.raises(ToolCallError, match="too much text"):
         call("execute_query", sql, **FAST)
+
+
+# The test export covers 2026-10-25 through 2026-12-24. Remove a few days to make a gap.
+@pytest.fixture
+def gap(gold_run):
+    gold_run.connection.execute(
+        "DELETE FROM gold.crypto_dbt.daily_snapshot "
+        "WHERE snapshot_date BETWEEN DATE '2026-11-05' AND DATE '2026-11-20'"
+    )
+
+
+BITCOIN = f"SELECT price_usd FROM {DAILY} WHERE coin_id = 'bitcoin' AND snapshot_date"
+NEAREST = "The nearest days with data are November 4, 2026 and November 21, 2026."
+
+
+@pytest.mark.parametrize(
+    ("sql", "message"),
+    [
+        (f"{BITCOIN} = DATE '2026-11-10'", f"There's no data for November 10, 2026. {NEAREST}"),
+        (
+            f"{BITCOIN} BETWEEN DATE '2026-11-08' AND DATE '2026-11-12'",
+            f"There's no data from November 8, 2026 to November 12, 2026. {NEAREST}",
+        ),
+        (
+            f"SELECT avg(price_usd) AS p FROM {DAILY} WHERE snapshot_date = DATE '2026-11-10'",
+            f"There's no data for November 10, 2026. {NEAREST}",
+        ),
+        (
+            f"{BITCOIN} = DATE '2027-01-05'",
+            "There's no data for January 5, 2027. "
+            "The nearest day with data is December 24, 2026.",
+        ),
+    ],
+)
+def test_a_date_without_data_is_named_with_the_nearest_days(call, gap, sql, message):
+    with pytest.raises(ToolCallError) as failure:
+        call("execute_query", sql, **FAST)
+    assert failure.value.code == "NO_DATA"
+    assert failure.value.message == message
+
+
+def test_an_empty_result_on_a_covered_date_is_left_to_the_agent(call, gap):
+    sql = f"SELECT price_usd FROM {DAILY} WHERE coin_id = 'x' AND snapshot_date = DATE '2026-12-01'"
+    assert call("execute_query", sql, **FAST).rows == ()

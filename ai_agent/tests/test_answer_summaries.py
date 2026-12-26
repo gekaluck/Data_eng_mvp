@@ -135,7 +135,21 @@ def test_window_gains_and_mixed_results():
         "A had the largest gain (+25%) and B the smallest (+20%)."
     )
     mixed = (first, (*second[:6], 80, -20))
-    assert verified_summary(WINDOW_COLUMNS, mixed, False) == "The table shows 2 rows."
+    assert verified_summary(WINDOW_COLUMNS, mixed, False) == (
+        "From 2026-12-01 to 2026-12-24, A rose 25% and B fell 20%."
+    )
+    third = ("C", "CCC", "2026-12-01", DAY, 24, 100, 90, -10)
+    assert verified_summary(WINDOW_COLUMNS, (third, *mixed), False) == (
+        "From 2026-12-01 to 2026-12-24, A had the largest gain (+25%) "
+        "and B the largest drop (-20%)."
+    )
+
+
+def test_one_coin_over_a_window_reads_as_a_sentence():
+    row = ("Chainlink", "LINK", "2026-12-17", DAY, 8, 20, 19, -5)
+    assert verified_summary(WINDOW_COLUMNS, (row,), False) == (
+        "Chainlink fell from $20.00 on 2026-12-17 to $19.00 on 2026-12-24 (-5%)."
+    )
 
 
 def test_daily_prices_state_the_endpoints_counts_and_largest_moves():

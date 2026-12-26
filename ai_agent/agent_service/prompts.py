@@ -48,7 +48,14 @@ def prompt(stage: str, payload: dict[str, Any]) -> str:
             "Draft one fully qualified Trino SELECT that answers the question. Alias "
             "every returned expression with a stable descriptive column name, list "
             "those exact names in expected_columns, and state whether a correct result "
-            "should contain at least one row. Use only supplied tables and columns."
+            "should contain at least one row. Use only supplied tables and columns.\n"
+            "A price gain, loss or comparison over a period means the change between the "
+            "two ends of that period, not the largest single-day move. Match each coin's "
+            "price on the last date with its price exactly N days before: 7 for a week, "
+            "30 for \"lately\" or \"recently\" with no period given. Return name, symbol, "
+            "start_date, end_date, start_price_usd, end_price_usd and "
+            "window_price_change_pct under exactly those names, one row per coin. "
+            "This does not apply to daily prices, one-day moves, ranks or volumes."
         ),
         "critic": (
             "Judge whether the SQL and bounded result actually answer the question at "

@@ -1510,3 +1510,13 @@ April 1 and the lowest $1,820.41 on July 10. Gold has $2,140.06 on April 5 and $
 July 4. The sentence comes from our own code, which treated the returned rows as the whole
 period. Two dates now give only the change, and a list with missing dates says "Of the N dates
 shown". Matching every row with Trino did not catch this: check the sentence as well as the table.
+
+## I63 — Three real questions got a poor reply from hosted Ask
+
+**2026-12-26** · Fixed in code; not yet asked again with the real model. From the same 10 questions as I62.
+"What was Bitcoin's price on May 15, 2026?" falls in the data gap and got "Couldn't answer that one":
+the empty result asked for a second draft, but Fast allows three queries and the budget was spent.
+"whats the biggest loser this past week" got the worst single day (Zcash, -7.60%) instead of the week
+(Chainlink, -2.15%). "is eth doing better than btc lately?" got "The table shows 2 rows" above a table
+that held the answer. The evaluation set has no casual wording like this. Try a feature the way a
+visitor would type before calling it finished.

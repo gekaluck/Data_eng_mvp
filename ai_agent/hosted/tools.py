@@ -9,12 +9,14 @@ import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import TypeVar
 
 import duckdb
+import sqlglot
 from pydantic import BaseModel
+from sqlglot import exp
 
 from ai_agent.agent_service.mcp_tools import ToolCallError
 from ai_agent.gold_reader import ALLOW_LIST, SOURCE, load_gold
@@ -139,6 +141,7 @@ class HostedTools:
     def __init__(
         self, run: GoldRun, audit: AuditSink, budget: RequestBudgetManager
     ) -> None:
+        self._run = run
         self._allow_list = run.allow_list
         self._budget = budget
         self._runner = DuckDbCappedRunner(run.connection)
@@ -211,6 +214,11 @@ class HostedTools:
         result = self._executor.execute_query(
             sql, request_id=request_id, profile=profile, max_rows=max_rows
         )
+        if all(value is None for row in result.rows for value in row):
+            message = self._dates_without_data(sql)
+            if message:
+                # A second draft could not find the day either, and would cost money.
+                raise ToolCallError("NO_DATA", message)
         # The model reads every row and is paid by length, and one cell can hold a table.
         if len(json.dumps(result.rows, default=str)) > MAX_RESULT_CHARS:
             raise GuardrailError(
@@ -220,6 +228,36 @@ class HostedTools:
                 hint="Return fewer rows, or one value per cell instead of a list.",
             )
         return result
+
+    def _dates_without_data(self, sql: str) -> str | None:
+        """Explain an empty result when the query names dates Gold has no rows for."""
+        days = {
+            row[0]
+            for row in self._run.connection.cursor()
+            .execute(f"SELECT DISTINCT snapshot_date FROM {SOURCE}.daily_snapshot")
+            .fetchall()
+        }
+        missing = sorted(_dates_in(sql) - days)
+        if not missing:
+            return None
+        first, last = missing[0], missing[-1]
+        if any(first < day < last for day in days):
+            return f"There's no data for {' or '.join(map(_spoken, missing))}."
+        period = (
+            f"for {_spoken(first)}"
+            if first == last
+            else f"from {_spoken(first)} to {_spoken(last)}"
+        )
+        nearest = [
+            _spoken(day)
+            for day in (
+                max((day for day in days if day < first), default=None),
+                min((day for day in days if day > last), default=None),
+            )
+            if day
+        ]
+        noun = "day with data is" if len(nearest) == 1 else "days with data are"
+        return f"There's no data {period}. The nearest {noun} {' and '.join(nearest)}."
 
     def _explain(
         self, sql: str, request_id: str, profile: BudgetProfile
@@ -263,6 +301,20 @@ class RunGateway:
     @asynccontextmanager
     async def session(self) -> AsyncIterator[HostedTools]:
         yield HostedTools(self._run, self._audit, self._budget)
+
+
+def _dates_in(sql: str) -> set[date]:
+    found = set()
+    for literal in sqlglot.parse_one(sql, read="trino").find_all(exp.Literal):
+        try:
+            found.add(date.fromisoformat(literal.name))
+        except ValueError:
+            continue
+    return found
+
+
+def _spoken(day: date) -> str:
+    return f"{day:%B} {day.day}, {day.year}"
 
 
 async def _call(work: Callable[[], ResultT]) -> ResultT:
