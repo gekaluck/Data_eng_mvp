@@ -3339,3 +3339,42 @@ shared link unpredictable. Keep one static package and let the link choose the
 presentation. Anyone with access can inspect the four JSON files. The host
 controls access to the entire package. Revisit if different audiences need
 different permissions or live questions.
+
+---
+
+## D090 — Live questions on the hosted site, read from S3
+
+**2026-12-26** · Supersedes the "no live calls" rule in D078 and D084, and the saved Market copy in
+D084. Carries out the S3 plan in D062. Extends D089.
+
+Ask is the main feature, and the hosted site could only replay it. Anyone with the link can now ask
+a question. Recorded answers come first, and the box opens when a visitor chooses to try it.
+
+| Approach | Trade-off |
+|---|---|
+| **Run Ask inside the Vercel site, reading Gold from S3 (picked)** | Works with the PC off and adds no hosting cost. Needs a second query engine and proof that it agrees with Trino |
+| Tunnel from the site to the PC | Least new code. Fails whenever the PC is off and opens a path into it |
+| Rent a server for the whole stack | Closest to local. About €21 a month plus upkeep |
+
+- **One agent, two engines.** The hosted service uses the same `AgentLoop`, prompts, SQL validator,
+  allow-list and answer checks. Only the tools differ: DuckDB in memory instead of the MCP server and
+  Trino. The model still writes Trino SQL, which is validated first and then translated.
+- **Checked against Trino.** 271 saved queries ran on both engines over the same data. 269 returned the
+  same rows and both engines rejected the other two. A separate probe of functions the saved queries
+  don't use found quiet differences, which were fixed or listed in the
+  [comparison](superpowers/plans/2026-12-26-engine-comparison.md).
+- **Freshness is stated, not promised.** Ask and Market show "Data as of" with the date of the newest
+  upload. The PC uploads it, so a week with the PC off means week-old data.
+- **Simple limits.** A $5 monthly cap on a separate model workspace is the hard ceiling, about 170
+  questions. A firewall rule allows 10 questions per address in 10 minutes. Questions are Fast only and
+  up to 300 characters. No accounts or sessions, because the site isn't promoted.
+- **Little is logged.** Each question logs its outcome, time and token counts, never its text or SQL.
+- **The one-day example is gone.** The "One day makes a difference" panel and its Explore example
+  (D087) explained a detail before a visitor knew what the project was. About now tells how the project
+  started and why the data has a gap.
+
+**Alternatives considered**: an access code for Ask, which adds a step for the few people who visit;
+keeping live Ask local and only recording more answers, which still doesn't show that it works.
+
+**Revisit if**: the site is promoted, the cap is reached often, or a hosted answer differs from the local
+one for the same data and SQL.

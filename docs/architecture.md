@@ -246,26 +246,32 @@ call moved from local Airflow to the cloud.
   days grouped into runs of one state, the latest day's row count per table, and the lag
   behind today's UTC date. Missing stretches are matched against a short list of known
   gaps with their decision or incident; anything else shows as unexplained (D055)
-- The **Explore** tab (`#demo` in links) reads two static files. `demo-recordings.json` holds five curated
+- The **Explore** tab (`#demo` in links) reads two static files. `demo-recordings.json` holds three curated
   Ask and evaluation responses with their original SQL and selected evidence.
   `demo-prices.json` holds three fixed DuckDB query results. The browser calculates
   returns and renders the charts locally. Explore never submits an Ask request.
-- The **standalone demo** uses a separate entry page in `ai_agent/public/`.
-  [The packager](../ai_agent/public_demo.py) copies a fixed list of static files,
-  including the chart code, the coin logos and the bundled font with their licences. It produces a folder and a
-  ZIP. Both work independently of the local UI, agent, export and warehouse.
-  Its default tabs are Explore, Market, Ask and About. The `?view=technical` link adds
-  SQL, evidence and Data health for the saved trends (D089). Both views use the same files.
-  Market and Ask run the local app's own code
-  (`market.js`, `answer.js`, `tabs.js`) on saved copies made by
-  [the capture script](../ai_agent/public_snapshot.py). The only runtime data requests are for four
-  relative JSON files (D078, D084). It stores one
-  value in the browser: that the tour invitation was answered (D082).
+- The **public site** has its own entry page in `ai_agent/public/`, with the tabs Ask, Explore,
+  Market and About. The `?view=technical` link adds SQL, evidence and Data health (D089). It runs the
+  local app's own code (`market.js`, `answer.js`, `tabs.js`). Explore and the four recorded Ask answers
+  are static files. A visitor can also open a box and ask a question (`live-ask.js`, D090). It stores
+  one value in the browser: that the tour invitation was answered (D082).
+- The **hosted service** (`ai_agent/hosted/`) answers those questions and feeds Market. It reads the
+  Gold export that `export_gold` uploads to S3 (D062), so it works with the PC off and shows the date
+  its data runs to.
+  - `gold_store.py` reads `gold-export/latest.json` at most every 10 minutes, loads a new run completely
+    into an in-memory DuckDB, and keeps the last good one if that fails.
+  - `tools.py` gives the unchanged `AgentLoop` and `MarketViews` their tools over that run, in place of
+    MCP. `duckdb_engine.py` takes SQL the existing validator has passed, translates it from Trino to
+    DuckDB and runs it with time, memory and thread limits.
+  - `service.py` exposes four routes: ask, the data date, Market and one coin. It uses the Fast profile
+    only, accepts questions from its own pages, and never returns or logs raw errors, SQL or question text.
+- [The packager](../ai_agent/public_demo.py) copies fixed lists of static files and service modules into
+  one folder for Vercel. [The preview](../ai_agent/hosted/preview.py) runs the same site locally.
 - Both pages offer a **guided tour** on the first visit and from the header. `ui/tour.js` is
   shared; the steps are in `ui/local-tour.js` and `ai_agent/public/public-tour.js`. It points at
   the live page and dims the rest, never submits anything and leaves the address unchanged
   (D082, D083). The local tour offers two optional Data health steps after About (D087).
-- The **About** tab explains the project with a saved rank comparison. Opening
+- The **About** tab tells how the project started and how it works. Opening
   **View data coverage** loads three figures from the health endpoint (`ui/about.js`).
   Its story section is copied word for word in `ai_agent/public/index.html`; a test
   compares the two
