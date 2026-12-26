@@ -3265,10 +3265,35 @@ another call and has no independent check.
 
 ---
 
+## D086 — Compare price changes over a shared window
+
+**2026-12-26** · Extends D085 for `agent-loop-v10` and `grader-v10` (I59).
+
+When Ask replaces an unsupported draft, it can now name the largest and smallest drops
+or gains among the coins shown. Each row must cover the same dates and its percentage
+must agree with the two USD prices. Mixed directions and tied extremes keep the generic
+fallback. This avoids treating a limited result as a ranking of the entire market.
+
+The grader reconstructs the same sentence from the rows. A new model call would cost
+money and still need verification. Revisit when other column names or ties recur.
+
+## D087 — Offer Data health at the end of the local tour
+
+**2026-12-26** · Revises the story in D081 and the local steps in D082.
+
+Most visitors can finish after Ask, Explore, Market and About. Anyone interested in
+coverage can extend the tour by two steps. A choice on the card works on every visit
+without a feature flag, user roles or another saved preference. The public demo has
+no Data health tab and keeps its own tour.
+
+About now pairs the project's learning goal with a comparison readers can repeat in
+Explore. The detailed collection history stays in the project journal. Revisit if
+visitors need different access to the data itself.
+
 ## D088 — Soften the surfaces, and let each figure carry its context
 
 **2026-12-26** · Amends the look of D079 and D080. Their other rules stand: a grey page, white
-surfaces, no shadows, one font. (D086 and D087 are on the `feat/ask-tour` branch.)
+surfaces, no shadows, one font.
 
 With 4 to 6px corners everywhere, the interface looked hard and boxy, and three places used their space
 badly.
@@ -3295,3 +3320,22 @@ chosen; polishing the old Ask bar in place; small trend lines in the Latest day 
 need a window in the one section that has none (D068).
 
 **Revisit if**: the average tick or the up and down bar needs explaining to a new reader.
+
+---
+
+## D089 — Two views of one saved demo
+
+**2026-12-26** · Extends D084 and revises D087 for the standalone demo. D088 is
+reserved for the interface work on `feat/softer-interface`.
+
+The default link opens the charts and recorded answers. The `?view=technical`
+link also shows SQL, checks, data coverage and the pipeline explanation. Both
+views show the dates and preserve missing readings in charts. The technical
+coverage counts come from the saved Market trends, so they describe exactly
+what a visitor can inspect without connecting to the local service.
+
+Two builds would let the data drift. A saved browser preference would make a
+shared link unpredictable. Keep one static package and let the link choose the
+presentation. Anyone with access can inspect the four JSON files. The host
+controls access to the entire package. Revisit if different audiences need
+different permissions or live questions.

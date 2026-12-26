@@ -505,7 +505,7 @@ function renderCoin(body, market, coin) {
   body.append(identity, el("p", "panel-note", `Snapshot of ${longDate(market.anchor_date)}, in USD`), headline,
     priceHistory(market, coin), volumeComparison(coin), facts,
     el("p", "panel-note average-note",
-      "Gold averages up to 7 snapshots including this date. Gaps can extend the time span. Missing volume is skipped."));
+      "Averages use up to 7 snapshots through this date. The volume average uses recorded values only."));
 }
 
 function fact(label, value) {

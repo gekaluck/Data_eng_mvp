@@ -97,7 +97,7 @@ let stopCurrent = null;
  * home(): put the starting view back; reroute(): follow a link to the address already open
  * opener: gets keyboard focus back at the end
  */
-export function startTour({ steps, opener, keeps, home, reroute }) {
+export function startTour({ steps, extension, opener, keeps, home, reroute }) {
   stopCurrent?.(true);
   const startScroll = window.scrollY;
   const phone = window.matchMedia(PHONE);
@@ -134,10 +134,18 @@ export function startTour({ steps, opener, keeps, home, reroute }) {
   close.setAttribute("aria-label", "Skip tour");
   close.append(icon("close"));
   const progress = el("div", "tour-progress");
-  const dots = steps.map((step, i) => {
+  function addDot(step, i) {
     const dot = button(progress, "tour-dot", null, () => go(i));
     dot.setAttribute("aria-label", `Go to step ${i + 1}: ${step.title}`);
     return dot;
+  }
+  const dots = steps.map(addDot);
+  const introLength = steps.length;
+  // Add the extra steps only on request. Back and the progress dots then use the full list.
+  const more = extension && button(callout, "tour-more", extension.label, () => {
+    steps = steps.concat(extension.steps);
+    for (const step of extension.steps) dots.push(addDot(step, dots.length));
+    go(index + 1);
   });
   const actions = el("div", "tour-actions");
   const back = button(actions, "tour-back", "Back", () => go(index - 1));
@@ -227,6 +235,7 @@ export function startTour({ steps, opener, keeps, home, reroute }) {
   }
 
   function go(to) {
+    const focused = document.activeElement;
     release();
     index = to;
     const step = steps[index];
@@ -237,12 +246,13 @@ export function startTour({ steps, opener, keeps, home, reroute }) {
     count.textContent = `Step ${index + 1} of ${steps.length}`;
     title.textContent = step.title;
     back.hidden = index === 0;
+    if (more) more.hidden = !last || steps.length !== introLength;
     dots.forEach((dot, i) => {
       if (i === index) dot.setAttribute("aria-current", "step");
       else dot.removeAttribute("aria-current");
     });
     next.textContent = last ? "Finish" : step.next ?? "Next";
-    if (callout.contains(document.activeElement) && !document.activeElement.getClientRects().length) next.focus();
+    if (callout.contains(focused) && !focused.getClientRects().length) next.focus({ preventScroll: true });
     update();
     if (!calm.matches) callout.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
   }

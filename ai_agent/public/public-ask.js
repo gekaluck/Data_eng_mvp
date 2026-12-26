@@ -11,7 +11,7 @@ const reply = document.querySelector("#ask .reply");
 let recordings;
 let selected;
 
-export async function showAsk(params) {
+export async function showAsk(params, technical) {
   const asked = params.get("question");
   const key = ORDER.includes(asked) ? asked : selected ?? ORDER[0];
   if (key === selected && reply.matches(".answered")) return;
@@ -25,8 +25,12 @@ export async function showAsk(params) {
     title.textContent = question;
     reply.replaceChildren();
     renderEnvelope(reply, data, {
-      note: `Recorded ${longDate(recorded)}, answered in ${seconds.toFixed(1)} s.`,
+      showEvidence: technical,
+      note: technical ? `Recorded ${longDate(recorded)}, answered in ${seconds.toFixed(1)} s.` : `Recorded ${longDate(recorded)}`,
     });
+    if (!technical && key === "solana") {
+      reply.append(el("p", "note", "The volume average uses only days with recorded volume."));
+    }
   } catch {
     recordings = null;
     reply.classList.remove("answered");

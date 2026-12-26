@@ -240,7 +240,8 @@ call moved from local Airflow to the cloud.
   small set of pre-formatted facts from the same views (`overview.py`). Every figure in
   the text must be one of those facts, or the overview is saved as rejected and not
   shown. Overviews are saved under `ai_agent/runtime/overviews/`, keyed by a hash of the
-  facts. Nothing is written until the reader clicks (D068).
+  facts. Nothing is written until the reader clicks (D068). Saved and newly written
+  commentary use the same text and figure formatting as Ask.
 - The **Data health** tab reads `GET /v1/views/health` (`health.py`): the coverage table's
   days grouped into runs of one state, the latest day's row count per table, and the lag
   behind today's UTC date. Missing stretches are matched against a short list of known
@@ -253,7 +254,9 @@ call moved from local Airflow to the cloud.
   [The packager](../ai_agent/public_demo.py) copies a fixed list of static files,
   including the chart code, the coin logos and the bundled font with their licences. It produces a folder and a
   ZIP. Both work independently of the local UI, agent, export and warehouse.
-  Its tabs are Explore, Market, Ask and a short About. Market and Ask run the local app's own code
+  Its default tabs are Explore, Market, Ask and About. The `?view=technical` link adds
+  SQL, evidence and Data health for the saved trends (D089). Both views use the same files.
+  Market and Ask run the local app's own code
   (`market.js`, `answer.js`, `tabs.js`) on saved copies made by
   [the capture script](../ai_agent/public_snapshot.py). The only runtime data requests are for four
   relative JSON files (D078, D084). It stores one
@@ -261,9 +264,9 @@ call moved from local Airflow to the cloud.
 - Both pages offer a **guided tour** on the first visit and from the header. `ui/tour.js` is
   shared; the steps are in `ui/local-tour.js` and `ai_agent/public/public-tour.js`. It points at
   the live page and dims the rest, never submits anything and leaves the address unchanged
-  (D082, D083).
-- The **About** tab is static text plus three coverage figures from that same health
-  endpoint (`ui/about.js`), so it still explains the project when the data is unavailable.
+  (D082, D083). The local tour offers two optional Data health steps after About (D087).
+- The **About** tab explains the project with a saved rank comparison. Opening
+  **View data coverage** loads three figures from the health endpoint (`ui/about.js`).
   Its story section is copied word for word in `ai_agent/public/index.html`; a test
   compares the two
 
@@ -290,7 +293,8 @@ Expand Evidence for an answer's actual sources. The fixed views read four tables
   rows. It checks supported numerical paraphrases and caveats against that evidence
   and the executed SQL. If the explanation fails verification, the summary replaces
   it and the user keeps the evidence and any valid chart (D072, D073).
-  `summaries.py` writes the replacement for common result shapes (D085).
+  `summaries.py` writes the replacement for common result shapes, including coins
+  that all rose or all fell over the same period (D085, D086).
 - The agent writes an ordered local request trace to the gitignored
   `ai_agent/runtime/agent-trace.jsonl` by default (D043). In `full` mode it records the
   question, rendered prompts, structured model decisions and token usage, MCP arguments

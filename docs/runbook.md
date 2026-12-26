@@ -855,6 +855,21 @@ private text inside an otherwise valid answer. Use only the contents of
 parent runtime directory, credentials, captures and local app private.
 The build does not deploy anything.
 
+### Choose the saved demo view
+
+- The root URL opens the everyday view. Add `?view=technical` before the hash
+  for SQL, pipeline details and Data health. For example, open
+  [saved coverage](http://127.0.0.1:8020/?view=technical#health).
+- **Copy example link** preserves the view and selected example. Test a direct
+  link in a fresh tab. Both views should show the same answer and dates.
+- The link controls presentation only. Both serve the same downloadable JSON.
+  While display rights are pending, keep access owner-only. For Vercel use a
+  dedicated project with Vercel Authentication set to **All Deployments** before
+  uploading any saved files. Check the project protection setting after deployment.
+  Keep access exceptions and shareable bypass links disabled.
+- Only upload the reviewed static directory. Avoid linking the repository or
+  uploading the runtime parent, local server, traces, or environment files.
+
 Test the example links on the host, especially `#demo?example=count22`
 (six unchanged) and Dec 21 (seven). Sharing needs HTTPS or localhost for
 clipboard access. The address bar also carries the selected example.
@@ -887,6 +902,12 @@ Refresh both on the same day, so Market and Ask agree, then rebuild.
 The invitation appears once per browser. To see it again, open a private window, or
 delete `market-trace.tour.local.v1` (local app) or `market-trace.tour.public.v1`
 (public demo) in the browser's storage tools. The **Tour** button always works.
+
+The local tour ends on About after four steps. Choose **Explore Data health** there
+to add the calendar and row counts. Check that the right arrow advances to row
+counts, Finish returns to the original view and replay starts with four steps.
+The public tour has no Data health option. On About, the local coverage figures
+load only after opening **View data coverage**.
 
 After changing the card's text or size, check the Bitcoin chart step at 320×640. The dash
 for Dec 3 must stay visible above the card.

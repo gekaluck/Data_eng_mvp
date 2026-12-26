@@ -31,6 +31,7 @@ def test_static_archive_is_self_contained(tmp_path):
             "market-snapshot.json",
             "ask-recordings.json",
             "public-ask.js",
+            "coverage.js",
             "market-source.js",
             "market.js",
             "market-data.js",

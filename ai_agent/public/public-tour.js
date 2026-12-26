@@ -1,4 +1,4 @@
-// The public demo's six steps: every tab, then the SQL. The Explore steps follow whichever
+// The saved demo tour. The technical link also covers SQL and data health. Explore follows whichever
 // example is selected. They open tabs and point; nothing is sent anywhere.
 
 import { rememberTour, tourHandled } from "./tour-memory.js";
@@ -22,12 +22,12 @@ function openEvidence(query) {
 }
 
 const CHART_TEXT = {
-  missing: "Bitcoin has a price here, but no volume was recorded. The dash means missing data, not zero.",
+  missing: "The dash marks missing volume.",
   line: "This readout shows one saved day. Point at the chart or use the arrow keys to check another.",
   bars: "The longest bar is the biggest drop. Point at any bar to see which coin it is.",
 };
 
-const steps = (openView) => [
+const steps = (openView, technical) => [
   {
     kicker: "Explore", icon: "list",
     title: "Start with a saved question", sides: ["right", "below"], end: true,
@@ -36,7 +36,7 @@ const steps = (openView) => [
     find: () => ({
       anchor: visible(".demo-list"), // beside the list's lower end, clear of the question
       node: visible(".demo-list [aria-current]") ?? visible(".demo-picker") ?? visible(".demo-answer"),
-      text: "Each example keeps the dates, chart and SQL from the original analysis. Pick any of them.",
+      text: "Pick any saved question to see what happened over the dates shown.",
     }),
   },
   {
@@ -54,7 +54,7 @@ const steps = (openView) => [
       const chart = visible(".demo-chart");
       if (chart) return { node: chart, text: CHART_TEXT[chart.dataset.kind], show: pin, corner: "left" };
       const row = visible(".demo-body tbody tr");
-      if (row) return { node: row, text: "Each row came back from the query. Compare this one with the answer above." };
+      if (row) return { node: row, text: "Compare this row with the answer above." };
       return { node: visible(".demo-answer"), text: "When the saved examples load, the answer and its data appear here." };
     },
   },
@@ -71,16 +71,16 @@ const steps = (openView) => [
   },
   {
     kicker: "Ask", icon: "ask",
-    title: "See how Ask answers", next: "Show SQL",
+    title: "See how Ask answers", next: technical ? "Show SQL" : "Next: About",
     enter: () => openView("ask"),
     find: () => ({
       node: visible(".ask-questions a") ? visible(".ask-questions") : visible("#ask h2"),
-      text: "The full app takes any question in plain English. Pick one of these to see the answer it gave.",
+      text: "Pick a recorded question. Ask adds a chart when the data fits, and you can inspect the rows behind the answer.",
     }),
   },
-  {
+  ...(technical ? [{
     kicker: "Ask", icon: "code",
-    title: "Check the SQL", next: "Next: About",
+    title: "Check the SQL", next: "Next: Data health",
     enter: () => openView("ask"),
     find() {
       // Evidence is closed at first, so the query has no size until openEvidence runs.
@@ -91,22 +91,31 @@ const steps = (openView) => [
     },
   },
   {
+    kicker: "Data health", icon: "calendar",
+    title: "Check the dates", next: "Next: About",
+    enter: () => openView("health"),
+    find: () => ({
+      node: visible(".saved-coverage table") ?? visible("#health h2"),
+      text: "Compare the number of dates in each chart with the length of the period. The first observation shows where the data begins.",
+    }),
+  }] : []),
+  {
     kicker: "About", icon: "story",
-    title: "Why I built it",
+    title: "Why dates matter",
     enter: () => openView("about"),
     find: () => ({
-      node: visible("#about .story table"),
-      text: "See why I moved collection off my laptop and what happened the next time I took a break.",
+      node: visible("#about .story-example"),
+      text: "Moving both dates by one day changes the answer. Follow the link to compare the two sets of rows in Explore.",
     }),
   },
 ];
 
-export function setUpPublicTour({ openView, home, reroute }) {
+export function setUpPublicTour({ openView, home, reroute, technical }) {
   setUpTour({
     invitation: "See the charts, how Ask answers and how to check the numbers.",
     handled: tourHandled, remember: rememberTour,
     start: (opener) => startTour({
-      steps: steps(openView), opener, home, reroute,
+      steps: steps(openView, technical), opener, home, reroute,
       keeps: ".demo-list a, .demo-dates a, .demo-picker select, .ask-questions a",
     }),
   });

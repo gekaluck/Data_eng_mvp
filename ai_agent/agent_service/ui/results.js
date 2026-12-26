@@ -8,7 +8,7 @@
 
 import { divergingBars, lineChart } from "./charts.js";
 import { dataTable, el, headlineList } from "./dom.js";
-import { money, pct } from "./format.js";
+import { longDate, money, pct } from "./format.js";
 
 const MAX_LABEL_WIDTH = 180;
 
@@ -39,12 +39,43 @@ export function renderResult(container, data) {
 
   // The view's column order applies under a chart too; empty means every column.
   const shown = view && view.columns.length ? view.columns : columns;
-  const tableColumns = shown.map((name) => {
+  const layout = resultTable(columns, rows, shown);
+  const table = dataTable(layout.columns, rows);
+  if (layout.caption) table.querySelector("table").prepend(el("caption", null, layout.caption));
+  section.appendChild(table);
+}
+
+// Keep a coin and its ticker together. A single snapshot can label the whole
+// ranking, but a time series still needs the date on each row.
+export function resultTable(columns, rows, shown) {
+  const coins = shown.includes("coin_name") && shown.includes("symbol");
+  const symbol = columns.indexOf("symbol");
+  const date = columns.indexOf("snapshot_date");
+  const day = rows[0]?.[date];
+  const singleDay = shown.includes("current_mc_rank") && shown.includes("snapshot_date")
+    && /^\d{4}-\d{2}-\d{2}$/.test(day) && rows.every(row => row[date] === day);
+  const visible = shown.filter(name =>
+    !(coins && name === "symbol") && !(singleDay && name === "snapshot_date")
+  );
+  const tableColumns = visible.map((name) => {
     const index = columns.indexOf(name);
     const format = columnFormat(name, rows.map((row) => row[index]));
-    return { label: header(name), num: format.numeric, value: (row) => format(row[index]) };
+    if (coins && name === "coin_name") {
+      const value = (row) => {
+        const label = el("span", null, format(row[index]));
+        if (row[symbol] && row[symbol] !== row[index]) label.append(" ", el("span", "ticker", row[symbol]));
+        return label;
+      };
+      return { label: "Coin", className: "result-coin", value };
+    }
+    if (name === "rank_improvement_30d" && format.numeric) {
+      const value = (row) => (Number(row[index]) > 0 ? "+" : "") + format(row[index]);
+      return { label: "30d change", num: true, value };
+    }
+    const label = singleDay && name === "current_mc_rank" ? "Rank" : header(name);
+    return { label, num: format.numeric, value: (row) => format(row[index]) };
   });
-  section.appendChild(dataTable(tableColumns, rows));
+  return { columns: tableColumns, caption: singleDay ? `Market cap ranks on ${longDate(day)}` : null };
 }
 
 // --- one-row answers ------------------------------------------------------------------
@@ -190,6 +221,7 @@ function plainNumber(value) {
 const ROLLING = /(?:wkly|weekly).*roll.*avg|roll.*avg.*7_snapshot|7_snapshot.*avg/i;
 
 function header(name) {
+  if (name === "window_price_change_pct") return "Price change (%)";
   const average = ROLLING.test(name) && /price|volume/i.exec(name);
   if (average) return `7-snapshot average ${average[0].toLowerCase()}`;
   const words = String(name)

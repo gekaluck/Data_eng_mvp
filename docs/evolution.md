@@ -614,3 +614,15 @@ The first time the data stopped with me, and the second time it didn't (D081).
 The public demo went too far in the safe direction. It only showed saved examples, so a visitor would
 never know there was a Market page or that Ask existed. I decided to show the whole tool from saved
 copies, with recorded answers in Ask, and leave live questions for later (D084).
+
+The next test was a simple question about the five biggest price drops in 60 days.
+The chart answered it, but the sentence just counted the rows. I added a comparison
+that checks the prices first (D086). I also changed what visitors see on About.
+Moving a 45-day window forward by one day changes the rank count from seven to six.
+Readers can check that for themselves in Explore, then choose whether to look at
+data coverage (D087).
+
+Showing the project to family and showing it to another engineer call for
+different introductions. The saved demo now has two links. One starts with
+market questions. The other also shows the SQL, how the data got there and
+which dates the charts cover. Both read the same four files (D089).

@@ -121,8 +121,10 @@ def describe_row(columns: Sequence[str], row: Sequence[Any]) -> str:
 # --- several rows ----------------------------------------------------------------------
 
 
-def describe_rows(records: list[Record]) -> str | None:
+def describe_rows(records: list[Record], dates: tuple[date, date] | None) -> str | None:
     """Return the first sentence that fits the columns, or None."""
+    if dates and "window_price_change_pct" in records[0]:
+        return _window_changes(records, *dates)
     return (
         _daily_prices(records) or _market_cap_ranks(records) or _rank_changes(records)
     )
@@ -154,6 +156,43 @@ def _whole(value: Any) -> int | None:
         int(amount)
         if amount is not None and amount == amount.to_integral_value()
         else None
+    )
+
+
+def _window_changes(records: list[Record], first: date, last: date) -> str | None:
+    """Compare endpoint returns for a shared period, never the whole market."""
+    required = {"start_price_usd", "end_price_usd", "window_price_change_pct"}
+    if not required <= records[0].keys() or not (names := _names(records)):
+        return None
+    changes = []
+    for row in records:
+        start, end = number(row["start_price_usd"]), number(row["end_price_usd"])
+        change = number(row["window_price_change_pct"])
+        if start is None or end is None or start <= 0 or end <= 0 or change is None:
+            return None
+        calculated = (end - start) * 100 / start
+        if calculated * change <= 0 or abs(calculated - change) > Decimal("1e-6"):
+            return None
+        if "observed_days" in row:
+            days = _whole(row["observed_days"])
+            if days is None or not 2 <= days <= (last - first).days + 1:
+                return None
+        changes.append(change)
+
+    if max(changes) < 0:
+        verb, noun = "fell", "drop"
+    elif min(changes) > 0:
+        verb, noun = "rose", "gain"
+    else:
+        return None
+    largest, smallest = max(changes, key=abs), min(changes, key=abs)
+    if changes.count(largest) > 1 or changes.count(smallest) > 1:
+        return None
+    subject = "both coins" if len(names) == 2 else f"all {len(names)} coins"
+    return (
+        f"From {first} to {last}, {subject} shown {verb}. "
+        f"{names[changes.index(largest)]} had the largest {noun} ({percent(largest, signed=True)}) "
+        f"and {names[changes.index(smallest)]} the smallest ({percent(smallest, signed=True)})."
     )
 
 

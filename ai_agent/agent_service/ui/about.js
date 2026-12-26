@@ -5,7 +5,8 @@ import { coverageFacts } from "./about-facts.js";
 import { el, fetchJson } from "./dom.js";
 import { dateRange, longDate, shortDate } from "./format.js";
 
-const figures = document.querySelector("#about .about-figures");
+const details = document.querySelector("#about .coverage-details");
+const figures = details.querySelector(".about-figures");
 
 function tile(label, value, note) {
   const box = el("div", "metric");
@@ -14,8 +15,8 @@ function tile(label, value, note) {
 }
 
 let loaded = false;
-export async function showAbout() {
-  if (loaded) return;
+details.addEventListener("toggle", async () => {
+  if (!details.open || loaded) return;
   loaded = true;
   figures.replaceChildren(el("p", "figures-note", "Loading live figures…"));
   try {
@@ -32,7 +33,7 @@ export async function showAbout() {
         facts.gap ? dateRange(facts.gap.start, facts.gap.end) : "Every day has data")
     );
   } catch (error) {
-    loaded = false; // try again on the next visit
+    loaded = false; // try again when the reader reopens the figures
     figures.replaceChildren(el("p", "figures-note", `Live figures are unavailable. ${error.message}`));
   }
-}
+});

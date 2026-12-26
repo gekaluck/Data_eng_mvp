@@ -1,7 +1,8 @@
 # The Journey of This Project
 
-It began in February 2026 as a way to learn Airflow. By December it was a data platform with
-an AI agent and a web interface on top. Very little of that was in the first plan.
+I started this project in February 2026 to learn how to build a data platform from end to end.
+By December I could ask a question in plain English and trace the answer back to the market
+data behind it.
 
 This is the short version, meant to be read in one sitting. [`evolution.md`](evolution.md)
 is the longer working journal, and [`project-assessment.md`](project-assessment.md) judges
