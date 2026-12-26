@@ -11,10 +11,9 @@ from ai_agent.public_demo import (
     UI,
     build,
     validate_examples,
-    validate_market,
     validate_recordings,
 )
-from ai_agent.public_snapshot import QUESTIONS, market_snapshot, record_answer
+from ai_agent.public_snapshot import QUESTIONS, record_answer
 
 
 def test_static_archive_is_self_contained(tmp_path):
@@ -28,7 +27,6 @@ def test_static_archive_is_self_contained(tmp_path):
             if path.suffix in (".svg", ".txt")
         }
         assert names - coins == {
-            "market-snapshot.json",
             "ask-recordings.json",
             "public-ask.js",
             "live-ask.js",
@@ -83,10 +81,15 @@ def test_static_archive_is_self_contained(tmp_path):
         )
         scripts = "\n".join(bundle.read(n).decode() for n in names if n.endswith(".js"))
         assert set(re.findall(r'from "\./([^"]+)"', scripts)) <= names
+        # The Market page reads the service, never a packed copy that goes stale.
+        source = bundle.read("market-source.js").decode()
+        assert re.findall(r"fetchJson\(`([^?`]+)", source) == [
+            "v1/views/market",
+            "v1/views/coin",
+        ]
         assert set(re.findall(r'fetchJson\("([^"]+)"', scripts)) == {
             "demo-prices.json",
             "demo-recordings.json",
-            "market-snapshot.json",
             "ask-recordings.json",
             "v1/data",
         }
@@ -167,30 +170,6 @@ def public_file(name):
     return json.loads((PUBLIC / name).read_text(encoding="utf-8"))
 
 
-def test_the_market_copy_agrees_with_itself():
-    market = public_file("market-snapshot.json")
-    place = {name: i for i, name in enumerate(market["latest"]["columns"])}
-    for row in market["latest"]["rows"]:
-        # The last point of each price chart is the price on the page.
-        day, price, _ = market["coins"][row[place["coin_id"]]][-1]
-        assert (day, price) == (market["anchor_date"], row[place["price_usd"]])
-
-
-@pytest.mark.parametrize("change", ["metadata", "new_window", "coin", "nested"])
-def test_reject_an_unreviewed_market_copy(change):
-    market = public_file("market-snapshot.json")
-    if change == "metadata":
-        market["request_id"] = "private"
-    elif change == "new_window":
-        market["windows"]["7"] = market["windows"]["14"]
-    elif change == "coin":
-        market["coins"]["other"] = market["coins"]["bitcoin"]
-    else:
-        market["coins"]["bitcoin"][0][1] = {"trace": "private"}
-    with pytest.raises(ValueError, match="Review"):
-        validate_market(market)
-
-
 @pytest.mark.parametrize("change", ["metadata", "question", "nested", "no_answer"])
 def test_reject_an_unreviewed_answer(change):
     saved = public_file("ask-recordings.json")
@@ -204,34 +183,6 @@ def test_reject_an_unreviewed_answer(change):
         saved["caps"]["data"]["answer"] = None
     with pytest.raises(ValueError, match="Review"):
         validate_recordings(saved)
-
-
-def test_capture_keeps_identifiers_out_and_stops_if_the_day_changes():
-    table = {"columns": ["coin_id"], "rows": [["bitcoin"]]}
-    trend = {
-        "columns": ["snapshot_date", "symbol", "price_usd", "wkly_roll_avg_price"],
-        "rows": [["2026-12-24", "BTC", 1.0, 2.0]],
-    }
-
-    def read(path, day="2026-12-24"):
-        if "/coin?" in path:
-            return {"trend": trend, "request_id": "private"}
-        return {
-            "anchor_date": day,
-            "latest": table,
-            "window_start": day,
-            "change": None,
-            "market_trend": None,
-            "request_id": "private",
-        }
-
-    saved = market_snapshot(read)
-    assert "private" not in json.dumps(saved)
-    assert saved["coins"] == {"bitcoin": [["2026-12-24", 1.0, 2.0]]}
-    with pytest.raises(ValueError, match="changed"):
-        market_snapshot(
-            lambda path: read(path, "2026-12-25" if "=180" in path else "2026-12-24")
-        )
 
 
 def test_a_refusal_is_not_recorded_as_an_answer():

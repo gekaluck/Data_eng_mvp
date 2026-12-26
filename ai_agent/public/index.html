@@ -149,7 +149,7 @@
         <div class="filters">
           <div>
             <h2>Data health</h2>
-            <p class="view-status">Coverage of the saved Market charts. Each chart follows the coins in the latest snapshot.</p>
+            <p class="view-status">Coverage of the current Market charts. Each chart follows the coins in the latest snapshot.</p>
           </div>
         </div>
         <div class="panels">
@@ -161,7 +161,7 @@
             <h2>From CoinCap to a chart</h2>
             <p>A scheduled job saves one daily CoinCap snapshot to S3. Airflow picks up new files and Spark cleans the prices and trading volumes.</p>
             <p>Spark and dbt build the same analysis tables independently. Tests compare their results before the app reads them through Trino.</p>
-            <p>This demo reads a saved copy. The counts above describe the included market trends. Individual coins can have shorter histories.</p>
+            <p>This site reads the newest upload of those tables. The counts above describe its market trends. Individual coins can have shorter histories.</p>
           </section>
         </div>
       </section>

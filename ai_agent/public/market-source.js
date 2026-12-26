@@ -1,28 +1,11 @@
-// The Market page's data in the public demo: one saved copy, with every period cut from it.
-// The local app has its own file with this name, which asks the live service (D084).
+// Where the public Market page gets its data: the hosted service, which reads the newest Gold
+// upload (D090). The local app has its own file with this name.
 import { fetchJson } from "./dom.js";
-import { periodStart } from "./market-data.js";
 
-let saved = null;
+export const loadMarket = (days) => fetchJson(`v1/views/market?window=${days}`);
 
-function snapshot() {
-  saved ??= fetchJson("market-snapshot.json").catch((error) => {
-    saved = null; // so Try again asks again
-    throw error;
-  });
-  return saved;
-}
+export const loadCoin = (id, days) =>
+  fetchJson(`v1/views/coin?coin=${encodeURIComponent(id)}&window=${days}`);
 
-export async function loadMarket(days) {
-  const { anchor_date, latest, windows } = await snapshot();
-  return { window_days: days, anchor_date, latest, ...windows[days] };
-}
-
-export async function loadCoin(id, days) {
-  const { anchor_date, coin_columns, coins } = await snapshot();
-  const start = periodStart(anchor_date, days);
-  return { trend: { columns: coin_columns, rows: coins[id].filter(([day]) => day >= start) } };
-}
-
-// Commentary is written on request by the live service, so this page has none.
+// Commentary is written on request by the local app, so this page has none.
 export const commentary = { renderLatest() {}, renderWindow() {} };

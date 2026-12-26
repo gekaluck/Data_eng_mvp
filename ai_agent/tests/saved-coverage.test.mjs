@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { periodCoverage } from "../public/coverage.js";
 
 test("saved coverage uses distinct dates rather than chart order or the requested length", () => {
@@ -14,18 +13,4 @@ test("saved coverage uses distinct dates rather than chart order or the requeste
   assert.equal(coverage.count, 2);
   assert.equal(coverage.first, "2026-12-02");
   assert.equal(coverage.days, 14);
-});
-
-test("every trend in the saved demo reports dates within its window", () => {
-  const file = new URL("../public/market-snapshot.json", import.meta.url);
-  const { anchor_date, windows } = JSON.parse(readFileSync(file));
-  for (const days of [14, 60, 180]) {
-    const window = windows[days];
-    const coverage = periodCoverage({ ...window, anchor_date, window_days: days });
-    assert.ok(coverage.count > 0 && coverage.count <= days);
-    const index = window.market_trend.columns.indexOf("snapshot_date");
-    for (const row of window.market_trend.rows) {
-      assert.ok(row[index] >= window.window_start && row[index] <= anchor_date);
-    }
-  }
 });
