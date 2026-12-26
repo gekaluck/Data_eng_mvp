@@ -1491,3 +1491,12 @@ focus before the step changes and move it to Next when its control disappears.
 On the public tour at 320 × 640 the card also covered the missing-volume dash it
 described. Shortening the explanation exposed the mark. Test the actual keyboard
 transition and the chart underneath the card.
+
+## I61 — The third saved Ask table showed only its heading on phones
+
+**2026-12-26** · Fixed. At 390 px, the rank headings inherited the answer's
+permission to wrap anywhere. One heading broke into single letters, making the
+sticky header 386 px tall inside a 352 px scroll area. Keep words together,
+group coin names with tickers and show the shared ranking date in a caption.
+Check the height of the header and visibility of the first row on phones.
+A page can fit the screen while its table hides every row.
