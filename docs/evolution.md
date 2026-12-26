@@ -626,3 +626,13 @@ Showing the project to family and showing it to another engineer call for
 different introductions. The saved demo now has two links. One starts with
 market questions. The other also shows the SQL, how the data got there and
 which dates the charts cover. Both read the same four files (D089).
+
+Two links still left out the main thing. A friend opening the site could read four answers but not ask
+a fifth question, and nothing on the page showed that Ask was real. I had kept it local to protect a few
+dollars of model credit from visitors who mostly didn't exist. A monthly cap does that job. The export I
+had been uploading to S3 since D062 finally got its reader, so the site answers from the newest upload
+even when my computer is off, and says how old the data is (D090).
+
+I also took out the one-day example. It was a good lesson about date windows and a poor introduction to
+the project. About now tells what happened: I started this to practice, I stopped for three months, and
+the gap in the data is where I learned the most.

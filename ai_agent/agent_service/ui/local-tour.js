@@ -38,11 +38,11 @@ const steps = (openView) => [
   },
   {
     kicker: "About", icon: "story",
-    title: "Why dates matter", next: "Next: Data health",
+    title: "How it started", next: "Next: Data health",
     enter: () => openView("about"),
     find: () => ({
-      node: visible("#about .story-example"),
-      text: "Move both dates by a day and the answer changes. Want to check which dates have data?",
+      node: visible("#about .story-text"),
+      text: "This is the short story of the project and why the data has a gap. Want to check which dates have data?",
     }),
   },
 ];

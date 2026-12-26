@@ -179,18 +179,36 @@ def _window_changes(records: list[Record], first: date, last: date) -> str | Non
                 return None
         changes.append(change)
 
-    if max(changes) < 0:
+    if len(names) == 1:
+        row, change = records[0], changes[0]
+        return (
+            f"{names[0]} {'rose' if change > 0 else 'fell'} "
+            f"from {usd(number(row['start_price_usd']))} on {first} "
+            f"to {usd(number(row['end_price_usd']))} on {last} "
+            f"({percent(change, signed=True)})."
+        )
+    period = f"From {first} to {last}"
+    best, worst = max(changes), min(changes)
+    if worst < 0 < best:
+        up, down = names[changes.index(best)], names[changes.index(worst)]
+        if len(names) == 2:
+            return f"{period}, {up} rose {percent(best)} and {down} fell {percent(-worst)}."
+        if changes.count(best) > 1 or changes.count(worst) > 1:
+            return None
+        return (
+            f"{period}, {up} had the largest gain ({percent(best, signed=True)}) "
+            f"and {down} the largest drop ({percent(worst, signed=True)})."
+        )
+    if best < 0:
         verb, noun = "fell", "drop"
-    elif min(changes) > 0:
-        verb, noun = "rose", "gain"
     else:
-        return None
+        verb, noun = "rose", "gain"
     largest, smallest = max(changes, key=abs), min(changes, key=abs)
     if changes.count(largest) > 1 or changes.count(smallest) > 1:
         return None
     subject = "both coins" if len(names) == 2 else f"all {len(names)} coins"
     return (
-        f"From {first} to {last}, {subject} shown {verb}. "
+        f"{period}, {subject} shown {verb}. "
         f"{names[changes.index(largest)]} had the largest {noun} ({percent(largest, signed=True)}) "
         f"and {names[changes.index(smallest)]} the smallest ({percent(smallest, signed=True)})."
     )
@@ -258,8 +276,13 @@ def _daily_prices(records: list[Record]) -> str | None:
         high, low = max(prices, key=prices.get), min(prices, key=prices.get)
         if prices[high] == prices[low]:
             return text
+        # A query may return only some dates, often just the two ends of a period.
+        if len(prices) == 2:
+            return text
+        every_day = (last - first).days + 1 == len(prices)
+        opening = "The" if every_day else f"Of the {len(prices)} dates shown, the"
         return (
-            f"{text} The highest was {usd(prices[high])} on {high} "
+            f"{text} {opening} highest was {usd(prices[high])} on {high} "
             f"and the lowest was {usd(prices[low])} on {low}."
         )
     return text + _daily_moves(changes, len(prices))

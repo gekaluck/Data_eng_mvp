@@ -12,7 +12,7 @@ from ai_agent.mcp_server.budget import (
 from ai_agent.mcp_server.query_executor import QueryExecutionStats
 
 MAX_QUESTION_CHARS = 4_000
-PROMPT_VERSION = "agent-loop-v10"
+PROMPT_VERSION = "agent-loop-v11"
 FAST_MODEL_ID = "claude-sonnet-5-5"
 THOROUGH_MODEL_ID = "claude-opus-5"
 
@@ -93,6 +93,9 @@ class AgentResponse(AgentModel):
     confidence: tuple[str, ...] = ()
     # Set only when the refusal came from an outage, not from a decision about the question.
     service_failure: ServiceFailure | None = None
+    # True only when PLAN judged the question unanswerable from Gold, or the dates it names
+    # have no data, so the reason is written for the reader. Every other refusal is a failed attempt.
+    declined: bool = False
     profile: BudgetProfile
     request_id: str
     model_id: str
@@ -111,7 +114,25 @@ class AgentResponse(AgentModel):
             raise ValueError("Exactly one of answer or refusal_reason must be present.")
         if self.service_failure is not None and self.answer is not None:
             raise ValueError("An answered reply cannot carry a service failure.")
+        if self.declined and self.answer is not None:
+            raise ValueError("An answered reply cannot be marked declined.")
         return self
+
+
+# Everything an answer shows. Request and model identifiers never reach the public site.
+ANSWER_FIELDS = (
+    "answer",
+    "sql",
+    "result_columns",
+    "result_rows",
+    "result_view",
+    "result_truncated",
+    "result_stats",
+    "tables_used",
+    "caveats",
+    "confidence",
+    "profile",
+)
 
 
 class PlanDecision(AgentModel):

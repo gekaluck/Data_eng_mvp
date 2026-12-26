@@ -7,9 +7,9 @@ Compose. Only the daily collection runs in the cloud, so a switched-off laptop d
 I started it in February 2026 to learn Airflow. [How it grew from there](docs/journey.md).
 
 **Market Trace** is the project's interface: ask about crypto prices in plain English, then check the
-answer against the rows and SQL. A [standalone demo](docs/runbook.md#preview-and-package-the-public-demo)
-shows Explore, Market, Ask and About on a saved copy of the data, with four recorded Ask answers. It
-needs only Python to build and serve locally.
+answer against the rows and SQL. A [public version](docs/runbook.md#preview-and-package-the-public-site)
+shows recorded answers and takes new questions. It reads the newest copy of the Gold tables from S3, so
+it works while my computer is off.
 
 ![A question about falling prices, answered with a sentence, a bar chart and a table](docs/images/ask.png)
 
@@ -52,6 +52,7 @@ flowchart TB
         APP["Agent and web interface"]
     end
 
+    SITE["Public site on Vercel<br/>DuckDB, same agent"]
     CLAUDE["Claude API"]
 
     API --> CAPTURE --> S3
@@ -62,6 +63,9 @@ flowchart TB
     TRINO --> MCP --> APP
     TRINO --> SUPERSET
     APP <--> CLAUDE
+    GOLD -->|daily export| S3
+    S3 -->|newest export| SITE
+    SITE <--> CLAUDE
 ```
 
 | Layer | Format | Built by | What it holds |

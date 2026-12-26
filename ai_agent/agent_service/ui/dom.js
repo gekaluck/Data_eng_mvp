@@ -44,7 +44,8 @@ export function records(table) {
 }
 
 export async function fetchJson(url) {
-  const response = await fetch(url, { cache: "no-store" });
+  const response = await fetch(url, { cache: "no-store" })
+    .catch(() => { throw new Error("The service can’t be reached."); });
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     throw new Error(payload?.detail || `The service returned HTTP ${response.status}.`);

@@ -166,6 +166,7 @@ class AgentLoop:
                         request_id,
                         plan.reason,
                         confidence=confidence,
+                        declined=True,
                     )
                 confidence.extend(
                     ("question_classified_answerable", "tables_allowed_by_catalog")
@@ -836,7 +837,7 @@ class AgentLoop:
 
     @staticmethod
     def _can_redraft(exc: ToolCallError, attempt: int, maximum: int) -> bool:
-        if attempt >= maximum or exc.code == "BUDGET_EXCEEDED":
+        if attempt >= maximum or exc.code in ("BUDGET_EXCEEDED", "NO_DATA"):
             return False
         return exc.code != "ENGINE_ERROR" or exc.retryable
 
@@ -868,10 +869,13 @@ class AgentLoop:
         sql: str | None,
         confidence: list[str],
     ) -> AgentResponse:
+        # The hosted tools word this one for the reader: the dates asked about have no data.
+        no_data = exc.code == "NO_DATA"
         return self._refusal(
             request,
             request_id,
-            self._tool_feedback("MCP", exc),
+            exc.message if no_data else self._tool_feedback("MCP", exc),
+            declined=no_data,
             sql=sql,
             confidence=confidence,
             service_failure=MCP_UNREACHABLE if exc.unreachable else None,
@@ -889,9 +893,11 @@ class AgentLoop:
         caveats: list[str] | None = None,
         confidence: list[str] | None = None,
         service_failure: ServiceFailure | None = None,
+        declined: bool = False,
     ) -> AgentResponse:
         return AgentResponse(
             refusal_reason=reason,
+            declined=declined,
             sql=sql,
             tables_used=tables_used,
             **_result_evidence(result),

@@ -828,80 +828,122 @@ MCP `ENGINE_ERROR`, check the MCP process, Trino health, and `AI_MCP_URL`. Treat
 `BUDGET_EXCEEDED`, deadline exhaustion, column-shape mismatch, or critic failure as evidence
 to inspect—not as reasons to bypass the guardrail or raise limits for one question.
 
-### Preview and package the public demo
+### Preview and package the public site
 
-From the repository root, use Python 3.11+ and a browser. No stack, API
-keys, DuckDB installation or new data capture is needed.
+From the repository root. The preview needs the Python packages and a copy of one Gold
+export: the folder with `latest.json` and `runs/<stamp>/`.
 
 ```powershell
-python -m ai_agent.public_demo
-python -m http.server 8020 --bind 127.0.0.1 --directory ai_agent/runtime/public-demo
+.\.venv\Scripts\python.exe -m pip install -r ai_agent/requirements-hosted.txt
+.\.venv\Scripts\python.exe -m ai_agent.hosted.preview --gold ai_agent/runtime/local/gold-export --fake-answers
 ```
 
-Open [the preview](http://127.0.0.1:8020/) and stop the foreground server
-with Ctrl+C. Links from this preview work only on your computer. For a blank
-page, check that you opened the HTTP URL and that the host serves JavaScript
-modules and all four JSON files from the same directory as `index.html`. If the page
-shows a system font, check that the host serves `fonts/archivo-latin.woff2` and
-that the page's security policy still has `font-src 'self'`.
-If the build reports unexpected files, inspect the output folder first.
-The builder refuses to mix other files into a directory intended for publication.
+Open [the preview](http://127.0.0.1:8020/) and stop it with Ctrl+C. With `--fake-answers`
+nothing reaches the model: a question containing `refuse`, `fail`, `down` or `limit` shows
+that state, and any other question shows a recorded answer. Without it, **each question is
+a paid model call** (about $0.03).
 
-**Before publishing**, review the questions, answers, SQL and rows in the four
-bundled JSON files and confirm display rights for the included CoinCap
-snapshots. The Market copy holds up to 180 days of prices for 20 coins. Visitors can download the files. The field checks cannot catch
-private text inside an otherwise valid answer. Use only the contents of
-`ai_agent/runtime/public-demo.zip` at the chosen static site path. Keep the
-parent runtime directory, credentials, captures and local app private.
-The build does not deploy anything.
-
-### Choose the saved demo view
-
-- The root URL opens the everyday view. Add `?view=technical` before the hash
-  for SQL, pipeline details and Data health. For example, open
-  [saved coverage](http://127.0.0.1:8020/?view=technical#health).
-- **Copy example link** preserves the view and selected example. Test a direct
-  link in a fresh tab. Both views should show the same answer and dates.
-- The link controls presentation only. Both serve the same downloadable JSON.
-  While display rights are pending, keep access owner-only. For Vercel use a
-  dedicated project with Vercel Authentication set to **All Deployments** before
-  uploading any saved files. Check the project protection setting after deployment.
-  Keep access exceptions and shareable bypass links disabled.
-- Only upload the reviewed static directory. Avoid linking the repository or
-  uploading the runtime parent, local server, traces, or environment files.
-
-Test the example links on the host, especially `#demo?example=count22`
-(six unchanged) and Dec 21 (seven). Sharing needs HTTPS or localhost for
-clipboard access. The address bar also carries the selected example.
-The daily pipeline never updates a published page. To refresh the charts,
-follow the next section, review the changes, rebuild and publish separately.
-
-### Refresh the public Market copy or the recorded Ask answers
-
-Start the local app with its data stack running. Both commands use port 8010 unless you add `--port`.
+Package the site:
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_agent.public_snapshot market
+.\.venv\Scripts\python.exe -m ai_agent.public_demo
 ```
 
-This reads fixed views, takes about 20 seconds and is free. If it says the data changed during the
-capture, the pipeline finished a new day midway. Run it again.
+This writes `ai_agent/runtime/public-site`: static files in `public/`, and `app.py` with only
+the modules the service needs. It deploys nothing. If it reports unexpected files, look at
+what is in the folder first. An `.env` file there would be deployed, so it stops the build.
+
+**Before publishing**, review the questions, answers, SQL and rows in the three bundled JSON
+files. Visitors can download them. The field checks can't catch private text inside an
+otherwise valid answer. Market and live Ask show current CoinCap data, so confirm display
+rights before opening the site.
+
+### Choose the everyday or technical view
+
+- The root URL opens the everyday view. Add `?view=technical` before the hash for SQL,
+  pipeline details and Data health. For example, open
+  [data coverage](http://127.0.0.1:8020/?view=technical#health).
+- **Copy example link** in Explore keeps the view and the selected example. Clipboard access
+  needs HTTPS or localhost.
+- The link only changes what is shown. Both views get the same files.
+
+### Set up the hosted site
+
+Do these once, in this order. Menu names on these sites change, so go by the setting.
+
+1. **Keep it private.** In the Vercel project, open **Settings > Deployment Protection** and set
+   Vercel Authentication to **All Deployments**. Leave exceptions and shareable links off until
+   you decide to open the site.
+2. **Model key.** In the [Claude Console](https://platform.claude.com/), create a workspace for the
+   site and set its monthly spend limit to **$5**. Create an API key **in that workspace**. This limit
+   is the only hard ceiling on the bill.
+3. **S3 key.** In AWS IAM, create a user without console access. Give it only this inline policy,
+   then create an access key:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Action": "s3:GetObject",
+         "Resource": "arn:aws:s3:::<bucket>/gold-export/*"
+       }
+     ]
+   }
+   ```
+
+4. **Settings.** In **Settings > Environment Variables**, add `ANTHROPIC_API_KEY`, `GOLD_S3_BUCKET`,
+   `GOLD_S3_REGION`, `GOLD_S3_KEY_ID` and `GOLD_S3_SECRET`. Mark the two keys and the secret as
+   sensitive. A change applies from the next deployment.
+5. **Rate limit.** In **Firewall**, add a rule: if the request path equals `/v1/questions` and the
+   method equals `POST`, then rate limit to **10 requests per 600 seconds**, counted by IP address,
+   and answer with 429. Publish the rule.
+6. **Deploy** only the packaged folder. Don't connect the repository. This makes a production
+   deployment, so set the variables above for Production. The first run asks which project to use.
+
+   ```powershell
+   npx vercel deploy --prod --cwd ai_agent/runtime/public-site
+   ```
+
+Then check that Ask shows a data date, Market loads and one real question gets an answer.
+
+**First checks by symptom:**
+
+- **The data date is old.** The site rechecks S3 at most every 10 minutes. After that, the date
+  is the newest upload. Start the PC with Docker Desktop and wait for the hourly pipeline run. If
+  the pipeline is current but the upload isn't, see
+  [Set up, check or republish the Gold export](#set-up-check-or-republish-the-gold-export-d062).
+- **"Live questions aren't available right now."** Open the Vercel logs and find the line starting
+  `question outcome=unavailable`. `failed=service:GoldUnavailable` means S3 couldn't be read: check
+  the four `GOLD_S3_` settings and the policy's `gold-export/*` suffix. `service:ValueError` means the
+  model key is missing or blank. Another value names the step where the model service failed: a wrong
+  key, an outage or the spend limit.
+- **The spend limit is reached.** Live Ask says it isn't available until the month ends or you raise
+  the limit. Recorded answers, Explore and Market keep working.
+- **Market shows an error with Try again.** Same S3 checks as above. If `/v1/data` works and only
+  Market fails, look for `query tool=` lines with an error code.
+- **Every question fails but Market works.** Look at `failed=` in the log. The log never holds the
+  question or the SQL, so repeat the question in the local preview to see them.
+
+### Record the starter answers on Ask again
+
+Start the local app with its data stack running. It uses port 8010 unless you add `--port`.
 
 ```powershell
-.\.venv\Scripts\python.exe -m ai_agent.public_snapshot ask
+.\.venv\Scripts\python.exe -m ai_agent.public_snapshot
 ```
 
 This sends **four paid questions**. Add `--only caps` (or `bitcoin`, `ranks`, `solana`) to record one.
 A refusal is never saved. Read each answer before committing, and don't edit its wording. The
-questions must match the starter questions in `ui/index.html`; a test compares them.
-
-Refresh both on the same day, so Market and Ask agree, then rebuild.
+questions must match the starter questions in `ui/index.html`; a test compares them. Then package the
+site again.
 
 ### Change or retest the guided tour
 
 The invitation appears once per browser. To see it again, open a private window, or
 delete `market-trace.tour.local.v1` (local app) or `market-trace.tour.public.v1`
-(public demo) in the browser's storage tools. The **Tour** button always works.
+(public site) in the browser's storage tools. The **Tour** button always works.
 
 The local tour ends on About after four steps. Choose **Explore Data health** there
 to add the calendar and row counts. Check that the right arrow advances to row
@@ -1038,7 +1080,7 @@ First checks:
   Check `docker compose ps trino`.
 - **HTTP 422**: the window wasn't 1, 14, 60 or 180, or the coin id wasn't a lowercase
   CoinCap id. The page only sends valid values, so this means a hand-typed URL.
-- **"Data through" is older than expected**: the views read whatever Gold has. Check
+- **"Data as of" is older than expected**: the views read whatever Gold has. Check
   ingestion and the orchestrator, not the UI.
 - **A shaded span or "19 of 20 coins"**: real gaps in the data (D032, D052). This is not
   a rendering bug. 2026-10-11 and 2026-12-03 were rebuilt from CoinCap history (D054,

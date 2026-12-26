@@ -3339,3 +3339,60 @@ shared link unpredictable. Keep one static package and let the link choose the
 presentation. Anyone with access can inspect the four JSON files. The host
 controls access to the entire package. Revisit if different audiences need
 different permissions or live questions.
+
+---
+
+## D090 — Live questions on the hosted site, read from S3
+
+**2026-12-26** · Supersedes the "no live calls" rule in D078 and D084, and the saved Market copy in
+D084. Carries out the S3 plan in D062. Extends D089.
+
+Ask is the main feature, and the hosted site could only replay it. Anyone with the link can now ask
+a question. Recorded answers come first, and the box opens when a visitor chooses to try it.
+
+| Approach | Trade-off |
+|---|---|
+| **Run Ask inside the Vercel site, reading Gold from S3 (picked)** | Works with the PC off and adds no hosting cost. Needs a second query engine and proof that it agrees with Trino |
+| Tunnel from the site to the PC | Least new code. Fails whenever the PC is off and opens a path into it |
+| Rent a server for the whole stack | Closest to local. About €21 a month plus upkeep |
+
+- **One agent, two engines.** The hosted service uses the same `AgentLoop`, prompts, SQL validator,
+  allow-list and answer checks. Only the tools differ: DuckDB in memory instead of the MCP server and
+  Trino. The model still writes Trino SQL, which is validated first and then translated.
+- **Checked against Trino.** 271 saved queries ran on both engines over the same data. 269 returned the
+  same rows and both engines rejected the other two. A separate probe of functions the saved queries
+  don't use found quiet differences, which were fixed or listed in the
+  [comparison](superpowers/plans/2026-12-26-engine-comparison.md).
+- **Freshness is stated, not promised.** Ask and Market show "Data as of" with the date of the newest
+  upload. The PC uploads it, so a week with the PC off means week-old data.
+- **Simple limits.** A $5 monthly cap on a separate model workspace is the hard ceiling, about 170
+  questions. A firewall rule allows 10 questions per address in 10 minutes. Questions are Fast only and
+  up to 300 characters. No accounts or sessions, because the site isn't promoted.
+- **Little is logged.** Each question logs its outcome, time and token counts, never its text or SQL.
+- **The one-day example is gone.** The "One day makes a difference" panel and its Explore example
+  (D087) explained a detail before a visitor knew what the project was. About now tells how the project
+  started and why the data has a gap.
+
+**Alternatives considered**: an access code for Ask, which adds a step for the few people who visit;
+keeping live Ask local and only recording more answers, which still doesn't show that it works.
+
+**Revisit if**: the site is promoted, the cap is reached often, or a hosted answer differs from the local
+one for the same data and SQL.
+
+## D091 — Say when a date has no data, and compare the ends of a period
+
+**2026-12-26** · Extends D085 and D090 for `agent-loop-v11` (I63).
+
+- **Dates without data get an explanation.** On the hosted site, when a query returns nothing and names
+  dates Gold has no rows for, Ask says so and gives the nearest days with data. Code reads the dates
+  from the SQL, so the model can't get them wrong. It also skips the second paid draft, which couldn't
+  have found the day either. An empty result on a covered date still goes back to the agent.
+- **A change over a period compares its two ends.** The draft prompt now says so, with 7 days for a week
+  and 30 for "lately", and names the columns the summary sentence can read.
+- **Mixed directions get a sentence.** One coin rising while another falls used to give only a row count.
+
+**Alternatives considered**: a larger Fast query budget, which pays for another attempt that finds the
+same gap; doing the same for local Ask, whose tools would need another Trino query for each empty result.
+
+**Revisit if**: people mean something else by "lately", or the evaluation set scores lower on v11.
+The evaluation set has not been run on v11 yet.

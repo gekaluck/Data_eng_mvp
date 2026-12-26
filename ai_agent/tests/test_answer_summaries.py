@@ -135,7 +135,21 @@ def test_window_gains_and_mixed_results():
         "A had the largest gain (+25%) and B the smallest (+20%)."
     )
     mixed = (first, (*second[:6], 80, -20))
-    assert verified_summary(WINDOW_COLUMNS, mixed, False) == "The table shows 2 rows."
+    assert verified_summary(WINDOW_COLUMNS, mixed, False) == (
+        "From 2026-12-01 to 2026-12-24, A rose 25% and B fell 20%."
+    )
+    third = ("C", "CCC", "2026-12-01", DAY, 24, 100, 90, -10)
+    assert verified_summary(WINDOW_COLUMNS, (third, *mixed), False) == (
+        "From 2026-12-01 to 2026-12-24, A had the largest gain (+25%) "
+        "and B the largest drop (-20%)."
+    )
+
+
+def test_one_coin_over_a_window_reads_as_a_sentence():
+    row = ("Chainlink", "LINK", "2026-12-17", DAY, 8, 20, 19, -5)
+    assert verified_summary(WINDOW_COLUMNS, (row,), False) == (
+        "Chainlink fell from $20.00 on 2026-12-17 to $19.00 on 2026-12-24 (-5%)."
+    )
 
 
 def test_daily_prices_state_the_endpoints_counts_and_largest_moves():
@@ -155,6 +169,19 @@ def test_a_missing_daily_change_is_counted_and_never_treated_as_flat():
         "The price rose from $46,273.46 on 2026-12-11 to $46,839.06 on 2026-12-14 (+1.22%). "
         "It fell on 3 days. The largest daily move was -4.13% on 2026-12-11. "
         "Daily change is missing for 1 of the 4 dates."
+    )
+
+
+def test_highest_and_lowest_are_not_claimed_for_dates_the_table_leaves_out():
+    columns, rows = PRICE_COLUMNS[:2], tuple(row[:2] for row in PRICES)
+    ends = (
+        "The price rose from $46,273.46 on 2026-12-11 to $46,974.91 on 2026-12-24 (+1.52%)."
+    )
+    assert verified_summary(columns, (rows[0], rows[-1]), False) == ends
+    without_the_13th = rows[:2] + rows[3:]
+    assert verified_summary(columns, without_the_13th, False) == (
+        f"{ends} Of the 13 dates shown, the highest was $48,056.60 on 2026-12-12 "
+        "and the lowest was $43,978.06 on 2026-12-16."
     )
 
 
