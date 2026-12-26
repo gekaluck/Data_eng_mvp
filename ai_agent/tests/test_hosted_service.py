@@ -121,6 +121,13 @@ def test_a_model_outage_says_live_questions_are_unavailable(store):
     assert reply.json() == {"outcome": "unavailable", "message": UNAVAILABLE}
 
 
+def test_a_bug_on_one_question_does_not_say_the_feature_is_down(store):
+    outage = ServiceFailure(service="agent", message=SECRET, retryable=False)
+    provider = FakeProvider(plan=[ProviderError(SECRET, outage=outage)])
+    reply = ask(store, provider)
+    assert reply.json() == {"outcome": "failed", "message": FAILED}
+
+
 def test_missing_data_or_model_key_says_unavailable(store):
     def no_key():
         raise ValueError(SECRET)

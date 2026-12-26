@@ -264,7 +264,7 @@ call moved from local Airflow to the cloud.
     MCP. `duckdb_engine.py` takes SQL the existing validator has passed, translates it from Trino to
     DuckDB and runs it with time, memory and thread limits.
   - `service.py` exposes four routes: ask, the data date, Market and one coin. It uses the Fast profile
-    only, accepts questions from its own pages, and never returns or logs raw errors, SQL or question text.
+    only, accepts questions from its own pages, never returns raw errors, and never logs SQL or question text.
 - [The packager](../ai_agent/public_demo.py) copies fixed lists of static files and service modules into
   one folder for Vercel. [The preview](../ai_agent/hosted/preview.py) runs the same site locally.
 - Both pages offer a **guided tour** on the first visit and from the header. `ui/tour.js` is

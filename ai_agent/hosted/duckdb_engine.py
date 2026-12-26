@@ -29,6 +29,14 @@ HOSTED_SETTINGS = {
 }
 
 
+# DuckDB builds a list or a padded text in one step that ignores the timer and the memory
+# limit, so their size is capped before it starts.
+MAX_SEQUENCE = 10_000
+MAX_PADDING = 200
+_BUILDERS = (exp.GenerateSeries, exp.Repeat, exp.Pad)
+# DuckDB's own list builders. Trino has none of these.
+_UNAVAILABLE = {"range", "list_resize", "array_resize"}
+
 _DATE_UNITS = {"DAY", "WEEK", "MONTH", "QUARTER", "YEAR"}
 
 
@@ -38,6 +46,7 @@ def to_duckdb(sql: str) -> str:
     `python -m ai_agent.hosted.compare_engines` checks the result against Trino.
     """
     tree = sqlglot.parse_one(sql, read="trino").transform(_use_duckdb_function)
+    _cap_built_values(tree)
     # Innermost first, so a wrapped expression can sit inside another one.
     for node in reversed(list(tree.find_all(*_DATE_MATH))):
         if _stays_a_date(node):
@@ -45,6 +54,35 @@ def to_duckdb(sql: str) -> str:
             node.replace(wrapped)
             wrapped.set("this", node)
     return tree.sql(dialect="duckdb")
+
+
+def _cap_built_values(tree: exp.Expression) -> None:
+    for call in tree.find_all(exp.Anonymous):
+        if call.name.lower() in _UNAVAILABLE:
+            raise SqlglotError(f"{call.name}() isn't available.")
+    for node in list(tree.find_all(*_BUILDERS)):
+        if node.find_ancestor(exp.Lambda, *_BUILDERS):
+            raise SqlglotError("sequence, repeat and padding can't be nested.")
+        if isinstance(node, exp.GenerateSeries):
+            start, end, step = node.args["start"], node.args["end"], node.args.get("step")
+            if isinstance(step, exp.Interval):
+                unit = step.args.get("unit")
+                if unit is None or unit.name.upper() not in _DATE_UNITS or not step.name.isdigit():
+                    raise SqlglotError("A date sequence needs a step of whole days or longer.")
+                size = exp.func("date_diff", exp.Literal.string("day"), start.copy(), end.copy(), dialect="duckdb")
+            else:
+                size = exp.paren(end.copy()) - exp.paren(start.copy())
+            _cap(node, "end", exp.func("abs", size), MAX_SEQUENCE, "A sequence")
+        else:
+            key = "times" if isinstance(node, exp.Repeat) else "expression"
+            _cap(node, key, node.args[key].copy(), MAX_PADDING, "Repeated or padded text")
+
+
+def _cap(node: exp.Expression, key: str, size: exp.Expression, limit: int, what: str) -> None:
+    """Fail when the statement runs if the size is over the limit, whatever computes it."""
+    message = exp.Literal.string(f"{what} can have at most {limit} items.")
+    checked = exp.case().when(size > limit, exp.func("error", message))
+    node.set(key, checked.else_(node.args[key].copy()))
 
 
 def _use_duckdb_function(node: exp.Expression) -> exp.Expression:

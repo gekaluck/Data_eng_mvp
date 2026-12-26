@@ -5,6 +5,7 @@ validator, budgets and result checks are the same code; only the engine differs.
 """
 
 import asyncio
+import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -49,6 +50,8 @@ from ai_agent.mcp_server.query_explainer import (
 )
 from ai_agent.mcp_server.query_sampler import QuerySampler, SampleRows
 from ai_agent.mcp_server.sql_validator import validate_sql
+
+MAX_RESULT_CHARS = 40_000  # 100 full rows of a Gold table are about 26,000
 
 ResultT = TypeVar("ResultT")
 ModelT = TypeVar("ModelT", bound=BaseModel)
@@ -198,11 +201,25 @@ class HostedTools:
     ) -> ExecutedQuery:
         return _as_sent_by_mcp(
             await _call(
-                lambda: self._executor.execute_query(
-                    sql, request_id=request_id, profile=profile, max_rows=max_rows
-                )
+                lambda: self._execute(sql, request_id, profile, max_rows)
             )
         )
+
+    def _execute(
+        self, sql: str, request_id: str, profile: BudgetProfile, max_rows: int
+    ) -> ExecutedQuery:
+        result = self._executor.execute_query(
+            sql, request_id=request_id, profile=profile, max_rows=max_rows
+        )
+        # The model reads every row and is paid by length, and one cell can hold a table.
+        if len(json.dumps(result.rows, default=str)) > MAX_RESULT_CHARS:
+            raise GuardrailError(
+                ErrorCode.ENGINE_ERROR,
+                "The result holds too much text.",
+                retryable=True,
+                hint="Return fewer rows, or one value per cell instead of a list.",
+            )
+        return result
 
     def _explain(
         self, sql: str, request_id: str, profile: BudgetProfile

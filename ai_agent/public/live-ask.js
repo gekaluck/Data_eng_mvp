@@ -72,10 +72,11 @@ export function setUpLiveAsk({ show, showing }) {
     if (!question) return box.focus();
     if (latest?.state.kind === "working") return; // a second Enter would cost a second answer
     latest = { question, state: { kind: "working" } };
-    button.disabled = true;
+    // Not "disabled": that would drop keyboard focus back to the top of the page.
+    button.setAttribute("aria-disabled", "true");
     draw();
     latest.state = await send(question);
-    button.disabled = false;
+    button.removeAttribute("aria-disabled");
     // A visitor who moved to a recorded answer keeps it, with a button to come back.
     if (showing()) draw();
     else update();

@@ -194,7 +194,8 @@ def _visitor_reply(response: AgentResponse, data_as_of: str) -> dict[str, Any]:
             "data_as_of": data_as_of,
             "reason": response.refusal_reason,
         }
-    if response.service_failure is not None:
+    failure = response.service_failure
+    if failure is not None and failure.service != "agent":
         return {"outcome": "unavailable", "message": UNAVAILABLE}
     return {"outcome": "failed", "message": FAILED}
 

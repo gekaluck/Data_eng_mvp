@@ -158,3 +158,11 @@ def test_the_real_loop_answers_from_duckdb(gold_run):
     assert result.refusal_reason is None
     assert result.result_rows == (("bitcoin",), ("ethereum",), ("solana",))
     assert [entry.outcome for entry in audit.entries] == ["success"]
+
+
+def test_a_huge_cell_never_reaches_the_paid_model(call):
+    """The row limit alone lets one cell hold a whole table's text."""
+    sql = f"""SELECT array_agg(coin_id || CAST(a.snapshot_date AS varchar)) AS everything
+              FROM {DAILY} a CROSS JOIN (VALUES 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12) t(n)"""
+    with pytest.raises(ToolCallError, match="too much text"):
+        call("execute_query", sql, **FAST)

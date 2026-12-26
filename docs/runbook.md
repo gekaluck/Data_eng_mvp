@@ -899,8 +899,12 @@ Do these once, in this order. Menu names on these sites change, so go by the set
 5. **Rate limit.** In **Firewall**, add a rule: if the request path equals `/v1/questions` and the
    method equals `POST`, then rate limit to **10 requests per 600 seconds**, counted by IP address,
    and answer with 429. Publish the rule.
-6. **Deploy** the packaged folder, `ai_agent/runtime/public-site`, and nothing else. Don't connect the
-   repository.
+6. **Deploy** only the packaged folder. Don't connect the repository. This makes a production
+   deployment, so set the variables above for Production. The first run asks which project to use.
+
+   ```powershell
+   npx vercel deploy --prod --cwd ai_agent/runtime/public-site
+   ```
 
 Then check that Ask shows a data date, Market loads and one real question gets an answer.
 

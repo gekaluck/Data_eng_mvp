@@ -164,3 +164,42 @@ def test_explain_plans_without_running(capped):
     with pytest.raises(RunnerFailure) as failure:
         capped.explain(f"SELECT nope FROM {DAILY}", timeout_seconds=5)
     assert isinstance(failure.value.__cause__, duckdb.BinderException)
+
+
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "cardinality(sequence(1, 100000000))",
+        "cardinality(sequence(1, 10000 * 10000))",
+        "cardinality(sequence(DATE '2026-01-01', DATE '9999-01-01', INTERVAL '1' DAY))",
+        "cardinality(sequence(DATE '2026-01-01', DATE '2026-02-01', INTERVAL '1' SECOND))",
+        "cardinality(transform(sequence(1, 10), x -> cardinality(sequence(1, 10))))",
+        "length(repeat('x', 2000000000))",
+        "length(rpad('x', 2000000000, 'y'))",
+        "length(lpad('x', 1000 * 1000000, 'y'))",
+        "length(repeat(repeat('x', 1000), 1000))",
+        "cardinality(generate_series(1, 100000000))",
+        "cardinality(range(1, 100000000))",
+    ],
+)
+def test_values_built_from_nothing_are_small(capped, expression):
+    """DuckDB builds these in one step that ignores both the timer and the memory limit."""
+    for run in (
+        lambda sql: capped.explain(sql, timeout_seconds=5),
+        lambda sql: run_capped(capped, sql),
+    ):
+        try:
+            result = run(f"SELECT {expression} AS n")
+        except RunnerFailure as failure:
+            assert failure.kind == "engine"
+            assert failure.elapsed_ms < 1000
+            continue
+        assert isinstance(result, str)  # a plan alone builds nothing
+
+
+def test_ordinary_sequences_and_padding_still_work(capped):
+    sql = f"""SELECT cardinality(sequence(min(snapshot_date), max(snapshot_date),
+                                          INTERVAL '1' DAY)) AS days,
+                     cardinality(sequence(1, 10)) AS n, cardinality(sequence(10, 1, -1)) AS m,
+                     rpad('ab', 4, '-') AS p, repeat('x', 3) AS r FROM {DAILY}"""
+    assert run_capped(capped, sql).rows == ((61, 10, 10, "ab--", "xxx"),)
