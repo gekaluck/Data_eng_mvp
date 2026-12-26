@@ -27,8 +27,13 @@
 .ask-questions a[aria-current] { background: var(--blue); border-color: var(--blue); color: white; }
 /* Only the live service writes commentary. */
 [data-part="commentary"]:empty { display: none; }
+body:not(.technical) [data-technical] { display: none; }
+.saved-coverage { margin-top: 1rem; }
+.saved-coverage .panel-note { margin: 0.75rem 0 0; }
+.saved-coverage .table-wrap { max-height: none; }
 footer { padding: 0 0 1.5rem; color: var(--muted); font-size: 0.875rem; }
 @media (max-width: 48rem) {
+  .saved-coverage :is(th, td) { white-space: normal; padding-inline: 0.25rem; text-wrap: balance; }
   .intro { margin-bottom: 0.75rem; }
   .intro h2 { font-size: 1.5rem; }
   #share { padding: 0; border: 0; background: none; color: var(--blue); }

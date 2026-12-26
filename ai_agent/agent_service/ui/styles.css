@@ -245,7 +245,15 @@ textarea::placeholder { color: var(--muted); }
 /* the result rows under an answer (D057) */
 .result-view { margin-top: 0.5rem; }
 .result-chart { overflow-x: auto; margin-bottom: 0.75rem; }
-.result-view th { white-space: normal; text-wrap: balance; }
+.result-view th { white-space: normal; overflow-wrap: normal; text-wrap: balance; }
+.result-view caption { text-align: left; font-weight: 600; padding-block: 0.5rem; }
+@media (max-width: 600px) {
+  /* Short rankings scroll with the page, so the last coins stay in reach. */
+  .result-view .table-wrap:has(tbody tr:last-child:nth-child(-n+10)) { max-height: none; }
+  .result-view :is(th, td) { padding-inline: 0.25rem; }
+  .result-view td.result-coin { white-space: normal; overflow-wrap: normal; }
+  .result-view .ticker { display: block; margin: 0; }
+}
 
 .refusal-title { margin: 0 0 0.25rem; font-weight: 700; color: var(--refused); }
 .refusal-reason { margin: 0; white-space: pre-wrap; }

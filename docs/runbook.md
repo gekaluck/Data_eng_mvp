@@ -855,6 +855,21 @@ private text inside an otherwise valid answer. Use only the contents of
 parent runtime directory, credentials, captures and local app private.
 The build does not deploy anything.
 
+### Choose the saved demo view
+
+- The root URL opens the everyday view. Add `?view=technical` before the hash
+  for SQL, pipeline details and Data health. For example, open
+  [saved coverage](http://127.0.0.1:8020/?view=technical#health).
+- **Copy example link** preserves the view and selected example. Test a direct
+  link in a fresh tab. Both views should show the same answer and dates.
+- The link controls presentation only. Both serve the same downloadable JSON.
+  While display rights are pending, keep access owner-only. For Vercel use a
+  dedicated project with Vercel Authentication set to **All Deployments** before
+  uploading any saved files. Check the project protection setting after deployment.
+  Keep access exceptions and shareable bypass links disabled.
+- Only upload the reviewed static directory. Avoid linking the repository or
+  uploading the runtime parent, local server, traces, or environment files.
+
 Test the example links on the host, especially `#demo?example=count22`
 (six unchanged) and Dec 21 (seven). Sharing needs HTTPS or localhost for
 clipboard access. The address bar also carries the selected example.

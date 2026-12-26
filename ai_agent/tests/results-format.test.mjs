@@ -1,9 +1,30 @@
 // Run with node --test ai_agent/tests/results-format.test.mjs (Node 22.7+).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { columnFormat, volumeColumn } from "../agent_service/ui/results.js";
+import { columnFormat, resultTable, volumeColumn } from "../agent_service/ui/results.js";
 
 const shown = (name, values) => values.map(columnFormat(name, values));
+
+test("a ranking shares its date and pairs each coin with its visible symbol", () => {
+  const columns = ["snapshot_date", "symbol", "coin_name", "current_mc_rank", "rank_improvement_30d"];
+  const rows = [["2026-12-24", "USDS", "USDS", 14, 4], ["2026-12-24", "BTC", "Bitcoin", 1, 0]];
+  const table = resultTable(columns, rows, [...columns.slice(1), "snapshot_date"]);
+  assert.equal(table.caption, "Market cap ranks on Dec 24, 2026");
+  assert.deepEqual(table.columns.map(c => c.label), ["Coin", "Rank", "30d change"]);
+  assert.deepEqual(rows.map(table.columns[1].value), ["14", "1"]);
+  assert.deepEqual(rows.map(table.columns[2].value), ["+4", "0"]);
+});
+
+test("different or missing dates stay in the rows and hidden fields stay hidden", () => {
+  const columns = ["snapshot_date", "symbol", "coin_name", "current_mc_rank"];
+  const rows = [["2026-12-24", "BTC", "Bitcoin", 1], ["2026-12-23", "BTC", "Bitcoin", 1]];
+  for (const date of ["2026-12-23", null]) {
+    rows[1][0] = date;
+    const table = resultTable(columns, rows, ["snapshot_date", "symbol", "current_mc_rank"]);
+    assert.equal(table.caption, null);
+    assert.deepEqual(table.columns.map(c => c.value(rows[1])), [date ?? "n/a", "BTC", "1"]);
+  }
+});
 
 test("a price line can use its own visible 24h volume, including zero and gaps", () => {
   const names = ["snapshot_date", "btc_price_usd", "btc_volume_usd_24hr"];
