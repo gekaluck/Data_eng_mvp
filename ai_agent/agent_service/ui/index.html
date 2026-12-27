@@ -8,7 +8,6 @@
   <!-- Plain HTML/CSS/JS, no build step and no external requests (D049). -->
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="market.css">
-  <link rel="stylesheet" href="demo.css">
   <link rel="stylesheet" href="tour.css">
 </head>
 <body>
@@ -17,7 +16,6 @@
       <h1>Market Trace</h1>
       <nav class="tabs" aria-label="Views">
         <a href="#ask" data-tab="ask">Ask</a>
-        <a href="#demo" data-tab="demo">Explore</a>
         <a href="#market" data-tab="market">Market</a>
         <a href="#health" data-tab="health">Data health</a>
         <a href="#about" data-tab="about">About</a>
@@ -60,7 +58,7 @@
             <button type="button" class="example" data-question="How did Ethereum compare with Bitcoin over 60 days?">Ethereum vs Bitcoin</button>
             <button type="button" class="example" data-question="What were the five sharpest one-day drops in the last 60 days?">Biggest drops</button>
           </div>
-          <p class="ask-note" id="ask-hint">Each question stands alone. Charts appear automatically when available. <a href="#demo">Explore saved answers</a></p>
+          <p class="ask-note" id="ask-hint">Each question stands alone. Charts appear automatically when available.</p>
         </form>
         <!-- Newest first, right under the question box. -->
         <section class="log" id="log" aria-live="polite" aria-label="Questions and answers"></section>
@@ -89,20 +87,6 @@
           </dl>
           </details>
         </aside>
-      </section>
-
-      <section class="view" id="demo" aria-label="Explore" hidden>
-        <div class="filters">
-          <div>
-            <h2>Explore Market Trace</h2>
-            <p class="view-status">See what Market Trace can do through a collection of real questions, charts and answers. Results are historical, and browsing runs no live queries.</p>
-          </div>
-        </div>
-        <div class="demo-layout">
-          <nav class="demo-list panel" aria-label="Saved questions"></nav>
-          <label class="demo-picker">Question <select></select></label>
-          <article class="demo-answer panel" aria-live="polite"></article>
-        </div>
       </section>
 
       <!-- market:start. The same markup is in public/index.html and agent_service/ui/index.html; a test compares them. -->

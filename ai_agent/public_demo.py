@@ -44,14 +44,9 @@ COINS = (
 # Never copy the UI directory wholesale. Its normal entry point starts the live app.
 SHARED = (
     "styles.css",
-    "demo.css",
     "charts.js",
     "dom.js",
     "format.js",
-    "demo-data.js",
-    "demo.js",
-    "demo-prices.json",
-    "demo-recordings.json",
     "tour.js",
     "tour.css",
     "tabs.js",
@@ -144,48 +139,6 @@ def validate_recordings(recordings):
         )
 
 
-def validate_examples(name, examples):
-    """Fail closed on extra recordings or metadata from a private session."""
-    if name == "demo-prices.json":
-        expected = {"bitcoin", "solana", "compare"}
-        fields = {"columns", "rows", "sql"}
-    else:
-        expected = {"rank", "drops", "coverage"}
-        fields = {
-            "columns",
-            "rows",
-            "sql",
-            "label",
-            "source",
-            "recorded",
-            "question",
-            "answer",
-            "dates",
-            "note",
-        }
-    if set(examples) != expected:
-        raise ValueError(f"Review the public example list in {name}")
-    for key, item in examples.items():
-        if set(item) != (fields | {"view"} if key == "drops" else fields):
-            raise ValueError(f"Review the public fields for {key}")
-        if "view" in item and set(item["view"]) != {"kind", "x", "y"}:
-            raise ValueError(f"Review the public chart for {key}")
-        if not item["rows"] or any(
-            not isinstance(row, list)
-            or len(row) != len(item["columns"])
-            or any(isinstance(value, (dict, list)) for value in row)
-            for row in item["rows"]
-        ):
-            raise ValueError(f"Review the public rows for {key}")
-        if not all(isinstance(column, str) for column in item["columns"]) or any(
-            not isinstance(item[field], str)
-            for field in fields - {"columns", "rows", "dates"}
-        ):
-            raise ValueError(f"Unexpected metadata for {key}")
-        if not all(isinstance(day, str) for day in item.get("dates", [])):
-            raise ValueError(f"Review the public dates for {key}")
-
-
 def requirements(path):
     """One flat list, because Vercel gets a single requirements file."""
     lines = []
@@ -224,10 +177,7 @@ def build(output=OUTPUT):
         for name in names:
             data = read(folder / name)
             if name.endswith(".json"):
-                if name == "ask-recordings.json":
-                    validate_recordings(json.loads(data))
-                else:
-                    validate_examples(name, json.loads(data))
+                validate_recordings(json.loads(data))
             assets[f"public/{name}"] = data
     for name in SERVICE:
         assets[f"ai_agent/{name}"] = read(ROOT / name)

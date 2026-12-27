@@ -13,7 +13,6 @@ from ai_agent.public_demo import (
     SERVICE,
     UI,
     build,
-    validate_examples,
     validate_recordings,
 )
 from ai_agent.public_snapshot import OPTIONAL, QUESTIONS, record_answer
@@ -57,11 +56,6 @@ def test_static_site_is_self_contained(tmp_path):
         "tour.css",
         "tour-memory.js",
         "styles.css",
-        "demo.css",
-        "demo.js",
-        "demo-data.js",
-        "demo-prices.json",
-        "demo-recordings.json",
         "dom.js",
         "charts.js",
         "format.js",
@@ -69,7 +63,7 @@ def test_static_site_is_self_contained(tmp_path):
         "fonts/OFL.txt",
     }
     html = (static / "index.html").read_bytes().decode()
-    assert 'src="public.js"' in html and 'id="demo"' in html
+    assert 'src="public.js"' in html
     # default-src is 'none', so the bundled font needs its own permission.
     assert "font-src 'self'" in html
     assert set(
@@ -94,8 +88,6 @@ def test_static_site_is_self_contained(tmp_path):
         "v1/views/coin",
     ]
     assert set(re.findall(r'fetchJson\("([^"]+)"', scripts)) == {
-        "demo-prices.json",
-        "demo-recordings.json",
         "ask-recordings.json",
         "v1/data",
     }
@@ -262,7 +254,7 @@ def test_both_entry_points_share_the_same_markup(part):
 
 def test_the_retired_example_is_gone():
     files = [PUBLIC / "index.html", *UI.glob("*.html"), *UI.glob("*.js")]
-    for path in [*files, *PUBLIC.glob("*.js"), UI / "demo-recordings.json"]:
+    for path in [*files, *PUBLIC.glob("*.js"), PUBLIC / "ask-recordings.json"]:
         text = path.read_text(encoding="utf-8")
         assert not re.search(
             r"One day makes a difference|count2[12]|story-example", text
@@ -271,10 +263,18 @@ def test_the_retired_example_is_gone():
 
 def test_the_public_site_opens_on_ask():
     html = (PUBLIC / "index.html").read_text(encoding="utf-8")
-    tabs = ["ask", "demo", "market", "health", "about"]
+    tabs = ["ask", "market", "health", "about"]
     assert re.findall(r'data-tab="(\w+)"', html) == tabs
     shown = re.findall(r'<section class="view" id="(\w+)"(?![^>]*hidden)', html)
     assert shown == ["ask"]
+
+
+@pytest.mark.parametrize("folder", [PUBLIC, UI])
+def test_explore_is_gone_from_both_apps(folder):
+    html = (folder / "index.html").read_text(encoding="utf-8")
+    assert 'id="demo"' not in html and "#demo" not in html
+    assert "Explore</a>" not in html and "Explore examples" not in html
+    assert not list(folder.glob("demo*"))
 
 
 def test_recorded_questions_are_the_ones_ask_offers():
@@ -334,21 +334,3 @@ def test_a_refusal_is_not_recorded_as_an_answer():
         record_answer(
             lambda q: {"answer": None, "refusal_reason": "No data"}, "Label", "Q?"
         )
-
-
-@pytest.mark.parametrize(
-    "change", ["new_session", "metadata", "nested_row", "extra_cell"]
-)
-def test_reject_unreviewed_recordings(change):
-    name = "demo-recordings.json"
-    data = json.loads((UI / name).read_text(encoding="utf-8"))
-    if change == "new_session":
-        data["other"] = data["rank"]
-    elif change == "metadata":
-        data["rank"]["request_id"] = "private"
-    elif change == "nested_row":
-        data["rank"]["rows"][0][0] = {"trace": "private"}
-    else:
-        data["rank"]["rows"][0].append("private")
-    with pytest.raises(ValueError, match="Review"):
-        validate_examples(name, data)

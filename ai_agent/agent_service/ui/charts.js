@@ -330,14 +330,6 @@ export function lineChart(container, {
     averageDot.setAttribute("visibility", "hidden");
     tooltip.hide();
   }
-  // The tour keeps one date open through data-pinned. Pointing at or stepping to another
-  // date still works, and the pinned one returns afterwards, also after a redraw.
-  function rest() {
-    const pinned = points.findIndex((p) => p.date === container.dataset.pinned);
-    if (pinned < 0) hide();
-    else showIndex(pinned);
-  }
-  container.showPinned = rest;
 
   function readPointer(event) {
     const box = svg.getBoundingClientRect();
@@ -351,7 +343,7 @@ export function lineChart(container, {
   svg.addEventListener("pointermove", readPointer);
   svg.addEventListener("pointerdown", readPointer);
   svg.addEventListener("pointerleave", (event) => {
-    if (event.pointerType !== "touch") rest();
+    if (event.pointerType !== "touch") hide();
   });
 
   // Keyboard: the chart is focusable; arrows step through dates.
@@ -365,7 +357,7 @@ export function lineChart(container, {
     else return;
     event.preventDefault();
   };
-  rest();
+  hide();
 }
 
 // Volume uses a zero baseline and its own USD scale. A dash marks a missing
@@ -441,10 +433,6 @@ export function divergingBars(
   );
   container.appendChild(svg);
   const tooltip = makeTooltip(container);
-  // As in lineChart: the bar named by data-pinned keeps its readout.
-  const readouts = new Map();
-  const rest = () => (readouts.get(container.dataset.pinned) ?? tooltip.hide)();
-  container.showPinned = rest;
 
   items.forEach((item, index) => {
     const cy = margin.top + index * rowH + rowH / 2;
@@ -487,11 +475,10 @@ export function divergingBars(
       if (item.detail) rows.push({ text: item.detail });
       tooltip.show(rows, x1, cy - barH / 2);
     };
-    readouts.set(String(item.key), show);
     group.addEventListener("pointerenter", show);
-    group.addEventListener("pointerleave", rest);
+    group.addEventListener("pointerleave", tooltip.hide);
     group.addEventListener("focus", show);
-    group.addEventListener("blur", rest);
+    group.addEventListener("blur", tooltip.hide);
     if (onSelect) {
       group.addEventListener("click", () => onSelect(item));
       group.addEventListener("keydown", (event) => {
@@ -503,5 +490,5 @@ export function divergingBars(
     }
     svg.appendChild(group);
   });
-  rest();
+  tooltip.hide();
 }

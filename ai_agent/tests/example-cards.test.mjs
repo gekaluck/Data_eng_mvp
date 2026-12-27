@@ -1,20 +1,10 @@
 // Run with node --test ai_agent/tests/example-cards.test.mjs (Node 22.7+).
 import assert from "node:assert/strict";
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import test, { after } from "node:test";
-import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { load } from "./packaged-site.mjs";
 
-// The packaged site puts these files in one folder, so load them the same way.
-const site = mkdtempSync(join(tmpdir(), "example-cards-"));
-after(() => rmSync(site, { recursive: true, force: true }));
-writeFileSync(join(site, "package.json"), '{"type":"module"}');
-for (const file of ["public/example-cards.js", ...["dom", "format", "results", "charts"].map((n) => `agent_service/ui/${n}.js`)]) {
-  copyFileSync(new URL(`../${file}`, import.meta.url), join(site, file.split("/").at(-1)));
-}
-const { CARDS, answerLabel, cardPicture, shownCards } = await import(pathToFileURL(join(site, "example-cards.js")));
-
+const { CARDS, answerLabel, cardPicture, shownCards } = await load("example-cards.js");
 const saved = JSON.parse(readFileSync(new URL("../public/ask-recordings.json", import.meta.url), "utf8"));
 const values = (key, column) => {
   const { result_columns, result_rows } = saved[key].data;
