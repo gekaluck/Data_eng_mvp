@@ -3396,3 +3396,30 @@ same gap; doing the same for local Ask, whose tools would need another Trino que
 
 **Revisit if**: people mean something else by "lately", or the evaluation set scores lower on v11.
 The evaluation set has not been run on v11 yet.
+
+## D092 — One Ask page, and no Explore tab
+
+**2026-12-27** · Extends D090. Supersedes Explore from D081 to D089, including "Copy example link".
+
+Once Ask was live, Explore looked like a second, older version of the same thing.
+
+| Option | Trade-off |
+|---|---|
+| **One Ask page: question box, example cards, one answer (picked)** | Shows that a visitor can ask and what they get back. Needs new cards |
+| Examples first, box below | Explains before asking, but six cards push the box off a phone's first screen |
+| Rerun the examples on new data | Always current, but needs another endpoint. An introduction can be old if it says so |
+| Remove Explore only | Quickest, but leaves the box under a long answer |
+
+- **Every answer says what it is.** "Example, recorded Dec 24, 2026" or "Live answer, data as of
+  Dec 27, 2026", above the question.
+- **Card pictures come from the recorded rows,** so a picture can't disagree with its answer. Opening a
+  card never calls the model.
+- **A card appears once its answer is recorded.** Ethereum vs Bitcoin and Biggest drops are new
+  questions, so the page can open without them.
+- **All examples are real Ask answers.** Explore's three calculated price charts are gone, with their
+  generator. Old `#demo` links open Ask.
+- **One-day gains and drops get a sentence** with the largest move and its date (I64). The draft prompt
+  names the columns that sentence reads: `agent-loop-v12`.
+
+**Revisit if**: visitors open examples but never ask, or the evaluation set scores lower on v12. It has
+not been run on v11 or v12 yet.

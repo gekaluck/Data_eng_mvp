@@ -1,14 +1,18 @@
-// The Ask tab of the public site: answers recorded from the real agent, then a visitor's own
-// question (live-ask.js). Both are drawn by the same code as the local app (D084, D090).
+// The Ask tab of the public site: a visitor's own question (live-ask.js), example cards
+// (example-cards.js) and one answer area for both. Answers are drawn by the same code as the
+// local app (D084, D090, D092).
 import { renderEnvelope } from "./answer.js";
 import { el, fetchJson } from "./dom.js";
+import { answerLabel, CARDS, drawCards, shownCards } from "./example-cards.js";
 import { longDate } from "./format.js";
 import { setUpLiveAsk } from "./live-ask.js";
 
-const ORDER = ["bitcoin", "caps", "ranks", "solana"];
-const list = document.querySelector(".ask-questions");
-const title = document.querySelector("#ask .question");
-const reply = document.querySelector("#ask .reply");
+const examples = document.querySelector(".try-examples");
+const list = examples.querySelector(".example-cards");
+const entry = document.querySelector("#ask .entry");
+const label = entry.querySelector(".answer-kind");
+const title = entry.querySelector(".question");
+const reply = entry.querySelector(".reply");
 const LIVE = "live"; // selected while the visitor's own question is on screen
 let recordings;
 let selected;
@@ -16,89 +20,95 @@ let updateLive;
 
 function start(technical) {
   updateLive = setUpLiveAsk({
-    show: (question, state) => showLive(question, state, technical),
+    show: (question, state, scroll) => showLive(question, state, scroll, technical),
     showing: () => selected === LIVE,
   });
-  // The page works without it: recorded answers carry their own dates.
+  // The page works without it: examples carry their own dates.
   fetchJson("v1/data").then(({ data_as_of }) => {
     document.querySelector(".data-date").textContent = `Data as of ${longDate(data_as_of)}`;
   }).catch(() => {});
 }
 
-function clearReply() {
+function setHeading(question, kind) {
+  title.textContent = question;
+  label.textContent = kind;
   reply.className = "reply";
   reply.replaceChildren();
 }
 
-function showLive(question, state, technical) {
-  selected = LIVE;
-  for (const link of list.children) link.removeAttribute("aria-current");
-  title.textContent = question;
-  clearReply();
-  if (state.kind === "working") {
-    const line = el("p", "note", "Working on it…");
-    line.prepend(el("span", "pulse"));
-    reply.append(line);
-  } else if (state.kind === "answered") {
-    renderEnvelope(reply, state.answer, {
-      showEvidence: technical,
-      engine: "DuckDB",
-      note: `Live answer, data as of ${longDate(state.dataAsOf)}`,
-    });
-  } else {
-    if (state.kind === "declined") {
-      reply.classList.add("refused");
-      reply.append(el("p", "refusal-title", "Not answered"));
-    }
-    reply.append(el("p", "refusal-reason", state.message));
+function markCard(id) {
+  for (const card of list.children) {
+    if (card.dataset.example === id) card.setAttribute("aria-current", "true");
+    else card.removeAttribute("aria-current");
   }
-  // The box sits below the answer, so bring the start of a tall answer into view.
-  title.scrollIntoView({ block: "nearest" });
+}
+
+// The answer sits below the box and the cards, so opening one has to bring it into view.
+function scrollToAnswer() {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  entry.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+}
+
+function showLive(question, state, scroll, technical) {
+  selected = LIVE;
+  markCard(null);
+  if (state.kind === "answered") {
+    setHeading(question, answerLabel({ dataAsOf: state.dataAsOf }));
+    renderEnvelope(reply, state.answer, { showEvidence: technical, engine: "DuckDB" });
+  } else {
+    setHeading(question, "Your question");
+    if (state.kind === "working") {
+      const line = el("p", "note", "Working on it…");
+      line.prepend(el("span", "pulse"));
+      reply.append(line);
+    } else {
+      if (state.kind === "declined") {
+        reply.classList.add("refused");
+        reply.append(el("p", "refusal-title", "Not answered"));
+      }
+      reply.append(el("p", "refusal-reason", state.message));
+    }
+  }
+  if (scroll) scrollToAnswer();
 }
 
 export async function showAsk(params, technical) {
   if (!updateLive) start(technical);
   const asked = params.get("question");
-  const key = ORDER.includes(asked) ? asked : selected ?? ORDER[0];
+  const known = CARDS.some((card) => card.id === asked);
+  const key = known ? asked : selected ?? CARDS[0].id;
   if (key === LIVE || (key === selected && reply.matches(".answered"))) return;
   selected = key;
   updateLive();
   try {
     recordings ??= fetchJson("ask-recordings.json");
     const saved = await recordings;
+    // Draw the cards even if the visitor has already asked their own question.
+    if (!list.childElementCount) {
+      drawCards(list, saved, async (id) => {
+        // After a live answer the address may still name this example, so following the link
+        // would change nothing.
+        await showAsk(new URLSearchParams({ question: id }), technical);
+        if (selected === id) scrollToAnswer();
+      });
+      examples.hidden = false; // an earlier load may have failed
+    }
     if (selected !== key) return;
-    drawList(saved, key, technical);
-    const { question, data, recorded, seconds } = saved[key];
-    title.textContent = question;
-    clearReply();
-    renderEnvelope(reply, data, {
-      showEvidence: technical,
-      note: technical ? `Recorded ${longDate(recorded)}, answered in ${seconds.toFixed(1)} s.` : `Recorded ${longDate(recorded)}`,
-    });
-    if (!technical && key === "solana") {
+    // An old link can name an example this version of the site left out.
+    const id = saved[key] ? key : shownCards(saved)[0].id;
+    selected = id;
+    markCard(id);
+    const { question, data, recorded, seconds } = saved[id];
+    setHeading(question, answerLabel({ recorded, seconds: technical ? seconds : undefined }));
+    renderEnvelope(reply, data, { showEvidence: technical });
+    if (!technical && id === "solana") {
       reply.append(el("p", "note", "The volume average uses only days with recorded volume."));
     }
   } catch {
     recordings = null;
+    if (!list.childElementCount) examples.hidden = true;
     if (selected !== key) return;
-    clearReply();
-    reply.append(el("p", "note", "Couldn’t load the recorded answers. Reload the page to try again."));
+    setHeading("Examples", "");
+    reply.append(el("p", "note", "Couldn’t load the examples. You can still ask a question above."));
   }
-}
-
-function drawList(saved, key, technical) {
-  if (!list.childElementCount) {
-    for (const id of ORDER) {
-      const link = el("a", null, saved[id].question);
-      link.href = `#ask?question=${id}`;
-      // After a live answer the address may still name this question, so following the link
-      // would change nothing.
-      link.addEventListener("click", () => showAsk(new URLSearchParams({ question: id }), technical));
-      list.append(link);
-    }
-  }
-  ORDER.forEach((id, i) => {
-    if (id === key) list.children[i].setAttribute("aria-current", "true");
-    else list.children[i].removeAttribute("aria-current");
-  });
 }

@@ -328,3 +328,94 @@ def test_truncated_results_get_no_story():
     assert verified_summary(PRICE_COLUMNS, PRICES, True) == (
         "Showing 14 rows from a truncated result."
     )
+
+
+# "What was the 5 sharpest one day drops in the last 60 days?" asked on the live site on
+# 2026-12-27. The prices are Trino's.
+DROP_DAY = "2026-12-05"
+DROP_COLUMNS = (
+    "snapshot_date",
+    "name",
+    "symbol",
+    "prev_price_usd",
+    "price_usd",
+    "price_change_pct",
+)
+
+
+def move(day, name, symbol, before, after):
+    return (day, name, symbol, before, after, (after - before) * 100 / before)
+
+
+DROPS = (
+    move(DROP_DAY, "Monero", "XMR", 361.33983159999997, 267.4),
+    move(DROP_DAY, "Dogecoin", "DOGE", 0.05712, 0.04623),
+    move(DROP_DAY, "Solana", "SOL", 69.209, 57.515752748),
+    move(DROP_DAY, "Wrapped Bitcoin", "WBTC", 53154.572734999994, 44764.244909904),
+    move(DROP_DAY, "Bitcoin", "BTC", 52982.46, 44858.4),
+)
+
+
+def test_one_day_drops_name_the_largest_and_their_shared_date():
+    expected = (
+        "The largest one-day drop shown was Monero's, -26.00% on 2026-12-05. "
+        "All 5 were on that date."
+    )
+    facts = evidence_for(DROP_COLUMNS, DROPS, False)
+    assert facts.summary == expected
+    assert supported_answer(expected, facts, None)
+    assert verified_summary(DROP_COLUMNS, DROPS[::-1], False) == expected
+    assert "truncated" in verified_summary(DROP_COLUMNS, DROPS, True)
+
+
+def test_one_day_drops_on_different_dates_may_repeat_a_coin():
+    rows = (
+        DROPS[0],
+        move("2026-11-11", "Zcash", "ZEC", 1153.6452697999998, 985.499),
+        move("2026-11-21", "Zcash", "ZEC", 846.61, 732.647978),
+    )
+    assert verified_summary(DROP_COLUMNS, rows, False) == (
+        "The largest one-day drop shown was Monero's, -26.00% on 2026-12-05."
+    )
+
+
+def test_one_day_gains_have_a_plus_sign():
+    rows = (move(DAY, "A", "AAA", 100, 120.25), move(DAY, "B", "BBB", 100, 110))
+    assert verified_summary(DROP_COLUMNS, rows, False) == (
+        "The largest one-day gain shown was A's, +20.25% on 2026-12-24. "
+        "Both were on that date."
+    )
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        swap(DROPS, 1, 0, None),
+        swap(DROPS, 1, 1, ""),
+        swap(DROPS, 1, 5, -10),
+        swap(DROPS, 1, 5, None),
+        (*DROPS[:4], move(DROP_DAY, "Other", "OTH", 100, 101)),
+        (*DROPS[:4], ("2026-12-04", "Other", "OTH", *DROPS[0][3:])),
+    ],
+)
+def test_uncertain_one_day_moves_do_not_claim_a_leader(rows):
+    assert verified_summary(DROP_COLUMNS, rows, False) == "The table shows 5 rows."
+
+
+def test_one_day_moves_need_their_dates():
+    rows = tuple(row[1:] for row in DROPS)
+    assert verified_summary(DROP_COLUMNS[1:], rows, False) == "The table shows 5 rows."
+
+
+def test_one_coins_sharpest_drops_are_not_read_as_a_price_trend():
+    rows = (
+        move("2026-12-05", "Bitcoin", "BTC", 100, 84.7),
+        move("2026-11-02", "Bitcoin", "BTC", 90, 82.35),
+        move("2026-11-20", "Bitcoin", "BTC", 95, 89.3),
+    )
+    assert verified_summary(DROP_COLUMNS, rows, False) == (
+        "The largest one-day drop shown was Bitcoin's, -15.30% on 2026-12-05."
+    )
+    # Two dates are usually the ends of a period, so they keep the price change.
+    ends = verified_summary(DROP_COLUMNS, rows[:2], False)
+    assert ends.startswith("Bitcoin rose from $82.35 on 2026-11-02")

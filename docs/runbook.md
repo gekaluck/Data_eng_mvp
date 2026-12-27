@@ -852,9 +852,11 @@ Package the site:
 This writes `ai_agent/runtime/public-site`: static files in `public/`, and `app.py` with only
 the modules the service needs. It deploys nothing. If it reports unexpected files, look at
 what is in the folder first. An `.env` file there would be deployed, so it stops the build.
+Files that a newer version no longer packages, such as Explore's `demo*` files (D092), also stop it.
+Delete them and run it again, but keep `.vercel`, which links the folder to its project.
 
-**Before publishing**, review the questions, answers, SQL and rows in the three bundled JSON
-files. Visitors can download them. The field checks can't catch private text inside an
+**Before publishing**, review the questions, answers, SQL and rows in `ask-recordings.json`.
+Visitors can download it. The field checks can't catch private text inside an
 otherwise valid answer. Market and live Ask show current CoinCap data, so confirm display
 rights before opening the site.
 
@@ -863,8 +865,6 @@ rights before opening the site.
 - The root URL opens the everyday view. Add `?view=technical` before the hash for SQL,
   pipeline details and Data health. For example, open
   [data coverage](http://127.0.0.1:8020/?view=technical#health).
-- **Copy example link** in Explore keeps the view and the selected example. Clipboard access
-  needs HTTPS or localhost.
 - The link only changes what is shown. Both views get the same files.
 
 ### Set up the hosted site
@@ -921,13 +921,13 @@ Then check that Ask shows a data date, Market loads and one real question gets a
   model key is missing or blank. Another value names the step where the model service failed: a wrong
   key, an outage or the spend limit.
 - **The spend limit is reached.** Live Ask says it isn't available until the month ends or you raise
-  the limit. Recorded answers, Explore and Market keep working.
+  the limit. The examples and Market keep working.
 - **Market shows an error with Try again.** Same S3 checks as above. If `/v1/data` works and only
   Market fails, look for `query tool=` lines with an error code.
 - **Every question fails but Market works.** Look at `failed=` in the log. The log never holds the
   question or the SQL, so repeat the question in the local preview to see them.
 
-### Record the starter answers on Ask again
+### Record the example answers on Ask again
 
 Start the local app with its data stack running. It uses port 8010 unless you add `--port`.
 
@@ -935,7 +935,8 @@ Start the local app with its data stack running. It uses port 8010 unless you ad
 .\.venv\Scripts\python.exe -m ai_agent.public_snapshot
 ```
 
-This sends **four paid questions**. Add `--only caps` (or `bitcoin`, `ranks`, `solana`) to record one.
+This sends **six paid questions**. Add `--only caps` (or `bitcoin`, `ranks`, `solana`, `compare`,
+`drops`) to record one. The site leaves out the `compare` or `drops` card until it has a recording.
 A refusal is never saved. Read each answer before committing, and don't edit its wording. The
 questions must match the starter questions in `ui/index.html`; a test compares them. Then package the
 site again.
@@ -946,25 +947,20 @@ The invitation appears once per browser. To see it again, open a private window,
 delete `market-trace.tour.local.v1` (local app) or `market-trace.tour.public.v1`
 (public site) in the browser's storage tools. The **Tour** button always works.
 
-The local tour ends on About after four steps. Choose **Explore Data health** there
+The local tour ends on About after three steps. Choose **Explore Data health** there
 to add the calendar and row counts. Check that the right arrow advances to row
-counts, Finish returns to the original view and replay starts with four steps.
+counts, Finish returns to the original view and replay starts with three steps.
 The public tour has no Data health option. On About, the local coverage figures
 load only after opening **View data coverage**.
 
-After changing the card's text or size, check the Bitcoin chart step at 320×640. The dash
-for Dec 3 must stay visible above the card.
+After changing the card's text or size, check every step at 320×640. The card must not cover the
+control it describes.
 
 If a step points at a heading instead of a control, its target wasn't found. Either the
 view is still loading or offline, or the selector in `local-tour.js` or `public-tour.js`
-no longer matches the page. The public Explore steps depend on the selected example, so check
-Bitcoin, Seven biggest drops, Rank movers and both dates of the counting example.
+no longer matches the page.
 
-### Inspect a local Gold export and refresh the demo price studies
-
-Open [Explore](http://127.0.0.1:8010/ui/#demo) with the local app running. The
-bundled examples work without DuckDB or a model request. The date labels refer
-to saved snapshots. Updating the live warehouse leaves those examples intact.
+### Inspect a local Gold export
 
 To inspect a local copy of D062, point the reader at the folder containing
 `latest.json` and `runs/<stamp>/`. That run needs `export.json` and all five
@@ -975,24 +971,14 @@ artifacts outside the UI and version control.
 .\.venv\Scripts\python.exe -m pip install -r ai_agent/requirements-gold.txt
 $gold = 'ai_agent/runtime/local/gold-export'
 .\.venv\Scripts\python.exe -m ai_agent.gold_reader $gold
-# Optional. Review the three windows and their dates before committing.
-.\.venv\Scripts\python.exe -m ai_agent.demo_prices $gold ai_agent/agent_service/ui/demo-prices.json
 ```
 
 If validation fails, check the pointer, run folder and file counts together.
-The comparison needs a shared start and end exactly 60 calendar days apart.
-SOL needs endpoints 30 days apart and BTC needs 45. An absent price endpoint stops generation before
-writing. A missing interior date breaks the corresponding chart line.
 
 If Ask shows price alone, check the chosen line and the visible columns.
 For example, `btc_price_usd` pairs with `btc_volume_usd_24hr`. Every row
 needs a price and at least one volume must be present. A dash under the
-line means that date has no volume. Check the [saved Bitcoin example](http://127.0.0.1:8010/ui/#demo?example=bitcoin)
-without sending a new question.
-
-The separate `demo-recordings.json` is hand-curated. Keep the original answer,
-SQL, dates and relevant rows. Exclude request identifiers, raw traces, auth
-errors and other private details. The live agent still uses MCP and Trino.
+line means that date has no volume.
 
 ### Ask the agent from the local web UI
 

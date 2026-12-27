@@ -1,6 +1,6 @@
 """Record the starter answers on the public Ask page (D084).
 
-Sends the four starter questions to this project's own app on this computer. That calls the
+Sends the starter questions to this project's own app on this computer. That calls the
 model, so it costs money each time.
 """
 
@@ -34,7 +34,17 @@ QUESTIONS = {
         "Solana averages",
         "What are the latest 7-snapshot averages for Solana’s price and volume?",
     ),
+    "compare": (
+        "Ethereum vs Bitcoin",
+        "How did Ethereum compare with Bitcoin over 60 days?",
+    ),
+    "drops": (
+        "Biggest drops",
+        "What were the five sharpest one-day drops in the last 60 days?",
+    ),
 }
+# The page opens without these until a good answer is recorded.
+OPTIONAL = {"compare", "drops"}
 
 
 def call(port, path, body):

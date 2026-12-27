@@ -34,8 +34,8 @@ test("dates stay whole and other numbers stay plain", () => {
 });
 
 test("splitting never changes the words of a recorded answer", () => {
-  const url = new URL("../agent_service/ui/demo-recordings.json", import.meta.url);
-  for (const { answer } of Object.values(JSON.parse(readFileSync(url)))) {
+  const url = new URL("../public/ask-recordings.json", import.meta.url);
+  for (const { data: { answer } } of Object.values(JSON.parse(readFileSync(url)))) {
     assert.equal(figureParts(answer).map((p) => p.text).join(""), answer);
   }
 });

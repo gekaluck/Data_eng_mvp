@@ -48,7 +48,8 @@ export function renderResult(container, data) {
 // Keep a coin and its ticker together. A single snapshot can label the whole
 // ranking, but a time series still needs the date on each row.
 export function resultTable(columns, rows, shown) {
-  const coins = shown.includes("coin_name") && shown.includes("symbol");
+  const coin = shown.includes("coin_name") ? "coin_name" : "name";
+  const coins = shown.includes(coin) && shown.includes("symbol");
   const symbol = columns.indexOf("symbol");
   const date = columns.indexOf("snapshot_date");
   const day = rows[0]?.[date];
@@ -60,7 +61,7 @@ export function resultTable(columns, rows, shown) {
   const tableColumns = visible.map((name) => {
     const index = columns.indexOf(name);
     const format = columnFormat(name, rows.map((row) => row[index]));
-    if (coins && name === "coin_name") {
+    if (coins && name === coin) {
       const value = (row) => {
         const label = el("span", null, format(row[index]));
         if (row[symbol] && row[symbol] !== row[index]) label.append(" ", el("span", "ticker", row[symbol]));

@@ -60,3 +60,10 @@ test("money and percentages keep their units", () => {
 test("words containing rank or count are not mistaken for them", () => {
   assert.deepEqual(shown("discount_price_usd", [2]), ["$2.00"]);
 });
+
+test("a coin's symbol joins its name whichever name the query gives the coin", () => {
+  const columns = ["name", "symbol", "price_usd"];
+  const table = resultTable(columns, [["Monero", "XMR", 267.4]], columns);
+  assert.deepEqual(table.columns.map(c => c.label), ["Coin", "Price (USD)"]);
+  assert.equal(table.columns[0].className, "result-coin");
+});

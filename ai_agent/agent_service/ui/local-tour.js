@@ -1,4 +1,4 @@
-// Four introductory steps and an optional look at Data health. They never send a
+// Three introductory steps and an optional look at Data health. They never send a
 // question, write commentary or refresh anything.
 
 import { rememberTour, tourHandled } from "./tour-memory.js";
@@ -10,23 +10,15 @@ function loadedOr(selector, heading, text, waiting) {
   return node ? { node, text } : { node: visible(heading), text: waiting };
 }
 
-const steps = (openView) => [
+export const steps = (openView) => [
   {
     kicker: "Ask", icon: "ask",
-    title: "Ask a question", next: "Next: Explore",
+    title: "Ask a question", next: "Next: Market",
     enter: () => openView("ask"),
     find: () => ({
       node: visible("#composer"),
       text: "Choose an example or type a question. Ask adds a chart when the data fits. Open Evidence to check the rows and SQL.",
     }),
-  },
-  {
-    kicker: "Explore", icon: "list",
-    title: "Explore saved answers", next: "Next: Market",
-    enter: () => openView("demo"),
-    find: () => loadedOr("#demo .demo-lead", "#demo h2",
-      "These saved answers open instantly. Inspect the chart, rows and SQL below without running a new question.",
-      "Saved answers appear here, each with its chart or rows and the SQL behind it."),
   },
   {
     kicker: "Market", icon: "bars",
@@ -68,7 +60,7 @@ const healthSteps = (openView) => [
 
 export function setUpLocalTour({ openView, home, reroute }) {
   setUpTour({
-    invitation: "See how to ask questions, explore answers and compare coins.",
+    invitation: "See how to ask questions and compare coins.",
     handled: tourHandled, remember: rememberTour,
     start: (opener) => startTour({
       steps: steps(openView), opener, home, reroute,

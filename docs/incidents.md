@@ -1520,3 +1520,19 @@ the empty result asked for a second draft, but Fast allows three queries and the
 (Chainlink, -2.15%). "is eth doing better than btc lately?" got "The table shows 2 rows" above a table
 that held the answer. The evaluation set has no casual wording like this. Try a feature the way a
 visitor would type before calling it finished.
+
+## I64 — A right answer hid the interesting part, and its table was cut off on a phone
+
+**2026-12-27** · Fixed. Asked on the live site: "What was the 5 sharpest one day drops in the last 60
+days?" All five figures matched Trino, and all five drops came on Dec 5. The answer said "The table
+shows 5 rows" and never gave the date. No sentence covered one-day moves, so it fell back to a row
+count. On a 375 px phone the table was wider than its card, because a coin and its ticker shared a
+column only when the query named it `coin_name`, not `name`. Read an answer as a visitor would: right
+figures can still leave out the point.
+
+## I65 — Removing Explore broke every line chart, and all tests passed
+
+**2026-12-27** · Fixed before merging. A cleanup removed a helper from `charts.js` but left one use of
+it, so each line chart threw an error after drawing. Ask then showed "Couldn't load the examples". The
+tests checked chart arithmetic but never drew a chart. `chart-draw.test.mjs` now draws both kinds and
+opens and closes their readouts. Open the page after deleting shared code.

@@ -210,7 +210,7 @@ def test_root_redirects_to_the_bundled_web_ui():
     [
         "app.js", "main.js", "market.js", "market-data.js", "charts.js",
         "dom.js", "health.js", "format.js", "results.js", "overview.js",
-        "history.js", "about.js", "about-facts.js", "demo.js", "demo-data.js",
+        "history.js", "about.js", "about-facts.js",
         "tour.js", "tour-memory.js", "local-tour.js", "tabs.js", "answer.js", "market-source.js",
     ],
 )

@@ -28,13 +28,11 @@ test("strings, quoted names and comments are left alone", () => {
 });
 
 test("formatting the bundled queries changes whitespace only, and is stable", () => {
-  for (const file of ["recordings", "prices"]) {
-    const url = new URL(`../agent_service/ui/demo-${file}.json`, import.meta.url);
-    for (const { sql } of Object.values(JSON.parse(readFileSync(url)))) {
-      const shown = formatSql(sql);
-      assert.equal(shown.replace(/\s+/g, ""), sql.replace(/\s+/g, ""));
-      assert.equal(formatSql(shown), shown);
-      assert.ok(shown.split("\n").length > 3);
-    }
+  const url = new URL("../public/ask-recordings.json", import.meta.url);
+  for (const { data: { sql } } of Object.values(JSON.parse(readFileSync(url)))) {
+    const shown = formatSql(sql);
+    assert.equal(shown.replace(/\s+/g, ""), sql.replace(/\s+/g, ""));
+    assert.equal(formatSql(shown), shown);
+    assert.ok(shown.split("\n").length > 3);
   }
 });

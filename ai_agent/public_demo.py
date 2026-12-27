@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from ai_agent.public_snapshot import ANSWER_FIELDS, QUESTIONS
+from ai_agent.public_snapshot import ANSWER_FIELDS, OPTIONAL, QUESTIONS
 
 ROOT = Path(__file__).resolve().parent
 UI = ROOT / "agent_service" / "ui"
@@ -44,14 +44,9 @@ COINS = (
 # Never copy the UI directory wholesale. Its normal entry point starts the live app.
 SHARED = (
     "styles.css",
-    "demo.css",
     "charts.js",
     "dom.js",
     "format.js",
-    "demo-data.js",
-    "demo.js",
-    "demo-prices.json",
-    "demo-recordings.json",
     "tour.js",
     "tour.css",
     "tabs.js",
@@ -74,6 +69,7 @@ SHELL = (
     "public-tour.js",
     "public-ask.js",
     "live-ask.js",
+    "example-cards.js",
     "coverage.js",
     "market-source.js",
     "tour-memory.js",
@@ -128,7 +124,7 @@ def check_table(table, where):
 
 def validate_recordings(recordings):
     """The answers the Ask page replays (D084)."""
-    if set(recordings) != set(QUESTIONS):
+    if not set(QUESTIONS) - OPTIONAL <= set(recordings) <= set(QUESTIONS):
         raise ValueError("Review the recorded question list")
     for key, item in recordings.items():
         if set(item) != {"label", "question", "recorded", "seconds", "data"}:
@@ -141,48 +137,6 @@ def validate_recordings(recordings):
         check_table(
             {"columns": data["result_columns"], "rows": data["result_rows"]}, key
         )
-
-
-def validate_examples(name, examples):
-    """Fail closed on extra recordings or metadata from a private session."""
-    if name == "demo-prices.json":
-        expected = {"bitcoin", "solana", "compare"}
-        fields = {"columns", "rows", "sql"}
-    else:
-        expected = {"rank", "drops", "coverage"}
-        fields = {
-            "columns",
-            "rows",
-            "sql",
-            "label",
-            "source",
-            "recorded",
-            "question",
-            "answer",
-            "dates",
-            "note",
-        }
-    if set(examples) != expected:
-        raise ValueError(f"Review the public example list in {name}")
-    for key, item in examples.items():
-        if set(item) != (fields | {"view"} if key == "drops" else fields):
-            raise ValueError(f"Review the public fields for {key}")
-        if "view" in item and set(item["view"]) != {"kind", "x", "y"}:
-            raise ValueError(f"Review the public chart for {key}")
-        if not item["rows"] or any(
-            not isinstance(row, list)
-            or len(row) != len(item["columns"])
-            or any(isinstance(value, (dict, list)) for value in row)
-            for row in item["rows"]
-        ):
-            raise ValueError(f"Review the public rows for {key}")
-        if not all(isinstance(column, str) for column in item["columns"]) or any(
-            not isinstance(item[field], str)
-            for field in fields - {"columns", "rows", "dates"}
-        ):
-            raise ValueError(f"Unexpected metadata for {key}")
-        if not all(isinstance(day, str) for day in item.get("dates", [])):
-            raise ValueError(f"Review the public dates for {key}")
 
 
 def requirements(path):
@@ -223,10 +177,7 @@ def build(output=OUTPUT):
         for name in names:
             data = read(folder / name)
             if name.endswith(".json"):
-                if name == "ask-recordings.json":
-                    validate_recordings(json.loads(data))
-                else:
-                    validate_examples(name, json.loads(data))
+                validate_recordings(json.loads(data))
             assets[f"public/{name}"] = data
     for name in SERVICE:
         assets[f"ai_agent/{name}"] = read(ROOT / name)
