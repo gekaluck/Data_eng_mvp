@@ -124,7 +124,7 @@ h1 {
 /* Ask */
 /* One centred column: the question, its answers and the sources share both edges. */
 #ask > * { max-width: 60rem; margin-inline: auto; }
-/* .composer is the public page's list of recorded questions; the local page has .ask-form. */
+/* .composer is the public page's question box; the local page has .ask-form. */
 .composer, .entry, .earlier, .sources { background: white; border: 1px solid var(--rule); border-radius: var(--round-sheet); padding: 1.25rem 1.375rem; }
 .composer, .ask-form { margin-bottom: 1.25rem; }
 /* The question box is the one surface here: text, mode and Ask share it (D088). */

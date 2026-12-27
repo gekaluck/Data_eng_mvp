@@ -640,4 +640,4 @@ the gap in the data is where I learned the most.
 Then live Ask made the saved examples look old. Explore was a whole tab of answers beside a box that
 could answer the same questions, and I found it confusing on my own site. I didn't mind the examples
 being old, since they are there to show what you can ask. They just didn't need their own page. Ask now
-starts with the question box, with six example cards under it and one place for the answer (D092).
+starts with the question box, with a few example cards under it and one place for the answer (D092).

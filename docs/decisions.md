@@ -3414,6 +3414,8 @@ Once Ask was live, Explore looked like a second, older version of the same thing
   Dec 27, 2026", above the question.
 - **Card pictures come from the recorded rows,** so a picture can't disagree with its answer. Opening a
   card never calls the model.
+- **A card appears once its answer is recorded.** Ethereum vs Bitcoin and Biggest drops are new
+  questions, so the page can open without them.
 - **All examples are real Ask answers.** Explore's three calculated price charts are gone, with their
   generator. Old `#demo` links open Ask.
 - **One-day gains and drops get a sentence** with the largest move and its date (I64). The draft prompt

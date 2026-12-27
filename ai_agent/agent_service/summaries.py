@@ -263,6 +263,14 @@ def _daily_prices(records: list[Record]) -> str | None:
             changes[day] = change
 
     first, last = min(prices), max(prices)
+    # Days picked for their moves, such as the five sharpest drops, are not a price trend.
+    # Gold leaves the change empty after a gap, so a real series with gaps lacks one somewhere.
+    gaps = (last - first).days + 1 != len(prices)
+    one_way = all(c < 0 for c in changes.values()) or all(
+        c > 0 for c in changes.values()
+    )
+    if len(prices) > 2 and gaps and len(changes) == len(prices) and one_way:
+        return None
     total = (prices[last] - prices[first]) * 100 / prices[first]
     coin = next(
         (records[0][k] for k in ("coin_name", "name", "symbol") if records[0].get(k)),

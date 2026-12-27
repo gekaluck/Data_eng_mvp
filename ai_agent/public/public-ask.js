@@ -20,7 +20,7 @@ let updateLive;
 
 function start(technical) {
   updateLive = setUpLiveAsk({
-    show: (question, state) => showLive(question, state, technical),
+    show: (question, state, scroll) => showLive(question, state, scroll, technical),
     showing: () => selected === LIVE,
   });
   // The page works without it: examples carry their own dates.
@@ -49,7 +49,7 @@ function scrollToAnswer() {
   entry.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
 }
 
-function showLive(question, state, technical) {
+function showLive(question, state, scroll, technical) {
   selected = LIVE;
   markCard(null);
   if (state.kind === "answered") {
@@ -69,7 +69,7 @@ function showLive(question, state, technical) {
       reply.append(el("p", "refusal-reason", state.message));
     }
   }
-  scrollToAnswer();
+  if (scroll) scrollToAnswer();
 }
 
 export async function showAsk(params, technical) {
@@ -91,6 +91,7 @@ export async function showAsk(params, technical) {
         await showAsk(new URLSearchParams({ question: id }), technical);
         if (selected === id) scrollToAnswer();
       });
+      examples.hidden = false; // an earlier load may have failed
     }
     if (selected !== key) return;
     // An old link can name an example this version of the site left out.

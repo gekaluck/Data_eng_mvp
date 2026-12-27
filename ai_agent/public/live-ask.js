@@ -38,7 +38,7 @@ async function send(question) {
 }
 
 /**
- * show(question, state): draw this question and its state in the answer area
+ * show(question, state, scroll): draw this question and its state, and bring it into view if asked
  * showing(): whether the visitor is still looking at their own question
  * Returns update(), to call after the answer area changes for another reason.
  */
@@ -54,12 +54,12 @@ export function setUpLiveAsk({ show, showing }) {
     back.textContent = latest?.state.kind === "working" ? "Your question is still running" : "Show your answer";
   }
 
-  function draw() {
-    show(latest.question, latest.state);
+  function draw(scroll = true) {
+    show(latest.question, latest.state, scroll);
     update();
   }
 
-  back.addEventListener("click", draw);
+  back.addEventListener("click", () => draw());
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const question = box.value.trim();
@@ -72,7 +72,9 @@ export function setUpLiveAsk({ show, showing }) {
     latest.state = await send(question);
     button.removeAttribute("aria-disabled");
     // A visitor who opened an example keeps it, with a button to come back.
-    if (showing()) draw();
+    // One who is typing the next question keeps the box in view.
+    const typing = document.activeElement === box && box.value.trim() !== question;
+    if (showing()) draw(!typing);
     else update();
   });
   return update;

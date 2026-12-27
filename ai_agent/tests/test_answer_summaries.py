@@ -405,3 +405,17 @@ def test_uncertain_one_day_moves_do_not_claim_a_leader(rows):
 def test_one_day_moves_need_their_dates():
     rows = tuple(row[1:] for row in DROPS)
     assert verified_summary(DROP_COLUMNS[1:], rows, False) == "The table shows 5 rows."
+
+
+def test_one_coins_sharpest_drops_are_not_read_as_a_price_trend():
+    rows = (
+        move("2026-12-05", "Bitcoin", "BTC", 100, 84.7),
+        move("2026-11-02", "Bitcoin", "BTC", 90, 82.35),
+        move("2026-11-20", "Bitcoin", "BTC", 95, 89.3),
+    )
+    assert verified_summary(DROP_COLUMNS, rows, False) == (
+        "The largest one-day drop shown was Bitcoin's, -15.30% on 2026-12-05."
+    )
+    # Two dates are usually the ends of a period, so they keep the price change.
+    ends = verified_summary(DROP_COLUMNS, rows[:2], False)
+    assert ends.startswith("Bitcoin rose from $82.35 on 2026-11-02")

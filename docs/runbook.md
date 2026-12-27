@@ -852,9 +852,11 @@ Package the site:
 This writes `ai_agent/runtime/public-site`: static files in `public/`, and `app.py` with only
 the modules the service needs. It deploys nothing. If it reports unexpected files, look at
 what is in the folder first. An `.env` file there would be deployed, so it stops the build.
+Files that a newer version no longer packages, such as Explore's `demo*` files (D092), also stop it.
+Delete them and run it again, but keep `.vercel`, which links the folder to its project.
 
-**Before publishing**, review the questions, answers, SQL and rows in the three bundled JSON
-files. Visitors can download them. The field checks can't catch private text inside an
+**Before publishing**, review the questions, answers, SQL and rows in `ask-recordings.json`.
+Visitors can download it. The field checks can't catch private text inside an
 otherwise valid answer. Market and live Ask show current CoinCap data, so confirm display
 rights before opening the site.
 
