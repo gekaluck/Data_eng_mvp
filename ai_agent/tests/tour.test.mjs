@@ -1,6 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { steps as localSteps } from "../agent_service/ui/local-tour.js";
 import { besideTarget, litArea, phonePanel } from "../agent_service/ui/tour.js";
+import { load } from "./packaged-site.mjs";
+
+const { steps: publicSteps } = await load("public-tour.js");
+const titles = (steps) => steps.map((step) => step.title);
+
+test("the public tour starts at the question box, and the technical link adds two steps", () => {
+  assert.deepEqual(titles(publicSteps(() => {}, false)),
+    ["Ask your own question", "See what you can get back", "Compare coins", "How it started"]);
+  assert.deepEqual(titles(publicSteps(() => {}, true)),
+    ["Ask your own question", "See what you can get back", "Check the SQL", "Compare coins", "Check the dates", "How it started"]);
+});
+
+test("the local tour covers Ask, Market and About before its optional steps", () => {
+  assert.deepEqual(titles(localSteps(() => {})), ["Ask a question", "Compare coins", "How it started"]);
+});
 
 const bounds = { left: 8, top: 70, right: 1272, bottom: 712 };
 const size = { width: 328, height: 190 };
