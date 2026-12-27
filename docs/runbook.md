@@ -874,7 +874,8 @@ Do these once, in this order. Menu names on these sites change, so go by the set
 1. **Keep it private.** The site uses the Vercel project `market-trace`. To start over, create an
    empty one with `npx vercel project create <name>`. In the project, open
    **Settings > Deployment Protection** and set Vercel Authentication to **All Deployments**.
-   Leave exceptions and shareable links off until you decide to open the site.
+   Leave exceptions and shareable links off until you decide to open the site. To open it, choose
+   **Standard Protection**: the main address is public and the others still need a Vercel sign-in.
 2. **Model key.** In the [Claude Console](https://platform.claude.com/), create a workspace for the
    site and set its monthly spend limit to **$5**. Create an API key **in that workspace**. This limit
    is the only hard ceiling on the bill.
@@ -909,6 +910,56 @@ Do these once, in this order. Menu names on these sites change, so go by the set
 
 Then check that Ask shows a data date, Market loads and one real question gets an answer.
 
+### Save and read visitors' questions (D093)
+
+The site saves each question, its answer and its SQL as one file under `ask-questions/` in the S3
+bucket. Without the key below it works as usual and saves nothing.
+
+**Set it up once:**
+
+1. **Delete old questions automatically.** In S3, open the bucket's **Management** tab and create a
+   lifecycle rule. Limit it to the prefix `ask-questions/` and expire current versions after **180 days**.
+   If versioning is on for the bucket, also permanently delete noncurrent versions after 1 day. Check the
+   prefix before saving: a rule for the whole bucket would delete the captured data.
+2. **Key for the site.** In IAM, create a user without console access. Give it only this inline policy,
+   then create an access key:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Action": "s3:PutObject",
+         "Resource": "arn:aws:s3:::<bucket>/ask-questions/*"
+       }
+     ]
+   }
+   ```
+
+3. **Settings.** In Vercel, add `ASK_LOG_S3_KEY_ID` and `ASK_LOG_S3_SECRET` for Production and mark both
+   as sensitive. The bucket and region come from the `GOLD_S3_` settings. Then deploy.
+4. **Reading on this PC.** Add `arn:aws:s3:::<bucket>/ask-questions/*` to the `s3:GetObject` resources of
+   the user behind `CAPTURE_S3_ACCESS_KEY_ID`. It can already list the bucket.
+
+**Read them:**
+
+```powershell
+.\.venv\Scripts\python.exe -m ai_agent.saved_questions
+```
+
+This prints one line per question and replaces `ai_agent/runtime/saved-questions.jsonl`, which Git
+ignores. Look at declined and failed questions first. A saved answer isn't proof that it's right: check
+the figures before adding a question to the evaluation set, and record a fresh answer for an example.
+Remove anything personal, and don't publish a visitor's exact words.
+
+**First checks by symptom:**
+
+- **Nothing is saved.** Look in the Vercel logs. `Questions are not being saved` means a key setting is
+  missing. `question not saved: ClientError` usually means the policy's `ask-questions/*` suffix or the
+  bucket is wrong. `TimeoutError` or a connection error means S3 was slow; the visitor still got an answer.
+- **The download says AccessDenied.** The reader's policy is missing the resource in step 4.
+
 **First checks by symptom:**
 
 - **The data date is old.** The site rechecks S3 at most every 10 minutes. After that, the date
@@ -925,7 +976,7 @@ Then check that Ask shows a data date, Market loads and one real question gets a
 - **Market shows an error with Try again.** Same S3 checks as above. If `/v1/data` works and only
   Market fails, look for `query tool=` lines with an error code.
 - **Every question fails but Market works.** Look at `failed=` in the log. The log never holds the
-  question or the SQL, so repeat the question in the local preview to see them.
+  question or the SQL. Read them from the [saved questions](#save-and-read-visitors-questions-d093).
 
 ### Record the example answers on Ask again
 
