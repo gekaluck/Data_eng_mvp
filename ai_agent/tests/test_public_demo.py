@@ -178,6 +178,7 @@ def test_the_service_folder_holds_only_what_it_needs(tmp_path):
     for package in ("fastapi", "anthropic", "duckdb==2.0.1", "boto3"):
         assert re.search(rf"^{package}", requirements, re.MULTILINE)
     assert json.loads((site / "vercel.json").read_text()) == {
+        "framework": "fastapi",
         "functions": {"app.py": {"maxDuration": 60}}
     }
     assert (site / ".python-version").read_text().strip() == "3.12"

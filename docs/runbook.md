@@ -871,9 +871,10 @@ rights before opening the site.
 
 Do these once, in this order. Menu names on these sites change, so go by the setting.
 
-1. **Keep it private.** In the Vercel project, open **Settings > Deployment Protection** and set
-   Vercel Authentication to **All Deployments**. Leave exceptions and shareable links off until
-   you decide to open the site.
+1. **Keep it private.** The site uses the Vercel project `market-trace`. To start over, create an
+   empty one with `npx vercel project create <name>`. In the project, open
+   **Settings > Deployment Protection** and set Vercel Authentication to **All Deployments**.
+   Leave exceptions and shareable links off until you decide to open the site.
 2. **Model key.** In the [Claude Console](https://platform.claude.com/), create a workspace for the
    site and set its monthly spend limit to **$5**. Create an API key **in that workspace**. This limit
    is the only hard ceiling on the bill.

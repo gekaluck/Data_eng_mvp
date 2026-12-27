@@ -236,7 +236,11 @@ def build(output=OUTPUT):
     packages = "\n".join(requirements(ROOT / "requirements-hosted.txt"))
     assets["requirements.txt"] = f"{packages}\n".encode()
     assets[".python-version"] = b"3.12\n"
-    settings = {"functions": {"app.py": {"maxDuration": 60}}}
+    # Name the framework: the Vercel project may still be set up for a static site.
+    settings = {
+        "framework": "fastapi",
+        "functions": {"app.py": {"maxDuration": 60}},
+    }
     assets["vercel.json"] = json.dumps(settings, indent=2).encode()
 
     output.mkdir(parents=True, exist_ok=True)
