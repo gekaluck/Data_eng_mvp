@@ -273,6 +273,9 @@ textarea::placeholder { color: var(--muted); }
   .result-view :is(th, td) { padding-inline: 0.25rem; }
   .result-view td.result-coin { white-space: normal; overflow-wrap: normal; }
   .result-view .ticker { display: block; margin: 0; }
+  /* Five columns, such as a date, a coin, two prices and a change, fit a 375px phone. */
+  .result-view table:has(th:nth-child(5)) { font-size: 0.8125rem; }
+  .result-view table:has(th:nth-child(5)) :is(th, td) { padding-inline: 0.1875rem; }
 }
 
 .refusal-title { margin: 0 0 0.25rem; font-weight: 700; color: var(--refused); }
