@@ -32,34 +32,28 @@
     <main>
       <section class="view" id="ask" aria-label="Ask">
         <noscript>Enable JavaScript to use this site.</noscript>
-        <div class="composer">
+        <form class="composer">
           <div class="ask-head">
-            <h2>Ask about the data</h2>
+            <h2><label for="live-question">Ask about the crypto market</label></h2>
             <p class="data-date"></p>
           </div>
-          <p class="ask-note">Choose a recorded question to see how it works.<span data-technical> Open Evidence for the SQL and checks.</span></p>
-          <nav class="ask-questions" aria-label="Recorded questions"></nav>
-        </div>
+          <div class="try-row">
+            <input id="live-question" type="text" maxlength="300" autocomplete="off" aria-describedby="live-note"
+              placeholder="Which coin gained the most over the last 30 days?">
+            <button type="submit" class="ask">Ask</button>
+          </div>
+          <p class="ask-note" id="live-note">Answers usually take about 10 seconds. Questions are processed by Claude.</p>
+        </form>
+        <section class="try-examples" aria-labelledby="examples-heading">
+          <h2 id="examples-heading">New here? See what you can get back</h2>
+          <nav class="example-cards" aria-labelledby="examples-heading"></nav>
+        </section>
         <button type="button" class="retry-question back-to-live" hidden></button>
         <article class="entry" aria-live="polite">
+          <p class="answer-kind"></p>
           <h3 class="question"></h3>
-          <div class="reply"><p class="note">Loading recorded answers…</p></div>
+          <div class="reply"><p class="note">Loading the examples…</p></div>
         </article>
-        <section class="try-ask" aria-label="Ask your own question">
-          <div class="try-invite">
-            <p>Want to try your own?</p>
-            <button type="button" class="ask">Ask a question</button>
-          </div>
-          <form class="try-form" hidden>
-            <label for="live-question">Your question</label>
-            <div class="try-row">
-              <input id="live-question" type="text" maxlength="300" autocomplete="off" aria-describedby="live-note"
-                placeholder="Which coin gained the most over the last 30 days?">
-              <button type="submit" class="ask">Ask</button>
-            </div>
-            <p class="ask-note" id="live-note">Answers usually take about 10 seconds. Questions are processed by Claude.</p>
-          </form>
-        </section>
         <aside class="sources" aria-label="What the agent can answer">
           <h2>What the agent can answer</h2>
           <p>Questions about daily prices, market caps, trading volume and ranks, with recent averages and rank changes.</p>

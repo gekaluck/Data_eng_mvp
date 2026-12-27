@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from ai_agent.public_snapshot import ANSWER_FIELDS, QUESTIONS
+from ai_agent.public_snapshot import ANSWER_FIELDS, OPTIONAL, QUESTIONS
 
 ROOT = Path(__file__).resolve().parent
 UI = ROOT / "agent_service" / "ui"
@@ -74,6 +74,7 @@ SHELL = (
     "public-tour.js",
     "public-ask.js",
     "live-ask.js",
+    "example-cards.js",
     "coverage.js",
     "market-source.js",
     "tour-memory.js",
@@ -128,7 +129,7 @@ def check_table(table, where):
 
 def validate_recordings(recordings):
     """The answers the Ask page replays (D084)."""
-    if set(recordings) != set(QUESTIONS):
+    if not set(QUESTIONS) - OPTIONAL <= set(recordings) <= set(QUESTIONS):
         raise ValueError("Review the recorded question list")
     for key, item in recordings.items():
         if set(item) != {"label", "question", "recorded", "seconds", "data"}:

@@ -43,8 +43,7 @@ async function send(question) {
  * Returns update(), to call after the answer area changes for another reason.
  */
 export function setUpLiveAsk({ show, showing }) {
-  const invite = document.querySelector(".try-invite");
-  const form = document.querySelector(".try-form");
+  const form = document.querySelector("#ask .composer");
   const box = form.querySelector("input");
   const button = form.querySelector("button");
   const back = document.querySelector(".back-to-live");
@@ -60,11 +59,6 @@ export function setUpLiveAsk({ show, showing }) {
     update();
   }
 
-  invite.querySelector("button").addEventListener("click", () => {
-    invite.hidden = true;
-    form.hidden = false;
-    box.focus();
-  });
   back.addEventListener("click", draw);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -77,7 +71,7 @@ export function setUpLiveAsk({ show, showing }) {
     draw();
     latest.state = await send(question);
     button.removeAttribute("aria-disabled");
-    // A visitor who moved to a recorded answer keeps it, with a button to come back.
+    // A visitor who opened an example keeps it, with a button to come back.
     if (showing()) draw();
     else update();
   });

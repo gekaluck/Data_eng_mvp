@@ -16,7 +16,7 @@ from ai_agent.public_demo import (
     validate_examples,
     validate_recordings,
 )
-from ai_agent.public_snapshot import QUESTIONS, record_answer
+from ai_agent.public_snapshot import OPTIONAL, QUESTIONS, record_answer
 
 
 def files_in(folder):
@@ -40,6 +40,7 @@ def test_static_site_is_self_contained(tmp_path):
         "ask-recordings.json",
         "public-ask.js",
         "live-ask.js",
+        "example-cards.js",
         "coverage.js",
         "market-source.js",
         "market.js",
@@ -77,7 +78,7 @@ def test_static_site_is_self_contained(tmp_path):
     assert (static / "fonts/archivo-latin.woff2").read_bytes().startswith(b"wOF2")
     assert "connect-src 'self'" in html and "form-action 'none'" in html
     # One form, sent by script. form-action stops the browser sending it anywhere itself.
-    assert re.findall(r"<form[^>]*>", html) == ['<form class="try-form" hidden>']
+    assert re.findall(r"<form[^>]*>", html) == ['<form class="composer">']
     assert all(
         path in names
         for path in re.findall(r'(?:src|href)="([^"]+\.(?:css|js))"', html)
@@ -280,6 +281,33 @@ def test_recorded_questions_are_the_ones_ask_offers():
     html = (UI / "index.html").read_text(encoding="utf-8")
     offered = re.findall(r'data-question="([^"]+)">([^<]+)</button>', html)
     assert [(label, question) for question, label in offered] == [*QUESTIONS.values()]
+
+
+def test_ask_puts_the_box_first_then_the_examples_then_the_answer():
+    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
+    parts = ['id="live-question"', 'class="example-cards"', 'class="entry"']
+    places = [html.index(part) for part in parts]
+    assert places == sorted(places)
+    assert "Ask about the crypto market" in html
+    assert "New here? See what you can get back" in html
+    assert "try-invite" not in html
+
+
+def test_every_card_has_a_question_that_can_be_recorded():
+    script = (PUBLIC / "example-cards.js").read_text(encoding="utf-8")
+    assert set(re.findall(r'id: "(\w+)"', script)) == set(QUESTIONS)
+
+
+def test_the_page_can_launch_without_an_optional_example():
+    saved = public_file("ask-recordings.json")
+    for key in OPTIONAL:
+        saved.pop(key, None)
+    validate_recordings(saved)
+    with pytest.raises(ValueError, match="question list"):
+        validate_recordings({**saved, "other": saved["caps"]})
+    del saved["caps"]
+    with pytest.raises(ValueError, match="question list"):
+        validate_recordings(saved)
 
 
 def public_file(name):
