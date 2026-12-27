@@ -2,7 +2,7 @@
 
 Anyone with the link can call this, so it differs from the local app in three ways: it
 offers only these four routes, it always answers in Fast mode, and its replies and logs
-never carry internal errors. Rate limits and the spending cap sit outside this code, in
+never carry internal errors. Each question and its answer can be saved privately (D093). Rate limits and the spending cap sit outside this code, in
 the Vercel firewall and the Anthropic workspace (docs/runbook.md).
 """
 
@@ -34,12 +34,14 @@ from ai_agent.agent_service.views import (
     validate_window,
 )
 from ai_agent.hosted.gold_store import GoldUnavailable
+from ai_agent.hosted.question_log import SaveQuestion
 from ai_agent.hosted.tools import GoldRun, RunGateway
 from ai_agent.mcp_server.audit import ExecuteAuditEntry, SampleAuditEntry
 
 logger = logging.getLogger("ai_agent.hosted")
 
 MAX_QUESTION_CHARS = 300
+SAVE_SECONDS = 3  # the longest a visitor waits for their question to be saved
 FAILED = "Couldn't answer that one. Try rewording it or asking something simpler."
 UNAVAILABLE = (
     "Live questions aren't available right now. The recorded answers still work."
@@ -105,7 +107,11 @@ def _from_this_site(request: Request) -> None:
         raise HTTPException(status_code=415, detail="Send JSON.")
 
 
-def create_hosted_app(store: Store, provider: Callable[[], StructuredLlm]) -> FastAPI:
+def create_hosted_app(
+    store: Store,
+    provider: Callable[[], StructuredLlm],
+    save: SaveQuestion | None = None,
+) -> FastAPI:
     """Build the service. `provider` is called per question, so a missing key is not fatal."""
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -122,6 +128,7 @@ def create_hosted_app(store: Store, provider: Callable[[], StructuredLlm]) -> Fa
     async def answer_question(question: Question) -> dict[str, Any]:
         started = perf_counter()
         costs = CostLog()
+        run = response = None
         try:
             run = await asyncio.to_thread(store.current)
             agent = AgentLoop(provider(), RunGateway(run, AuditLog()), trace_sink=costs)
@@ -137,14 +144,32 @@ def create_hosted_app(store: Store, provider: Callable[[], StructuredLlm]) -> Fa
                 if expected
                 else {"outcome": "failed", "message": FAILED}
             )
+        duration_ms = round((perf_counter() - started) * 1000)
         logger.info(
             "question outcome=%s ms=%d input_tokens=%d output_tokens=%d failed=%s",
             reply["outcome"],
-            round((perf_counter() - started) * 1000),
+            duration_ms,
             costs.input_tokens,
             costs.output_tokens,
             ",".join(costs.failed) or None,
         )
+        if save is not None:
+            record = {
+                "question": question.question,
+                "outcome": reply["outcome"],
+                "data_as_of": run and run.latest_date,
+                "gold_run": run and run.run,
+                "prompt_version": response and response.prompt_version,
+                "model": response and response.model_id,
+                "sql": response and response.sql,
+                "reason": reply.get("reason"),
+                "answer": reply.get("answer"),
+                "duration_ms": duration_ms,
+                "input_tokens": costs.input_tokens,
+                "output_tokens": costs.output_tokens,
+                "failed": costs.failed,
+            }
+            await _save(save, record)
         return reply
 
     @app.get("/v1/data")
@@ -181,6 +206,14 @@ def create_hosted_app(store: Store, provider: Callable[[], StructuredLlm]) -> Fa
         return await _view(read)
 
     return app
+
+
+async def _save(save: SaveQuestion, record: dict[str, Any]) -> None:
+    """Save before replying, because Vercel may stop the function once it has replied."""
+    try:
+        await asyncio.wait_for(asyncio.to_thread(save, record), SAVE_SECONDS)
+    except Exception as exc:  # the visitor gets their answer either way
+        logger.warning("question not saved: %s", type(exc).__name__)
 
 
 def _visitor_reply(response: AgentResponse, data_as_of: str) -> dict[str, Any]:

@@ -210,7 +210,7 @@ print(json.dumps(result))
 
 def test_the_packaged_service_starts_alone(tmp_path, export):
     site = build(tmp_path / "site")
-    secrets = ("ANTHROPIC", "GOLD_S3", "AWS_", "PYTHONPATH")
+    secrets = ("ANTHROPIC", "GOLD_S3", "ASK_LOG", "AWS_", "PYTHONPATH")
     env = {k: v for k, v in os.environ.items() if not k.startswith(secrets)}
     # No sign-in saved on this computer may stand in for the missing key.
     env |= {"PYTHONDONTWRITEBYTECODE": "1", "APPDATA": str(tmp_path)}
@@ -232,6 +232,13 @@ def test_the_packaged_service_starts_alone(tmp_path, export):
     # A module missing from SERVICE would be found in this repository instead.
     for path in result["modules"]:
         assert os.path.realpath(path).startswith(os.path.realpath(site)), path
+
+
+def test_the_question_box_says_that_questions_are_saved(tmp_path):
+    page = build(tmp_path / "site") / "public" / "index.html"
+    note = re.search(r'id="live-note">(.*?)</p>', page.read_text(encoding="utf-8"))[1]
+    assert "saved with their answers" in note
+    assert "Don’t include personal information" in note
 
 
 def test_an_unlisted_folder_stops_the_build(tmp_path):

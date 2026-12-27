@@ -641,3 +641,7 @@ Then live Ask made the saved examples look old. Explore was a whole tab of answe
 could answer the same questions, and I found it confusing on my own site. I didn't mind the examples
 being old, since they are there to show what you can ask. They just didn't need their own page. Ask now
 starts with the question box, with a few example cards under it and one place for the answer (D092).
+
+When I opened the site, I realised I had made it too quiet. To protect visitors, it logged how long a
+question took but never what the question was, so I couldn't learn from the ones it got wrong. It now
+saves each question and answer privately, says so beside the box, and saves nothing about who asked (D093).

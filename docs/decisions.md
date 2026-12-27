@@ -3423,3 +3423,32 @@ Once Ask was live, Explore looked like a second, older version of the same thing
 
 **Revisit if**: visitors open examples but never ask, or the evaluation set scores lower on v12. It has
 not been run on v11 or v12 yet.
+
+## D093 — Save visitors' questions and answers
+
+**2026-12-27** · Extends D090. Supersedes its "Little is logged" rule for saved questions; the Vercel
+logs still hold no question text or SQL.
+
+The site is open, and nobody could tell what people asked or which questions failed.
+
+| Option | Trade-off |
+|---|---|
+| **One private file per question in the existing S3 bucket (picked)** | No new service, and the site's key can only add files. Needs a small command to read them |
+| Write the text to the Vercel logs | No setup, but logs are kept for a short time and are awkward to review |
+| A hosted database | Easy to query. Another service to run for a few questions a week |
+
+- **What is saved:** the question, outcome, answer with its rows, SQL, data date, Gold upload, prompt
+  version, model, time and tokens. Failed and declined questions are saved too, because they teach the most.
+- **What isn't:** IP address, browser, cookies or any visitor ID. The question itself can still contain
+  personal details, so the page says questions are saved and asks people not to include any.
+- **Deleted after 180 days** by an S3 lifecycle rule. The local download is replaced each time, so
+  deleted questions leave the PC too.
+- **An answer matters more than its record.** Saving gets one try and at most 3 seconds, before the
+  reply, because Vercel may stop the function after it. If it fails, only the error type is logged.
+- **Saved answers aren't test cases yet.** Each needs a checked reference answer before it joins the
+  evaluation set, and an example is recorded again rather than copied.
+
+**Alternatives considered**: saving only failures, which hides what people like to ask; asking for consent
+on each question, which is a lot for a site that saves nothing about the person.
+
+**Revisit if**: the site is promoted, people type personal details, or reading the files by hand gets slow.

@@ -94,6 +94,7 @@ SERVICE = (
     "hosted/__init__.py",
     "hosted/duckdb_engine.py",
     "hosted/gold_store.py",
+    "hosted/question_log.py",
     "hosted/service.py",
     "hosted/tools.py",
     "mcp_server/__init__.py",
