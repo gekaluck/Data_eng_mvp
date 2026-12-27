@@ -38,16 +38,24 @@ All six are real Ask answers, drawn by the code that draws live ones.
 |---|---|---|
 | Bitcoin over 14 days | How did Bitcoin's daily price change over the last 14 days of data? | Have it |
 | Ethereum vs Bitcoin | How did Ethereum compare with Bitcoin over 60 days? | **New** |
-| Biggest drops | Which seven coins fell the most in the last 20 days? | **New** |
+| Biggest drops | What were the five sharpest one-day drops in the last 60 days? | **New** |
 | Rank movers | Which coins moved up the most in market cap rank compared with 30 days ago? | Have it |
 | Largest coins | Which five coins have the largest market cap in the latest snapshot? | Have it |
 | Solana averages | What are the latest 7-snapshot averages for Solana's price and volume? | Have it |
 
-The saved "biggest drops" came from an evaluation run and lacks the fields Ask's page needs, so it
-is recorded again. The two recordings cost about 8 cents and need a separate yes. If either answer
+"Biggest drops" uses a question Yevhenii asked on the live site. The two recordings cost about 8 cents and need a separate yes. If either answer
 reads badly, the page launches without that card.
 
 The card pictures are drawn from the recorded rows, so they can't disagree with the answer.
+
+### Two fixes from that live answer
+
+The five figures matched Trino, but the answer read "The table shows 5 rows", never said that all
+five drops came on Dec 5, and its table was cut off on a phone.
+
+- An answer listing one-day gains or drops names the largest one and its date.
+- A coin and its ticker share one column whichever name the query gives the coin, and a five-column
+  table fits a 375-pixel phone.
 
 ## What goes away
 
@@ -81,7 +89,8 @@ the current data. It gains the two new example questions.
 
 ## Not included
 
-Changes to Market, About, the question service, its limits, or how live answers are written.
+Changes to Market, About, the question service or its limits. Live answers change only as described
+above.
 
 ## Done when
 
