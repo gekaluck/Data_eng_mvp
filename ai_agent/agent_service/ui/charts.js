@@ -350,7 +350,7 @@ export function lineChart(container, {
   container.tabIndex = 0;
   container.setAttribute("aria-label", `${chartLabel}. Use left and right arrows to read values.`);
   container.onfocus = () => showIndex(active);
-  container.onblur = rest;
+  container.onblur = hide;
   container.onkeydown = (event) => {
     if (event.key === "ArrowLeft") showIndex(Math.max(active - 1, 0));
     else if (event.key === "ArrowRight") showIndex(Math.min(active + 1, points.length - 1));
