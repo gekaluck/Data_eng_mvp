@@ -636,3 +636,8 @@ even when my computer is off, and says how old the data is (D090).
 I also took out the one-day example. It was a good lesson about date windows and a poor introduction to
 the project. About now tells what happened: I started this to practice, I stopped for three months, and
 the gap in the data is where I learned the most.
+
+Then live Ask made the saved examples look old. Explore was a whole tab of answers beside a box that
+could answer the same questions, and I found it confusing on my own site. I didn't mind the examples
+being old, since they are there to show what you can ask. They just didn't need their own page. Ask now
+starts with the question box, with six example cards under it and one place for the answer (D092).

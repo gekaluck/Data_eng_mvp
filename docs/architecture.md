@@ -199,7 +199,7 @@ call moved from local Airflow to the cloud.
   temperature-zero setting (D042, D070)
 - The same agent process serves a local web UI at `http://127.0.0.1:8010/ui/` (`/`
   redirects there): one static HTML/CSS/JS page, named Market Trace (D081), under `ai_agent/agent_service/ui/`, no
-  build step, no extra process, no external requests. It combines Ask and Explore with fixed
+  build step, no extra process, no external requests. It combines Ask with fixed
   Market and Data health views, plus an About page that explains the project. Each Ask
   request is independent. The newest 20 answers are saved in the browser's `localStorage`
   and listed under the question box after a reload; the server keeps none (D073). Cancel
@@ -246,15 +246,12 @@ call moved from local Airflow to the cloud.
   days grouped into runs of one state, the latest day's row count per table, and the lag
   behind today's UTC date. Missing stretches are matched against a short list of known
   gaps with their decision or incident; anything else shows as unexplained (D055)
-- The **Explore** tab (`#demo` in links) reads two static files. `demo-recordings.json` holds three curated
-  Ask and evaluation responses with their original SQL and selected evidence.
-  `demo-prices.json` holds three fixed DuckDB query results. The browser calculates
-  returns and renders the charts locally. Explore never submits an Ask request.
-- The **public site** has its own entry page in `ai_agent/public/`, with the tabs Ask, Explore,
-  Market and About. The `?view=technical` link adds SQL, evidence and Data health (D089). It runs the
-  local app's own code (`market.js`, `answer.js`, `tabs.js`). Explore and the four recorded Ask answers
-  are static files. A visitor can also open a box and ask a question (`live-ask.js`, D090). It stores
-  one value in the browser: that the tour invitation was answered (D082).
+- The **public site** has its own entry page in `ai_agent/public/`, with the tabs Ask, Market and
+  About. The `?view=technical` link adds SQL, evidence and Data health (D089). It runs the local app's
+  own code (`market.js`, `answer.js`, `tabs.js`). Ask has a question box (`live-ask.js`, D090), example
+  cards (`example-cards.js`) and one answer area for both (D092). The examples are recorded answers in
+  `ask-recordings.json`, and each card's picture is drawn from its rows. The site stores one value in
+  the browser: that the tour invitation was answered (D082).
 - The **hosted service** (`ai_agent/hosted/`) answers those questions and feeds Market. It reads the
   Gold export that `export_gold` uploads to S3 (D062), so it works with the PC off and shows the date
   its data runs to.
