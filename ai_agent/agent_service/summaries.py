@@ -126,7 +126,10 @@ def describe_rows(records: list[Record], dates: tuple[date, date] | None) -> str
     if dates and "window_price_change_pct" in records[0]:
         return _window_changes(records, *dates)
     return (
-        _daily_prices(records) or _market_cap_ranks(records) or _rank_changes(records)
+        _daily_prices(records)
+        or _market_cap_ranks(records)
+        or _rank_changes(records)
+        or _one_day_moves(records)
     )
 
 
@@ -313,6 +316,40 @@ def _daily_moves(changes: dict[date, Decimal], dates: int) -> str:
     text = f" It {_join(counts)}. The largest daily {noun} {_join(extremes)}."
     if missing := dates - len(changes):
         text += f" Daily change is missing for {missing} of the {dates} dates."
+    return text
+
+
+def _one_day_moves(records: list[Record]) -> str | None:
+    """Gains or drops picked from several coins or dates. Name the largest and its date."""
+    name = next((k for k in ("coin_name", "name", "symbol") if k in records[0]), None)
+    needed = {"snapshot_date", "prev_price_usd", "price_usd", "price_change_pct"}
+    if not name or not needed <= records[0].keys():
+        return None
+    moves = []
+    for row in records:
+        before, after = number(row["prev_price_usd"]), number(row["price_usd"])
+        change = number(row["price_change_pct"])
+        if not row[name] or not before or before < 0 or after is None or change is None:
+            return None
+        if abs((after - before) * 100 / before - change) > Decimal("1e-6"):
+            return None
+        try:
+            day = date.fromisoformat(str(row["snapshot_date"]))
+        except ValueError:
+            return None
+        moves.append((abs(change), change, row[name], day))
+    if not (all(m[1] < 0 for m in moves) or all(m[1] > 0 for m in moves)):
+        return None
+    size, change, coin, day = max(moves, key=lambda m: m[0])
+    if sum(m[0] == size for m in moves) > 1:
+        return None
+    text = (
+        f"The largest one-day {'drop' if change < 0 else 'gain'} shown was {coin}'s, "
+        f"{percent(change, signed=True)} on {day}."
+    )
+    if all(m[3] == day for m in moves):
+        count = "Both" if len(moves) == 2 else f"All {len(moves)}"
+        text += f" {count} were on that date."
     return text
 
 

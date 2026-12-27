@@ -55,7 +55,9 @@ def prompt(stage: str, payload: dict[str, Any]) -> str:
             "30 for \"lately\" or \"recently\" with no period given. Return name, symbol, "
             "start_date, end_date, start_price_usd, end_price_usd and "
             "window_price_change_pct under exactly those names, one row per coin. "
-            "This does not apply to daily prices, one-day moves, ranks or volumes."
+            "This does not apply to daily prices, one-day moves, ranks or volumes.\n"
+            "For one-day gains or drops, return snapshot_date, name, symbol, "
+            "prev_price_usd, price_usd and price_change_pct under exactly those names."
         ),
         "critic": (
             "Judge whether the SQL and bounded result actually answer the question at "
