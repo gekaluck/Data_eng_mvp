@@ -296,7 +296,7 @@ def test_ask_puts_the_box_first_then_the_examples_then_the_answer():
     places = [html.index(part) for part in parts]
     assert places == sorted(places)
     assert "Ask about the crypto market" in html
-    assert "New here? See what you can get back" in html
+    assert "New here? Try an example" in html
     assert "try-invite" not in html
 
 

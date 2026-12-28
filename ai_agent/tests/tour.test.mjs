@@ -9,13 +9,13 @@ const titles = (steps) => steps.map((step) => step.title);
 
 test("the public tour starts at the question box, and the technical link adds two steps", () => {
   assert.deepEqual(titles(publicSteps(() => {}, false)),
-    ["Ask your own question", "See what you can get back", "Compare coins", "How it started"]);
+    ["Ask your own question", "See what you can get back", "Compare coins", "See how it’s built"]);
   assert.deepEqual(titles(publicSteps(() => {}, true)),
-    ["Ask your own question", "See what you can get back", "Check the SQL", "Compare coins", "Check the dates", "How it started"]);
+    ["Ask your own question", "See what you can get back", "Check the SQL", "Compare coins", "Check the dates", "See how it’s built"]);
 });
 
 test("the local tour covers Ask, Market and About before its optional steps", () => {
-  assert.deepEqual(titles(localSteps(() => {})), ["Ask a question", "Compare coins", "How it started"]);
+  assert.deepEqual(titles(localSteps(() => {})), ["Ask a question", "Compare coins", "See how it’s built"]);
 });
 
 const bounds = { left: 8, top: 70, right: 1272, bottom: 712 };

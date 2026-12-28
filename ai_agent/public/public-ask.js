@@ -101,9 +101,6 @@ export async function showAsk(params, technical) {
     const { question, data, recorded, seconds } = saved[id];
     setHeading(question, answerLabel({ recorded, seconds: technical ? seconds : undefined }));
     renderEnvelope(reply, data, { showEvidence: technical });
-    if (!technical && id === "solana") {
-      reply.append(el("p", "note", "The volume average uses only days with recorded volume."));
-    }
   } catch {
     recordings = null;
     if (!list.childElementCount) examples.hidden = true;

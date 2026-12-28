@@ -3452,3 +3452,39 @@ The site is open, and nobody could tell what people asked or which questions fai
 on each question, which is a lot for a site that saves nothing about the person.
 
 **Revisit if**: the site is promoted, people type personal details, or reading the files by hand gets slow.
+
+## D094 — Ask uses Market's stablecoin list
+
+**2026-12-28** · Extends D060 and D085.
+
+The first question saved from the live site asked how the stablecoin share had changed over 60 days. Ask
+declined, correctly: Gold has no asset type. But Market already showed that share from a reviewed list.
+
+| Option | Trade-off |
+|---|---|
+| **Give the model Market's list of five coin IDs (picked)** | A small change. A test keeps the Python and JavaScript copies the same |
+| Add an asset type to Gold | One source for everything, but it touches Spark, dbt, the export and the allow-list |
+
+- **The rule names the coin IDs and forbids adding to them.** "The market" means the tracked coins that day,
+  about 20, never all of crypto. Prompt `agent-loop-v13`.
+- **The sentence is written by code** from the share on the first and last dates, with the high and low. It
+  always says that coins entering or leaving the tracked list also move the share: USDe was tracked on 32 days.
+
+**Revisit if**: a second category is needed, such as wrapped or staked coins. Then it belongs in Gold.
+
+## D095 — Example cards show their answer, and About shows the system
+
+**2026-12-28** · Changes the look of D092's cards and replaces the About story.
+
+- **Cards.** The old pictures were unlabelled blue bars, so Ethereum vs Bitcoin was two blocks. Each card is now
+  a question with a small answer: up to four named coins with values, or a line with its result. Values
+  still come only from the recorded rows. Labels also let a gain and a drop share one picture.
+- **The stablecoin question replaces Solana averages.** Its card appears once an answer is recorded.
+- **About.** The story of a laptop being switched off was too small to be technical and too detailed to be a
+  summary. About now has a one-line summary, the architecture in three lanes, three results, and why a
+  learning project uses more tools than 20 coins need. The longer story stays in `journey.md`.
+- **The architecture picture is plain lists styled with CSS,** not an image, so it stacks on a phone and reads in
+  order with a screen reader. The local app shows the same section.
+- **Both pages now say they cover the 20 largest coins.**
+
+**Revisit if**: the capture limit changes from 20, or the public site stops using DuckDB. Both are named in the text.

@@ -54,7 +54,7 @@
             <button type="button" class="example" data-question="Which five coins have the largest market cap in the latest snapshot?">Largest market caps</button>
             <button type="button" class="example" data-question="How did Bitcoin’s daily price change over the last 14 days of data?">Bitcoin over 14 days</button>
             <button type="button" class="example" data-question="Which coins moved up the most in market cap rank compared with 30 days ago?">Rank changes</button>
-            <button type="button" class="example" data-question="What are the latest 7-snapshot averages for Solana’s price and volume?">Solana averages</button>
+            <button type="button" class="example" data-question="How has the stablecoin share of the market changed over the last 60 days?">Stablecoin share</button>
             <button type="button" class="example" data-question="How did Ethereum compare with Bitcoin over 60 days?">Ethereum vs Bitcoin</button>
             <button type="button" class="example" data-question="What were the five sharpest one-day drops in the last 60 days?">Biggest drops</button>
           </div>
@@ -171,23 +171,62 @@
         <div class="panels">
         <!-- story:start. The same text is in public/index.html and agent_service/ui/index.html; a test compares them. -->
         <section class="panel story" aria-labelledby="story-title">
-          <h2 id="story-title" tabindex="-1">Why I built Market Trace</h2>
+          <h2 id="story-title" tabindex="-1">About Market Trace</h2>
           <div class="story-text">
-            <p>I started Market Trace in February 2026 to practice data engineering. Crypto prices change every day, so there was always new data to work with. The first job just fetched prices. By April it had grown into a full pipeline.</p>
-            <p>Then I stopped for three months, and so did the data. It only arrived when my laptop was on. Fixing that taught me more than the original plan: collection now runs in the cloud, and a missed day shows up as a gap instead of a guess.</p>
-            <p>With data I could trust, I added an AI agent. You can ask it questions in plain English and check its answers against the data.</p>
+            <p class="lead">A data platform I built end to end, with an AI agent that answers questions about the crypto market in plain English.</p>
+            <p>It follows the 20 largest coins by market cap: collected once a day, cleaned and tested, then ready to explore in charts or ask about.</p>
             <p class="byline">Built by Yevhenii Lukianchuk</p>
           </div>
         </section>
+        <section class="panel architecture" aria-labelledby="architecture-title">
+          <h2 id="architecture-title">How it works</h2>
+          <ol class="flow">
+            <li class="lane">
+              <div class="lane-head"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 18z"/></svg><h3>Collect</h3><p>Every day, in the cloud</p></div>
+              <ol class="steps">
+                <li><strong>CoinCap</strong><span>Prices, market caps and volume</span></li>
+                <li><strong>GitHub Actions</strong><span>Takes one snapshot a day</span></li>
+                <li><strong>Amazon S3</strong><span>Keeps every raw file</span></li>
+              </ol>
+              <p class="handoff">New files are picked up every hour</p>
+            </li>
+            <li class="lane">
+              <div class="lane-head"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg><h3>Refine</h3><p>A pipeline run by Airflow</p></div>
+              <ol class="steps">
+                <li class="bronze"><strong>Bronze</strong><span>Raw data, close to how it arrived</span></li>
+                <li class="silver"><strong>Silver</strong><span>Cleaned by Spark, stored in Iceberg</span></li>
+                <li class="gold"><strong>Gold</strong><span>Analysis tables from dbt and Spark</span></li>
+              </ol>
+              <p class="handoff">The newest Gold tables are copied to S3 for the public site</p>
+            </li>
+            <li class="lane">
+              <div class="lane-head"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/></svg><h3>Ask</h3><p>Each time you ask a question</p></div>
+              <ol class="steps">
+                <li><strong>Claude</strong><span>Turns the question into SQL</span></li>
+                <li><strong>Query check</strong><span>Read-only, from five approved tables</span></li>
+                <li><strong>SQL engine</strong><span>DuckDB on the public site, Trino locally</span></li>
+                <li><strong>Answer check</strong><span>Figures must match the rows</span></li>
+              </ol>
+            </li>
+          </ol>
+        </section>
+        <section class="panel proof" aria-labelledby="proof-title">
+          <h2 id="proof-title">What I’m proud of</h2>
+          <ul>
+            <li><strong>1 day missed</strong><span>in 107 days when I left the project alone and collection ran by itself.</span></li>
+            <li><strong>5 tables</strong><span>are all the agent can read. When they can’t support an answer, it says so.</span></li>
+            <li><strong>2 builds</strong><span>of the main tables, in Spark and dbt, so tests can compare the results.</span></li>
+          </ul>
+        </section>
+        <section class="panel how" aria-labelledby="tools-title">
+          <h2 id="tools-title">Why so many tools?</h2>
+          <p>This began as a learning project. Twenty coins a day would fit in a spreadsheet, so some of these choices are far bigger than the data needs.</p>
+          <p>I picked Airflow, Spark, Iceberg, Trino and dbt to learn how a larger platform fits together. For this much data alone I’d choose something much simpler. The public site already runs on DuckDB.</p>
+        </section>
         <!-- story:end -->
-          <section class="panel how">
-            <h2>How it works</h2>
-            <p>Each day, a scheduled job saves a snapshot from CoinCap. Airflow coordinates the processing. Spark and dbt calculate the same metrics independently so I can compare their results.</p>
-            <p>Ask uses AI to write a read-only SQL query. Open Evidence to check the query and its results. Market draws charts directly from the data and uses AI for commentary when you request it.</p>
-            <p>Some dates have no snapshot. <a href="#health">Check dates in Data health</a> before comparing periods.</p>
-          </section>
           <details class="coverage-details">
             <summary>View data coverage</summary>
+            <p class="panel-note">Some dates have no snapshot. <a href="#health">Check them in Data health</a> before comparing periods.</p>
             <div class="metrics about-figures" aria-live="polite"></div>
           </details>
         </div>

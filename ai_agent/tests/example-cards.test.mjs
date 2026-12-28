@@ -11,29 +11,53 @@ const values = (key, column) => {
   return result_rows.map((row) => row[result_columns.indexOf(column)]);
 };
 
-test("the Bitcoin card draws the 14 prices in the answer", () => {
+test("the Bitcoin card draws its 14 prices and says how far they moved", () => {
   const picture = cardPicture(saved.bitcoin.data);
   assert.equal(picture.kind, "line");
-  assert.equal(picture.values.length, 14);
   assert.deepEqual(picture.values, values("bitcoin", "price_usd"));
+  assert.equal(picture.headline, "+1.52%");
+  assert.equal(picture.note, "to $46,975");
+  assert.equal(picture.tone, "gain");
 });
 
-test("a ranking draws bars from its own rows, largest coins and rank moves alike", () => {
-  assert.deepEqual(cardPicture(saved.caps.data), { kind: "bars", values: values("caps", "market_cap_usd") });
-  assert.deepEqual(cardPicture(saved.ranks.data), { kind: "bars", values: values("ranks", "rank_improvement_30d").slice(0, 6) });
-});
-
-test("a one-row answer shows its figures", () => {
-  assert.equal(cardPicture(saved.solana.data).kind, "figures");
-});
-
-test("drops are drawn by size, and an unusable value falls back to figures", () => {
-  const data = (rows) => ({
-    result_columns: ["name", "price_change_pct"], result_rows: rows,
-    result_view: { kind: "table", columns: ["name", "price_change_pct"], x: null, y: null },
+test("a share over time leads with where it ended", () => {
+  const rows = [["2026-12-26", 14.855], ["2026-10-27", 10.2969], ["2026-11-20", "12.4"]];
+  const picture = cardPicture({
+    result_columns: ["snapshot_date", "stablecoin_share_pct"], result_rows: rows,
+    result_view: { kind: "line", x: "snapshot_date", y: "stablecoin_share_pct", columns: [] },
   });
-  assert.deepEqual(cardPicture(data([["Monero", -26], ["Bitcoin", "-15.3"]])), { kind: "bars", values: [26, 15.3] });
-  assert.equal(cardPicture(data([["Monero", -26], ["Bitcoin", null]])).kind, "figures");
+  assert.deepEqual(picture.values, [10.2969, 12.4, 14.855]); // in date order
+  assert.equal(picture.headline, "14.9%");
+  assert.equal(picture.note, "from 10.3%");
+  assert.equal(picture.tone, "share");
+});
+
+test("a ranking names up to four coins with their own values", () => {
+  assert.deepEqual(cardPicture(saved.caps.data).rows.map((r) => [r.label, r.value]), [
+    ["BTC", "$945.6B"], ["ETH", "$186.6B"], ["USDT", "$169.8B"], ["USDC", "$68.8B"]]);
+  assert.deepEqual(cardPicture(saved.ranks.data).rows.map((r) => [r.label, r.value, r.tone]), [
+    ["USDS", "↑ 4", "gain"], ["LEO", "↑ 2", "gain"], ["USDC", "↑ 1", "gain"], ["HYPE", "↑ 1", "gain"]]);
+  const drops = cardPicture(saved.drops.data).rows;
+  assert.deepEqual(drops.map((r) => r.label), ["XMR", "DOGE", "SOL", "WBTC"]);
+  assert.equal(drops[0].value, "−26.0%");
+  assert.equal(drops[0].size, 1);
+});
+
+test("a gain and a drop can share a picture because each is labelled", () => {
+  const picture = cardPicture(moves([["Bitcoin", "BTC", -10], ["Ethereum", "ETH", "5"]]));
+  assert.deepEqual(picture.rows, [
+    { label: "BTC", value: "−10.0%", size: 1, tone: "loss" },
+    { label: "ETH", value: "+5.00%", size: 0.5, tone: "gain" },
+  ]);
+});
+
+test("an unusable value falls back to figures", () => {
+  assert.equal(cardPicture(moves([["Monero", "XMR", -26], ["Bitcoin", "BTC", null]])).kind, "figures");
+});
+
+const moves = (rows) => ({
+  result_columns: ["name", "symbol", "price_change_pct"], result_rows: rows,
+  result_view: { kind: "table", columns: ["name", "price_change_pct"], x: null, y: null },
 });
 
 test("dates that repeat are not joined into one line", () => {
@@ -45,9 +69,9 @@ test("dates that repeat are not joined into one line", () => {
 });
 
 test("cards keep their order and leave out an example without a recording", () => {
-  assert.deepEqual(CARDS.map((card) => card.id), ["bitcoin", "compare", "drops", "ranks", "caps", "solana"]);
-  const { bitcoin, solana } = saved;
-  assert.deepEqual(shownCards({ solana, bitcoin }).map((card) => card.id), ["bitcoin", "solana"]);
+  assert.deepEqual(CARDS.map((card) => card.id), ["bitcoin", "compare", "drops", "ranks", "caps", "stablecoins"]);
+  const { bitcoin, caps } = saved;
+  assert.deepEqual(shownCards({ caps, bitcoin }).map((card) => card.id), ["bitcoin", "caps"]);
 });
 
 test("every answer says what it is", () => {
