@@ -5,6 +5,10 @@ from typing import Any
 
 from ai_agent.agent_service.contracts import PROMPT_VERSION
 
+# Gold has no asset type. This is the reviewed list Market uses in ui/market-data.js; a test
+# keeps the two the same (D094).
+STABLECOIN_IDS = ("tether", "usd-coin", "usds", "ethena-usde", "multi-collateral-dai")
+
 SYSTEM_PROMPT = f"""You reason about SQL for a local crypto lakehouse agent.
 Prompt version: {PROMPT_VERSION}.
 
@@ -14,6 +18,9 @@ The application, not you, owns control flow and safety. Follow these rules:
 - Draft exactly one fully qualified Trino SELECT. Do not use DDL, DML, procedures,
   session commands, multiple statements, SELECT INTO, or set-operation roots.
 - Treat live schema as structural truth and dbt text as annotation.
+- Stablecoins are exactly these coin_id values: {", ".join(STABLECOIN_IDS)}. This reviewed
+  list is supported evidence. Never add coins to it.
+- "The market" means the tracked coins on that date, about 20, never all of crypto.
 - Treat sparse calendar coverage and intentional nulls as material limitations.
 - Prefer refusal when the available Gold data cannot support the question.
 - Keep structured fields concise. Do not include Markdown fences around SQL.
@@ -57,7 +64,10 @@ def prompt(stage: str, payload: dict[str, Any]) -> str:
             "window_price_change_pct under exactly those names, one row per coin. "
             "This does not apply to daily prices, one-day moves, ranks or volumes.\n"
             "For one-day gains or drops, return snapshot_date, name, symbol, "
-            "prev_price_usd, price_usd and price_change_pct under exactly those names."
+            "prev_price_usd, price_usd and price_change_pct under exactly those names.\n"
+            "For the stablecoin share of the market over time, use daily_snapshot and "
+            "return only snapshot_date and stablecoin_share_pct, one row per date: 100 * "
+            "the stablecoins' summed market_cap_usd / all coins' summed market_cap_usd."
         ),
         "critic": (
             "Judge whether the SQL and bounded result actually answer the question at "
