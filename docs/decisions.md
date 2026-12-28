@@ -3481,8 +3481,11 @@ declined, correctly: Gold has no asset type. But Market already showed that shar
   still come only from the recorded rows. Labels also let a gain and a drop share one picture.
 - **The stablecoin question replaces Solana averages.** Its card appears once an answer is recorded.
 - **About.** The story of a laptop being switched off was too small to be technical and too detailed to be a
-  summary. About now has a one-line summary, the architecture in three lanes, three results, and why a
+  summary. About now has a one-line summary, the architecture in three lanes, four lessons, and why a
   learning project uses more tools than 20 coins need. The longer story stays in `journey.md`.
+- **The lessons come from this repo's incidents:** I2 and D032 (backfill cost), I10 and I11 (a fake flat day), I29 and D051
+  (a range with a hole) and I23 (crashes scored as refusals). They replace three headline figures, which told a
+  technical reader little.
 - **The architecture picture is one line with stops,** like the trace in the name, and leads with the tools. A first
   version used boxes, which looked generic. It is plain lists styled with CSS, so it turns vertical on a phone and
   reads in order with a screen reader. The local app shows the same section.
