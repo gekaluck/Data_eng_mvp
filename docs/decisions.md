@@ -3483,8 +3483,9 @@ declined, correctly: Gold has no asset type. But Market already showed that shar
 - **About.** The story of a laptop being switched off was too small to be technical and too detailed to be a
   summary. About now has a one-line summary, the architecture in three lanes, three results, and why a
   learning project uses more tools than 20 coins need. The longer story stays in `journey.md`.
-- **The architecture picture is plain lists styled with CSS,** not an image, so it stacks on a phone and reads in
-  order with a screen reader. The local app shows the same section.
+- **The architecture picture is one line with stops,** like the trace in the name, and leads with the tools. A first
+  version used boxes, which looked generic. It is plain lists styled with CSS, so it turns vertical on a phone and
+  reads in order with a screen reader. The local app shows the same section.
 - **Both pages now say they cover the 20 largest coins.**
 
 **Revisit if**: the capture limit changes from 20, or the public site stops using DuckDB. Both are named in the text.

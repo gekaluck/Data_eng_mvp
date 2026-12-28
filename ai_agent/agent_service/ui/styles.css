@@ -453,25 +453,30 @@ th[aria-sort="descending"] .sort::after { content: " ↓"; }
 .story, .how { display: grid; grid-template-columns: 1fr 3fr; column-gap: 3rem; }
 .how h2 { grid-row: span 3; }
 .how p { grid-column: 2; max-width: 68ch; }
-/* The architecture picture: three lanes, each a row of steps (D095). Plain lists, so it
-   reads in order without the picture and stacks on a phone. */
+/* The architecture picture: three lanes of stops (D095). Plain lists, so it reads in
+   order without the picture and turns vertical on a phone. */
 .architecture h2, .proof h2 { margin-bottom: 1rem; }
 .flow, .steps, .proof ul { margin: 0; padding: 0; list-style: none; }
-.lane { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0 1.25rem; align-items: center; }
-.lane-head { display: grid; grid-template-columns: auto 1fr; gap: 0 0.625rem; align-items: center; }
+.lane { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0 1.5rem; }
+.lane-head { display: grid; grid-template-columns: auto 1fr; gap: 0 0.625rem; align-content: start; align-items: center; }
 .lane-head svg { width: 1.5rem; height: 1.5rem; color: var(--blue); }
 .lane-head h3 { margin: 0; font-size: 1.0625rem; font-weight: 600; }
 .lane-head p { grid-column: 2; margin: 0; color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
-.steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1.75rem; }
-.steps li { --tier: var(--band-rule); position: relative; padding: 0.75rem 0.875rem; border: 1px solid var(--rule); border-top: 3px solid var(--tier); border-radius: var(--round); background: var(--inset); }
-.steps strong { display: block; font-size: 0.9375rem; font-weight: 600; line-height: 1.35; }
-.steps span { display: block; margin-top: 0.125rem; color: #4a5c7c; font-size: 0.8125rem; line-height: 1.4; }
-.steps .bronze { --tier: #b8763e; }
-.steps .silver { --tier: #8d9bb0; }
-.steps .gold { --tier: #d9a21b; }
-.steps li + li::before { content: "→"; position: absolute; top: 50%; right: calc(100% + 0.3rem); width: 1.125rem; color: var(--muted); text-align: center; transform: translateY(-50%); }
-.handoff { grid-column: 2; margin: 0; padding: 0.625rem 0; color: var(--muted); font-size: 0.8125rem; }
-.handoff::before { content: "↓"; margin-right: 0.5rem; color: var(--blue); font-weight: 600; }
+/* One line runs through every stop, like the trace the project is named after. */
+.steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.steps li { --stop: var(--blue); position: relative; padding: 1.75rem 1.25rem 0 0; }
+.steps li::before { content: ""; position: absolute; top: 0.6875rem; left: 0; right: 0; height: 2px; background: var(--band-rule); }
+.steps li:last-child::before { right: auto; width: 0.5rem; }
+.steps li::after { content: ""; position: absolute; top: 0.25rem; left: 0; width: 1rem; height: 1rem; box-sizing: border-box; border: 3px solid var(--stop); border-radius: 50%; background: white; }
+.steps :is(.bronze, .silver, .gold)::after { background: var(--stop); }
+.steps .bronze { --stop: #b8763e; }
+.steps .silver { --stop: #8d9bb0; }
+.steps .gold { --stop: #d9a21b; }
+.steps small { display: block; color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
+.steps strong { display: block; font-size: 1.0625rem; font-weight: 600; line-height: 1.35; }
+.steps span { display: block; margin-top: 0.125rem; color: #4a5c7c; font-size: 0.8125rem; line-height: 1.45; }
+.handoff { grid-column: 2; margin: 0; padding: 0.75rem 0 1.25rem; color: var(--muted); font-size: 0.8125rem; }
+.handoff::before { content: "↓"; display: inline-block; width: 1rem; margin-right: 0.5rem; color: var(--blue); font-weight: 600; text-align: center; }
 .proof ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2rem; padding-bottom: 0.5rem; }
 .proof strong { display: block; color: var(--blue); font-size: 1.625rem; font-weight: 600; font-stretch: 88%; line-height: 1.25; }
 .proof li span { display: block; margin-top: 0.25rem; line-height: 1.5; }
@@ -527,10 +532,13 @@ th[aria-sort="descending"] .sort::after { content: " ↓"; }
 }
 @media (max-width: 40rem) {
   .page { padding: 0 0.75rem; }
-  .steps { grid-auto-flow: row; gap: 0.375rem; }
-  .steps li { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.5rem; align-items: baseline; padding: 0.5rem 0.75rem; border-top-width: 1px; border-top-color: var(--rule); border-left: 3px solid var(--tier); }
-  .steps span { margin: 0; }
-  .steps li + li::before { content: none; }
+  .steps { grid-auto-flow: row; }
+  .steps li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); column-gap: 0.5rem; padding: 0 0 0.875rem 1.75rem; }
+  .steps li::before { top: 0.75rem; bottom: -0.75rem; left: 0.4375rem; right: auto; width: 2px; height: auto; }
+  .steps li:last-child { padding-bottom: 0; }
+  .steps li:last-child::before { content: none; }
+  .steps small { line-height: 1.4375rem; }
+  .steps span { grid-column: 2; margin: 0; }
   .proof ul { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .coverage-layout :is(th, td) { padding: 0.675rem 0.4rem; }
   .masthead { padding-top: 0.75rem; }

@@ -67,3 +67,9 @@ test("a coin's symbol joins its name whichever name the query gives the coin", (
   assert.deepEqual(table.columns.map(c => c.label), ["Coin", "Price (USD)"]);
   assert.equal(table.columns[0].className, "result-coin");
 });
+
+test("a share is a level, so only a change in it has a sign", () => {
+  assert.equal(columnFormat("stablecoin_share_pct", [15.0125])(15.0125), "15.01%");
+  assert.equal(columnFormat("stablecoin_share_pct", [null, 9])(null), "n/a");
+  assert.equal(columnFormat("share_change_pct", [4.8])(4.8), "+4.80%");
+});
