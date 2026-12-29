@@ -173,8 +173,8 @@
         <section class="panel story" aria-labelledby="story-title">
           <h2 id="story-title" tabindex="-1">About Market Trace</h2>
           <div class="story-text">
-            <p class="lead">A data platform I built end to end, with an AI agent that answers questions about the crypto market in plain English.</p>
-            <p>It follows the 20 largest coins by market cap: collected once a day, cleaned and tested, then ready to explore in charts or ask about.</p>
+            <p class="lead">I built Market Trace to see what it takes to keep a daily data pipeline running, recover from failures and verify the answers an AI agent gives.</p>
+            <p>I track the 20 largest coins by market cap. Each day brings a new snapshot. You can follow prices in Market or ask a question in plain English.</p>
             <p class="byline">Built by Yevhenii Lukianchuk</p>
           </div>
         </section>
@@ -227,6 +227,11 @@
               <h3>A date range hides its gaps</h3>
               <p>I passed the pipeline a first and last date. One day in between was never captured, so 107 good days got stuck behind it.</p>
               <p><strong>What I changed</strong> Each step now gets the exact dates. Every run also looks for days a table is missing and fills them in.</p>
+            </li>
+            <li>
+              <h3>A green pipeline can hide stale data</h3>
+              <p>Two paused jobs left the analysis tables eight days behind, even while collection and cleaning succeeded.</p>
+              <p><strong>What I changed</strong> I limited how long the pipeline waits and added tests that compare coverage across layers.</p>
             </li>
             <li>
               <h3>Test the test</h3>

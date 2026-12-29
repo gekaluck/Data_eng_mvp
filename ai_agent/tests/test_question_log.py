@@ -3,7 +3,7 @@
 import json
 import logging
 import threading
-from datetime import UTC, datetime
+from datetime import datetime
 
 import pytest
 
@@ -41,7 +41,10 @@ def test_an_answer_is_saved_with_what_is_needed_to_check_it(store):  # noqa: F81
     saved = []
     reply = ask(store, answering(), saved.append).json()
     (record,) = saved
-    assert record["duration_ms"] >= 0
+    assert record.pop("processing_ms") == record["duration_ms"] >= 0
+    asked = datetime.fromisoformat(record.pop("asked_at"))
+    answered = datetime.fromisoformat(record.pop("answered_at"))
+    assert asked <= answered
     assert {k: v for k, v in record.items() if k not in ("duration_ms", "model")} == {
         "question": QUESTION,
         "outcome": "answered",
@@ -118,22 +121,22 @@ def test_a_slow_save_does_not_hold_up_the_answer(store, monkeypatch, caplog):  #
     threading.Timer(1, release.set).start()
     reply = ask(store, answering(), lambda record: release.wait(5))
     assert reply.json()["outcome"] == "answered"
-    assert "question not saved: TimeoutError" in caplog.text
+    assert "write outcome unknown" in caplog.text
 
 
 def test_each_question_gets_its_own_dated_file():
     written = {}
-    now = datetime(2026, 12, 27, 18, 5, 9, tzinfo=UTC)
-    save = question_saver(written.__setitem__, clock=lambda: now)
-    save({"question": "Как дела?"})
-    save({"question": "Как дела?"})
+    asked = "2026-12-27T23:59:59.101+00:00"
+    save = question_saver(written.__setitem__)
+    save({"asked_at": asked, "question": "Как дела?"})
+    save({"asked_at": asked, "question": "Как дела?"})
     assert len(written) == 2
     for key, body in written.items():
-        assert key.startswith("ask-questions/2026-12-27/180509-")
+        assert key.startswith("ask-questions/2026-12-27/235959101000-")
         assert key.endswith(".json")
         assert json.loads(body) == {
-            "version": 1,
-            "asked_at": "2026-12-27T18:05:09Z",
+            "version": 2,
+            "asked_at": asked,
             "question": "Как дела?",
         }
 
@@ -161,7 +164,7 @@ def s3(monkeypatch):
 def test_saving_uses_its_own_key(monkeypatch, s3):
     for name in WRITER:
         monkeypatch.setenv(name, f" {name}\n")
-    question_log_from_env()({"question": "q"})
+    question_log_from_env()({"asked_at": "2026-12-27T18:05:09+00:00", "question": "q"})
     connection, put = s3
     config = connection.pop("config")
     assert config.retries["total_max_attempts"] == 1
@@ -270,3 +273,13 @@ def test_settings_come_from_the_environment_then_the_env_file(tmp_path, monkeypa
         "CAPTURE_S3_ACCESS_KEY_ID": "id",
         "CAPTURE_S3_SECRET_ACCESS_KEY": "s",
     }
+
+
+def test_processing_and_persistence_are_measured_separately(store, monkeypatch, caplog):  # noqa: F811
+    caplog.set_level(logging.INFO, logger="ai_agent.hosted")
+    ticks = iter([0, 1, 1, 1.25, 1.25])
+    monkeypatch.setattr(service, "perf_counter", lambda: next(ticks))
+    saved = []
+    ask(store, answering(), saved.append)
+    assert saved[0]["processing_ms"] == 1000
+    assert "ms=1250 processing_ms=1000 persistence_ms=250 save=saved" in caplog.text

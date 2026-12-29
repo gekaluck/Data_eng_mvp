@@ -47,13 +47,18 @@ const box = form.querySelector("input");
 const ask = (question) => { box.value = question; box.focus(); form.handlers.submit({ preventDefault() {} }); };
 
 test("the examples come back after a failed load, and the box works meanwhile", async () => {
-  await showAsk(new URLSearchParams(), false);
+  await showAsk(new URLSearchParams());
   assert.equal(examples.hidden, true);
   assert.ok(form.handlers.submit);
   recordingsWork = true;
-  await showAsk(new URLSearchParams(), false);
+  await showAsk(new URLSearchParams());
   assert.equal(examples.hidden, false);
   assert.ok(examples.querySelector(".example-cards").children.length >= 4);
+  const entry = document.querySelector("#ask .entry");
+  assert.match(entry.querySelector(".answer-kind").textContent, /^Recorded AI answer/);
+  const children = entry.querySelector(".reply").children;
+  assert.equal(children[0].className, "headline");
+  assert.ok(children.some(child => child.className === "evidence"));
 });
 
 test("an arriving answer comes into view, unless the visitor is typing the next question", async () => {
@@ -69,4 +74,18 @@ test("an arriving answer comes into view, unless the visitor is typing the next 
   answer();
   await settle();
   assert.equal(scrolls, 0);
+});
+
+test("cards date their previews and draw separate SVG marks across gaps", async () => {
+  const { drawCards } = await load("example-cards.js");
+  const bitcoin = structuredClone(saved.bitcoin);
+  bitcoin.data.result_rows.splice(1, 5);
+  const list = fakeNode();
+  drawCards(list, { bitcoin }, () => {});
+  const card = list.children[0];
+  assert.equal(card.children.at(-1).textContent, "Recorded Dec 24, 2026");
+  const svg = card.children[2].children.at(-1);
+  assert.equal(svg.children.length, 2);
+  assert.equal(svg.children[0].attributes.cx, "2.0");
+  assert.match(svg.children[1].attributes.points, /^55\.5,/);
 });

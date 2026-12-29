@@ -862,7 +862,9 @@ rights before opening the site.
 
 ### Choose the everyday or technical view
 
-- The root URL opens the everyday view. Add `?view=technical` before the hash for SQL,
+- Open **Evidence** on a recorded card for SQL and original rows. Open `#about?section=checks`
+  for the archived rank counts and refusal. Neither action submits a question.
+- Select **Technical view** in the header or add `?view=technical` before the hash for live answer SQL,
   pipeline details and Data health. For example, open
   [data coverage](http://127.0.0.1:8020/?view=technical#health).
 - The link only changes what is shown. Both views get the same files.
@@ -911,6 +913,15 @@ Do these once, in this order. Menu names on these sites change, so go by the set
 Then check that Ask shows a data date, Market loads and one real question gets an answer.
 
 ### Save and read visitors' questions (D093)
+
+For slow answers, compare `processing_ms` with `persistence_ms` in the service log.
+The `ms` field covers both stages through the end of the handler. A disabled writer
+reports `persistence_ms=None`. A timeout means the handler stopped waiting. Check S3
+before concluding the record is missing. A worker thread may finish the write later.
+
+Version 2 files use UTC `asked_at` for the request start and key date, and `answered_at`
+for completion of processing, including failures. The old `duration_ms` field remains
+an alias for `processing_ms`. Version 1 files used the save time for `asked_at`.
 
 The site saves each question, its answer and its SQL as one file under `ask-questions/` in the S3
 bucket. Without the key below it works as usual and saves nothing.

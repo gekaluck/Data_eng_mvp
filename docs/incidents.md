@@ -1536,3 +1536,17 @@ figures can still leave out the point.
 it, so each line chart threw an error after drawing. Ask then showed "Couldn't load the examples". The
 tests checked chart arithmetic but never drew a chart. `chart-draw.test.mjs` now draws both kinds and
 opens and closes their readouts. Open the page after deleting shared code.
+
+## I66 — The preview hid missing dates
+
+**2026-12-29** · Removing five dates from a copy of the Bitcoin recording still
+produced one continuous sparkline. The preview sorted by date but plotted by row
+number. It now draws each consecutive run separately and keeps isolated points.
+The regression test checks the positions of the SVG marks as well as the return.
+
+## I67 — Saved questions were dated at write time
+
+**2026-12-29** · A request spanning midnight could appear under the following
+day. The writer created the timestamp, while the service stopped timing before
+waiting for storage. The handler now timestamps both endpoints of processing
+and measures the wait separately. A timeout leaves the write outcome unknown.

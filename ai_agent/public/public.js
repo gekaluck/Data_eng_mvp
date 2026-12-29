@@ -10,23 +10,43 @@ import { loadMarket } from "./market-source.js";
 import { periodCoverage } from "./coverage.js";
 
 // A presentation preference only. All visitors receive the same reviewed files.
-const technical = new URLSearchParams(location.search).get("view") === "technical";
-document.body.classList.toggle("technical", technical);
-if (!technical) {
-  for (const node of document.querySelectorAll("[data-technical], #market .source-note")) node.remove();
+// Switch in place so a pending question or a live answer survives a view change.
+const mode = document.getElementById("view-mode");
+function setTechnical(enabled) {
+  document.body.classList.toggle("technical", enabled);
+  mode.setAttribute("aria-pressed", String(enabled));
 }
+function changeMode(enabled) {
+  const url = new URL(location.href);
+  if (enabled) url.searchParams.set("view", "technical");
+  else url.searchParams.delete("view");
+  const leaveHealth = !enabled && url.hash.startsWith("#health");
+  if (leaveHealth) url.hash = "about";
+  history.replaceState(history.state, "", url);
+  setTechnical(enabled);
+  if (leaveHealth) tabs.route();
+}
+mode.addEventListener("click", () => changeMode(!document.body.classList.contains("technical")));
 
 function load(name, params) {
+  const technical = new URLSearchParams(location.search).get("view") === "technical";
+  if (name === "health" && !technical) changeMode(true);
+  else setTechnical(technical);
+  if (name === "about" && params.get("section") === "checks") {
+    const panel = document.querySelector(".checks-panel");
+    panel.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: "start" });
+  }
   if (name === "market") showMarket(params);
-  if (name === "ask") showAsk(params, technical);
-  if (name === "health" && technical) showCoverage();
+  if (name === "ask") showAsk(params);
+  if (name === "health") showCoverage();
 }
 
 const tabs = setUpTabs({
   first: "ask", load,
   filled: (name) => name === "ask" && Boolean(document.querySelector("#ask .answered")),
 });
-setUpPublicTour({ openView: tabs.openView, home: tabs.home, reroute: tabs.route, technical });
+setUpPublicTour({ openView: tabs.openView, home: tabs.home, reroute: tabs.route });
 
 async function showCoverage() {
   const host = document.querySelector(".saved-coverage");

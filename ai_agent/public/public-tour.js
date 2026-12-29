@@ -72,12 +72,12 @@ export const steps = (openView, technical) => [
   },
 ];
 
-export function setUpPublicTour({ openView, home, reroute, technical }) {
+export function setUpPublicTour({ openView, home, reroute }) {
   setUpTour({
     invitation: "See how to ask a question, what you get back and how to compare coins.",
     handled: tourHandled, remember: rememberTour,
     start: (opener) => startTour({
-      steps: steps(openView, technical), opener, home, reroute,
+      steps: steps(openView, document.body.classList.contains("technical")), opener, home, reroute,
       keeps: ".example-cards a",
     }),
   });

@@ -3492,3 +3492,29 @@ declined, correctly: Gold has no asset type. But Market already showed that shar
 - **Both pages now say they cover the 20 largest coins.**
 
 **Revisit if**: the capture limit changes from 20, or the public site stops using DuckDB. Both are named in the text.
+
+## D096 — Separate market questions from evaluation examples
+
+**2026-12-28** · Extends D095 and changes D089 for recorded answers. Show collapsed
+evidence on saved examples in both views. Their SQL and rows already ship together.
+Live SQL stays in the technical view. The Bitcoin card and its summary use the same
+date-sorted prices, with return computed before rounding.
+
+Keep the historical counts and hourly refusal in About. Adding them to the deck
+would mix fixed evaluation cases with periodically refreshed successful answers.
+The counts come from the archived demo at 834bbdb. The refusal quotes the
+`refuse-hourly-grain` trial in `v4-dev-fast.json`. Revisit if evaluations become
+part of the recording workflow.
+
+## D097 — Keep missing days visible and measure the wait for storage
+
+**2026-12-29** · Extends D093 and D095. The cards reuse the full chart’s daily
+runs and calendar scale. A break and a short label keep missing days visible
+without adding another axis. Each card shows when the answer was recorded.
+The technical switch changes the current view in place to preserve a live answer.
+
+Use the request start for the private object key. Record processing time in the
+object, then record the observed wait and total handler time in the service log.
+A second write to store the first write’s duration would add cost and latency.
+Revisit if operators need a per-request timing join or the hosting platform
+provides a durable asynchronous write queue.

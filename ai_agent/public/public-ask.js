@@ -2,8 +2,8 @@
 // (example-cards.js) and one answer area for both. Answers are drawn by the same code as the
 // local app (D084, D090, D092).
 import { renderEnvelope } from "./answer.js";
-import { el, fetchJson } from "./dom.js";
-import { answerLabel, CARDS, drawCards, shownCards } from "./example-cards.js";
+import { el, fetchJson, headlineList } from "./dom.js";
+import { answerLabel, CARDS, drawCards, priceFigures, shownCards } from "./example-cards.js";
 import { longDate } from "./format.js";
 import { setUpLiveAsk } from "./live-ask.js";
 
@@ -18,9 +18,9 @@ let recordings;
 let selected;
 let updateLive;
 
-function start(technical) {
+function start() {
   updateLive = setUpLiveAsk({
-    show: (question, state, scroll) => showLive(question, state, scroll, technical),
+    show: (question, state, scroll) => showLive(question, state, scroll),
     showing: () => selected === LIVE,
   });
   // The page works without it: examples carry their own dates.
@@ -49,12 +49,13 @@ function scrollToAnswer() {
   entry.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
 }
 
-function showLive(question, state, scroll, technical) {
+function showLive(question, state, scroll) {
   selected = LIVE;
   markCard(null);
   if (state.kind === "answered") {
     setHeading(question, answerLabel({ dataAsOf: state.dataAsOf }));
-    renderEnvelope(reply, state.answer, { showEvidence: technical, engine: "DuckDB" });
+    renderEnvelope(reply, state.answer, { engine: "DuckDB" });
+    reply.querySelector(".evidence").setAttribute("data-technical", "");
   } else {
     setHeading(question, "Your question");
     if (state.kind === "working") {
@@ -72,8 +73,8 @@ function showLive(question, state, scroll, technical) {
   if (scroll) scrollToAnswer();
 }
 
-export async function showAsk(params, technical) {
-  if (!updateLive) start(technical);
+export async function showAsk(params) {
+  if (!updateLive) start();
   const asked = params.get("question");
   const known = CARDS.some((card) => card.id === asked);
   const key = known ? asked : selected ?? CARDS[0].id;
@@ -88,7 +89,7 @@ export async function showAsk(params, technical) {
       drawCards(list, saved, async (id) => {
         // After a live answer the address may still name this example, so following the link
         // would change nothing.
-        await showAsk(new URLSearchParams({ question: id }), technical);
+        await showAsk(new URLSearchParams({ question: id }));
         if (selected === id) scrollToAnswer();
       });
       examples.hidden = false; // an earlier load may have failed
@@ -99,8 +100,27 @@ export async function showAsk(params, technical) {
     selected = id;
     markCard(id);
     const { question, data, recorded, seconds } = saved[id];
-    setHeading(question, answerLabel({ recorded, seconds: technical ? seconds : undefined }));
-    renderEnvelope(reply, data, { showEvidence: technical });
+    setHeading(question, answerLabel({ recorded }));
+    if (seconds !== undefined) {
+      const timing = el("span", null, " · " + seconds.toFixed(1) + " s");
+      timing.setAttribute("data-technical", "");
+      label.append(timing);
+    }
+    if (id === "stablecoins") {
+      reply.append(el("p", "panel-note",
+        "Share of tracked market cap held by USDT, USDC, USDS, USDe and DAI."));
+    }
+    const figures = id === "bitcoin" ? priceFigures(data) : [];
+    if (figures.length) reply.append(headlineList(figures));
+    renderEnvelope(reply, data, { showEvidence: true });
+    const evidence = reply.querySelector(".evidence-body");
+    if (evidence) {
+      const explanation = figures.length
+        ? "The browser calculates return from the first and last prices before rounding. Daily changes use the previous day’s price."
+        : "The chart or table uses selected columns from the query. Displayed values may be rounded.";
+      const hint = evidence.querySelector(".original-rows") ? " Expand Original rows and columns to verify the values." : "";
+      evidence.prepend(el("p", "panel-note", explanation + hint));
+    }
   } catch {
     recordings = null;
     if (!list.childElementCount) examples.hidden = true;

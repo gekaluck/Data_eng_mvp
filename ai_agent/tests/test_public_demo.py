@@ -172,7 +172,7 @@ def test_the_service_folder_holds_only_what_it_needs(tmp_path):
         assert re.search(rf"^{package}", requirements, re.MULTILINE)
     assert json.loads((site / "vercel.json").read_text()) == {
         "framework": "fastapi",
-        "functions": {"app.py": {"maxDuration": 60}}
+        "functions": {"app.py": {"maxDuration": 60}},
     }
     assert (site / ".python-version").read_text().strip() == "3.12"
 
@@ -296,7 +296,9 @@ def test_ask_puts_the_box_first_then_the_examples_then_the_answer():
     places = [html.index(part) for part in parts]
     assert places == sorted(places)
     assert "Ask about the crypto market" in html
-    assert "New here? Try an example" in html
+    assert "Explore recorded answers" in html
+    assert 'id="view-mode"' in html
+    assert '<a class="repo" href=' in html
     assert "try-invite" not in html
 
 
@@ -341,3 +343,20 @@ def test_a_refusal_is_not_recorded_as_an_answer():
         record_answer(
             lambda q: {"answer": None, "refusal_reason": "No data"}, "Label", "Q?"
         )
+
+
+def test_about_quotes_the_recorded_hourly_refusal():
+    evaluation = PUBLIC.parent / "eval"
+    cases = json.loads((evaluation / "cases/dev.json").read_text(encoding="utf-8"))
+    report = json.loads(
+        (evaluation / "reports/v4-dev-fast.json").read_text(encoding="utf-8")
+    )
+    key = "refuse-hourly-grain"
+    case = next(item for item in cases["cases"] if item["id"] == key)
+    trial = next(item for item in report["trials"] if item["case_id"] == key)
+    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
+    assert trial["outcome"] == "refusal"
+    assert trial["refusal_reason"] in html
+    assert case["question"].replace("'", "&#x27;") in html
+    assert trial["request_id"] not in html
+    assert "#about?section=checks" in html

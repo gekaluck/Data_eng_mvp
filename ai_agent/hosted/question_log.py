@@ -7,7 +7,7 @@ import json
 import logging
 import os
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 from uuid import uuid4
 
@@ -20,15 +20,13 @@ SaveQuestion = Callable[[dict[str, Any]], None]
 
 def question_saver(
     write_object: Callable[[str, bytes], None],
-    *,
-    clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> SaveQuestion:
     """Write one file per question, named by its time so a listing is in order."""
 
     def save(record: dict[str, Any]) -> None:
-        now = clock()
-        key = f"{PREFIX}{now:%Y-%m-%d}/{now:%H%M%S}-{uuid4().hex}.json"
-        body = {"version": 1, "asked_at": f"{now:%Y-%m-%dT%H:%M:%SZ}", **record}
+        asked = datetime.fromisoformat(record["asked_at"])
+        key = f"{PREFIX}{asked:%Y-%m-%d}/{asked:%H%M%S%f}-{uuid4().hex}.json"
+        body = {"version": 2, **record}
         write_object(key, json.dumps(body, ensure_ascii=False).encode("utf-8"))
 
     return save
