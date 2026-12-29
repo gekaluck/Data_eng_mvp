@@ -9,6 +9,7 @@ the Vercel firewall and the Anthropic workspace (docs/runbook.md).
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from time import perf_counter
 from typing import Annotated, Any, Protocol
 from urllib.parse import urlsplit
@@ -127,6 +128,7 @@ def create_hosted_app(
     @app.post("/v1/questions", dependencies=[Depends(_from_this_site)])
     async def answer_question(question: Question) -> dict[str, Any]:
         started = perf_counter()
+        asked_at = datetime.now(UTC)
         costs = CostLog()
         run = response = None
         try:
@@ -136,7 +138,7 @@ def create_hosted_app(
                 AgentRequest(question=question.question, profile="fast")
             )
             reply = _visitor_reply(response, run.latest_date)
-        except Exception as exc:  # no data, no model key, or a bug: never a raw error
+        except Exception as exc:  # noqa: BLE001 - never expose internal errors to visitors
             costs.failed.append(f"service:{type(exc).__name__}")
             expected = isinstance(exc, GoldUnavailable | ValueError)
             reply = (
@@ -144,15 +146,10 @@ def create_hosted_app(
                 if expected
                 else {"outcome": "failed", "message": FAILED}
             )
-        duration_ms = round((perf_counter() - started) * 1000)
-        logger.info(
-            "question outcome=%s ms=%d input_tokens=%d output_tokens=%d failed=%s",
-            reply["outcome"],
-            duration_ms,
-            costs.input_tokens,
-            costs.output_tokens,
-            ",".join(costs.failed) or None,
-        )
+        processing_ms = round((perf_counter() - started) * 1000)
+        answered_at = datetime.now(UTC)
+        persistence_ms = None
+        save_status = "disabled"
         if save is not None:
             record = {
                 "question": question.question,
@@ -164,12 +161,30 @@ def create_hosted_app(
                 "sql": response and response.sql,
                 "reason": reply.get("reason"),
                 "answer": reply.get("answer"),
-                "duration_ms": duration_ms,
+                "asked_at": asked_at.isoformat(timespec="milliseconds"),
+                "answered_at": answered_at.isoformat(timespec="milliseconds"),
+                "processing_ms": processing_ms,
+                "duration_ms": processing_ms,  # v1 readers
                 "input_tokens": costs.input_tokens,
                 "output_tokens": costs.output_tokens,
                 "failed": costs.failed,
             }
-            await _save(save, record)
+            saving = perf_counter()
+            save_status = await _save(save, record)
+            persistence_ms = round((perf_counter() - saving) * 1000)
+        # The write duration is only known once the single S3 attempt ends.
+        logger.info(
+            "question outcome=%s ms=%d processing_ms=%d persistence_ms=%s save=%s "
+            "input_tokens=%d output_tokens=%d failed=%s",
+            reply["outcome"],
+            round((perf_counter() - started) * 1000),
+            processing_ms,
+            persistence_ms,
+            save_status,
+            costs.input_tokens,
+            costs.output_tokens,
+            ",".join(costs.failed) or None,
+        )
         return reply
 
     @app.get("/v1/data")
@@ -208,12 +223,17 @@ def create_hosted_app(
     return app
 
 
-async def _save(save: SaveQuestion, record: dict[str, Any]) -> None:
+async def _save(save: SaveQuestion, record: dict[str, Any]) -> str:
     """Save before replying, because Vercel may stop the function once it has replied."""
     try:
         await asyncio.wait_for(asyncio.to_thread(save, record), SAVE_SECONDS)
-    except Exception as exc:  # the visitor gets their answer either way
+    except TimeoutError:
+        logger.warning("question save timed out: write outcome unknown")
+        return "timeout"
+    except Exception as exc:  # noqa: BLE001 - storage failures must not lose the answer
         logger.warning("question not saved: %s", type(exc).__name__)
+        return "failed"
+    return "saved"
 
 
 def _visitor_reply(response: AgentResponse, data_as_of: str) -> dict[str, Any]:

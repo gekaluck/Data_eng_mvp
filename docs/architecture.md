@@ -247,7 +247,8 @@ call moved from local Airflow to the cloud.
   behind today's UTC date. Missing stretches are matched against a short list of known
   gaps with their decision or incident; anything else shows as unexplained (D055)
 - The **public site** has its own entry page in `ai_agent/public/`, with the tabs Ask, Market and
-  About. The `?view=technical` link adds SQL, evidence and Data health (D089). It runs the local app's
+  About. Saved answers include collapsible SQL and rows. The `?view=technical` link adds live
+  evidence and Data health (D096). The site runs the local app's
   own code (`market.js`, `answer.js`, `tabs.js`). Ask has a question box (`live-ask.js`, D090), example
   cards (`example-cards.js`) and one answer area for both (D092). The examples are recorded answers in
   `ask-recordings.json`, and each card's picture is drawn from its rows. The site stores one value in

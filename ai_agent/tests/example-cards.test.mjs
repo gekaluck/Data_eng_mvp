@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { load } from "./packaged-site.mjs";
 
-const { CARDS, answerLabel, cardPicture, shownCards } = await load("example-cards.js");
+const { CARDS, answerLabel, cardPicture, priceFigures, shownCards } = await load("example-cards.js");
 const saved = JSON.parse(readFileSync(new URL("../public/ask-recordings.json", import.meta.url), "utf8"));
 const values = (key, column) => {
   const { result_columns, result_rows } = saved[key].data;
@@ -18,6 +18,16 @@ test("the Bitcoin card draws its 14 prices and says how far they moved", () => {
   assert.equal(picture.headline, "+1.52%");
   assert.equal(picture.note, "to $46,975");
   assert.equal(picture.tone, "gain");
+});
+
+test("the saved Bitcoin headline uses chronological endpoints and matches its card", () => {
+  const data = structuredClone(saved.bitcoin.data);
+  data.result_rows.reverse();
+  assert.deepEqual(priceFigures(data).map(f => f.value), ["$46,273", "$46,975", "+1.52%"]);
+  assert.deepEqual(priceFigures(saved.stablecoins.data), []);
+  assert.deepEqual(priceFigures({ ...data, result_truncated: true }), []);
+  data.result_rows[0][data.result_columns.indexOf("price_usd")] = null;
+  assert.deepEqual(priceFigures(data), []);
 });
 
 test("a share over time leads with where it ended", () => {
@@ -75,7 +85,17 @@ test("cards keep their order and leave out an example without a recording", () =
 });
 
 test("every answer says what it is", () => {
-  assert.equal(answerLabel({ recorded: "2026-12-24" }), "Example, recorded Dec 24, 2026");
-  assert.equal(answerLabel({ recorded: "2026-12-24", seconds: 9.25 }), "Example, recorded Dec 24, 2026 and answered in 9.3 s");
-  assert.equal(answerLabel({ dataAsOf: "2026-12-27" }), "Live answer, data as of Dec 27, 2026");
+  assert.equal(answerLabel({ recorded: "2026-12-24" }), "Recorded AI answer · Dec 24, 2026");
+  assert.equal(answerLabel({ dataAsOf: "2026-12-27" }), "Live AI answer · data as of Dec 27, 2026");
+});
+
+test("a missing date breaks the sparkline and preserves isolated days at calendar spacing", () => {
+  const data = structuredClone(saved.bitcoin.data);
+  data.result_rows.splice(1, 5);
+  data.result_rows.reverse();
+  const { runs, headline } = cardPicture(data);
+  assert.deepEqual(runs.map(run => run.length), [1, 8]);
+  assert.equal(runs[1][0].day - runs[0][0].day, 6);
+  assert.equal(headline, "+1.52%");
+  assert.equal(cardPicture(saved.stablecoins.data).runs.length, 1);
 });

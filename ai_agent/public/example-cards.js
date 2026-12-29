@@ -1,5 +1,6 @@
 // The example cards on the public Ask page. Each picture comes from the rows of the recorded
 // answer it opens, so the two can't disagree (D092).
+import { seriesRuns } from "./charts.js";
 import { el } from "./dom.js";
 import { longDate, money, pct } from "./format.js";
 import { headlineFigures } from "./results.js";
@@ -20,10 +21,9 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 export const shownCards = (saved) => CARDS.filter((card) => saved[card.id]);
 
 /** Says whether an answer is a recorded example or live, and which day it belongs to. */
-export function answerLabel({ recorded, seconds, dataAsOf }) {
-  if (dataAsOf) return `Live answer, data as of ${longDate(dataAsOf)}`;
-  const timing = seconds === undefined ? "" : ` and answered in ${seconds.toFixed(1)} s`;
-  return `Example, recorded ${longDate(recorded)}${timing}`;
+export function answerLabel({ recorded, dataAsOf }) {
+  if (dataAsOf) return `Live AI answer · data as of ${longDate(dataAsOf)}`;
+  return `Recorded AI answer · ${longDate(recorded)}`;
 }
 
 const tone = (change) => (change > 0 ? "gain" : change < 0 ? "loss" : null);
@@ -47,15 +47,17 @@ export function cardPicture({ result_view: view, result_columns: columns, result
   if (view?.kind === "line" && new Set(column(view.x)).size === rows.length) {
     const days = column(view.x);
     const found = numbers(view.y);
-    const values = days.map((day, i) => [String(day), found[i]])
-      .sort(([a], [b]) => a.localeCompare(b)).map(([, value]) => value);
+    const points = days.map((date, i) => ({ date, value: found[i] }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const values = points.map(p => p.value);
     if (usable(values) && values[0] > 0) {
+      const runs = seriesRuns(points, "value");
       const [first, last] = [values[0], values.at(-1)];
       if (/share/.test(view.y)) {
-        return { kind: "line", values, headline: `${last.toFixed(1)}%`, note: `from ${first.toFixed(1)}%`, tone: "share" };
+        return { kind: "line", values, runs, headline: `${last.toFixed(1)}%`, note: `from ${first.toFixed(1)}%`, tone: "share" };
       }
       const change = (last / first - 1) * 100;
-      return { kind: "line", values, headline: pct(change), note: `to ${money(last)}`, tone: tone(change) };
+      return { kind: "line", values, runs, headline: pct(change), note: `to ${money(last)}`, tone: tone(change) };
     }
   }
   const ranked = view?.kind === "bar" ? view.y
@@ -77,6 +79,19 @@ export function cardPicture({ result_view: view, result_columns: columns, result
     }
   }
   return { kind: "figures" };
+}
+
+// The saved Bitcoin example is a single daily price series. Use the same
+// sorted observations as its preview, independent of SQL row order.
+export function priceFigures(data) {
+  if (data.result_view?.y !== "price_usd" || data.result_truncated) return [];
+  const picture = cardPicture(data);
+  if (picture.kind !== "line") return [];
+  return [
+    { label: "Starting price", value: money(picture.values[0]) },
+    { label: "Ending price", value: money(picture.values.at(-1)) },
+    { label: "Return", value: picture.headline, tone: picture.tone },
+  ];
 }
 
 function shape(tag, attributes) {
@@ -106,17 +121,27 @@ function drawPicture(data) {
     }
     return box;
   }
-  const { values, headline, note, tone: direction } = picture;
+  const { values, runs, headline, note, tone: direction } = picture;
   if (direction) box.dataset.tone = direction;
   const lead = el("span", "card-lead");
   lead.append(el("span", "card-figure", headline), " ", el("span", "card-note", note));
   const svg = shape("svg", { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: "none", "aria-hidden": "true" });
   const [low, high] = [Math.min(...values), Math.max(...values)];
-  const points = values.map((value, i) => [
-    (i * WIDTH) / (values.length - 1),
-    HEIGHT - 3 - ((value - low) / (high - low || 1)) * (HEIGHT - 6),
-  ].map((n) => n.toFixed(1)).join(","));
-  svg.append(shape("polyline", { points: points.join(" "), "vector-effect": "non-scaling-stroke" }));
+  const start = runs[0][0].day;
+  const span = runs.at(-1).at(-1).day - start;
+  for (const run of runs) {
+    const points = run.map(({ day, value }) => [
+      2 + ((day - start) / span) * (WIDTH - 4),
+      HEIGHT - 3 - ((value - low) / (high - low || 1)) * (HEIGHT - 6),
+    ].map(n => n.toFixed(1)).join(","));
+    if (points.length === 1) {
+      const [cx, cy] = points[0].split(",");
+      svg.append(shape("circle", { cx, cy, r: 1.5 }));
+    } else {
+      svg.append(shape("polyline", { points: points.join(" "), "vector-effect": "non-scaling-stroke" }));
+    }
+  }
+  if (runs.length > 1) lead.append(el("span", "card-note", " · Missing days"));
   box.append(lead, svg);
   return box;
 }
@@ -127,7 +152,9 @@ export function drawCards(list, saved, choose) {
     const card = el("a");
     card.href = `#ask?question=${id}`;
     card.dataset.example = id;
-    card.append(el("strong", null, title), " ", drawPicture(saved[id].data));
+    const date = el("time", "card-date", "Recorded " + longDate(saved[id].recorded));
+    date.dateTime = saved[id].recorded;
+    card.append(el("strong", null, title), " ", drawPicture(saved[id].data), date);
     card.addEventListener("click", () => choose(id));
     return card;
   }));

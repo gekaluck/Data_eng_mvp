@@ -650,3 +650,13 @@ saves each question and answer privately, says so beside the box, and saves noth
 showed and Ask refused to answer. The two pages had been built from the same data with different
 knowledge. Ask now uses Market's list (D094). Writing the About page for a portfolio reader also made me
 say plainly that the stack is bigger than 20 coins need, because learning it was the point (D095).
+
+### December 28, 2026 — Checking the answers
+
+The Bitcoin example now shows the prices behind the return. A visitor can open the
+query and original rows, then compare two rank counts and an hourly question the
+daily data could never answer. The archived cases stay separate from live Ask.
+
+The December 29 review found two places where timing was easy to misread. The
+miniature charts compressed missing days, and the question log used the write
+time for the start of a request. Both now use the original event times.
