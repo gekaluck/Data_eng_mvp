@@ -32,6 +32,8 @@ Mirrors the component boundaries in `ai-agent-architecture.md §2.2`:
 |-------------------|--------------------------------------------------------------------------------|
 | `mcp_server/`     | Transport-agnostic MCP server: tool router (stdio + HTTP), guardrail layer (AST validation, allow-list, caps, budget, audit), and Trino / Iceberg / dbt adapters. LLM-agnostic. |
 | `agent_service/`  | The owned agent loop: bounded state machine, budget manager, critic pass, and the pinned LLM provider client. Holds no enforcement power. |
+| `hosted/`         | The public site's service: the same agent loop over the S3 Gold export in DuckDB (D090). |
+| `public/`         | The public site's own page, scripts and recorded answers. |
 | `eval/`           | Golden-set eval harness driving the agent service API; execution-accuracy scoring, pinned model IDs, versioned reports. |
 
 Phases B (RAG over catalog docs) and C (Feast feature-store bridge) are sketches in the

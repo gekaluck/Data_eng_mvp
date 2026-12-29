@@ -12,6 +12,23 @@ that ran passed, and the main design choices hold up. What's left is mostly what
 meets first: an out-of-date README, a UI that takes two extra terminals to start, and CI that
 skips the pipeline tests.
 
+## Since this review (updated 2026-12-29)
+
+The rest of this document is unchanged from December 23, apart from this section. Numbers refer to
+[the list at the end](#before-calling-it-finished).
+
+| Item | Now |
+|---|---|
+| 1. Merge the answer-grounding work | Done |
+| 2. Update the README | Done, with a link to the live site |
+| 3. Start the UI with one command | Open |
+| 4. Run the pipeline and JavaScript tests in CI | Open |
+| 5. Follow the README on a fresh clone | Open |
+| 6. Change the Jupyter token and keep services local | Open: `docker-compose.yml` still publishes its ports on every network interface |
+| 7. Refresh the status docs | Done |
+| 8. Decide on the hosted copy | Done. The [public site](https://market-trace-lac.vercel.app) reads the Gold export (D090) |
+| 10. Stop tracking `.claude/settings.local.json` | Open |
+
 ## What was checked
 
 | Check | Result |

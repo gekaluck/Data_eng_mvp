@@ -16,7 +16,7 @@ the result.
 | July | A pipeline that could run without me |
 | August | A governed way for an AI agent to read the data |
 | August to November | No commits, but the data kept arriving |
-| November to December | An agent with an evaluation suite, and an interface |
+| November to December | An agent with an evaluation suite, an interface and a public site |
 
 ## 1. Tinkering with Airflow
 
@@ -123,6 +123,18 @@ three tabs:
 
 Data health is the page I'd show first. It puts the missing spring of 2026 on the screen and
 explains it.
+
+## 9. Putting it online
+
+The first public version showed only recorded answers, because I was protecting a few dollars of
+model credit. A monthly spending cap does that job. Since late December the
+[live site](https://market-trace-lac.vercel.app) takes real questions. It reads the newest copy of
+the analysis tables from cloud storage, so it works while my computer is off, and it shows the date
+its data runs to.
+
+It also saves each question privately, with nothing about who asked. The first one it saved asked
+about the stablecoin share. Market already showed that figure and Ask refused to answer. Now both
+use the same list.
 
 ## What I'd tell someone starting the same project
 

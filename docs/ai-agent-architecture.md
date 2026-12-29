@@ -1,6 +1,6 @@
 # AI-Agent Layer on the Lakehouse — Architecture
 
-**Status:** Phase A MCP boundary, owned loop, and golden-set eval harness implemented; first paid baseline pending · **Scope:** New module in the existing lakehouse repo. Extends (never modifies) the running Bronze/Silver/Gold platform: Airflow, PySpark, Iceberg, dbt, Trino on Docker.
+**Status (2026-12-29):** Phase A is built and evaluated ([results](../ai_agent/eval/README.md)). Phases B and C were not started. Where this design and [`architecture.md`](architecture.md) differ, the latter describes what runs · **Scope:** New module in the existing lakehouse repo. Extends (never modifies) the running Bronze/Silver/Gold platform: Airflow, PySpark, Iceberg, dbt, Trino on Docker.
 
 One track, three phases. Phase A is designed in full depth; Phases B and C are sketches with open questions.
 

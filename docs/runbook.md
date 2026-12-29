@@ -736,7 +736,7 @@ Expected: HTTP 200 with exactly one of `answer` or `refusal_reason`, plus `sql`,
 `tables_used`, `result_stats`, the returned `result_columns`/`result_rows` (with
 `result_truncated`), `caveats`, passed `confidence` checks, the selected
 `model_id`, `result_view` (a checked table or chart hint, or null; D057), and
-`prompt_version=agent-loop-v4`. Runtime failures are deliberate terminal
+the current `prompt_version` (`PROMPT_VERSION` in `contracts.py`). Runtime failures are deliberate terminal
 refusals, not HTTP 500 answers fabricated from model memory. Invalid request shape/profile
 returns HTTP 422.
 

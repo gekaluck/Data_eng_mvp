@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This project stores Silver and Gold as Iceberg tables in MinIO. You now have two
+This project stores Silver and Gold as Iceberg tables in MinIO. You have three
 local ways to explore them:
 
 - **JupyterLab + Spark** for notebook-style inspection using the same Spark runtime
