@@ -1,18 +1,18 @@
 // The example cards on the public Ask page. Each picture comes from the rows of the recorded
 // answer it opens, so the two can't disagree (D092).
 import { el } from "./dom.js";
-import { longDate } from "./format.js";
+import { longDate, money, pct } from "./format.js";
 import { headlineFigures } from "./results.js";
 
 export const CARDS = [
-  { id: "bitcoin", title: "Bitcoin over 14 days", line: "A daily price chart" },
-  { id: "compare", title: "Ethereum vs Bitcoin", line: "Two coins, same 60 days" },
-  { id: "drops", title: "Biggest drops", line: "The sharpest one-day falls" },
-  { id: "ranks", title: "Rank movers", line: "Who climbed in 30 days" },
-  { id: "caps", title: "Largest coins", line: "The top five by market cap" },
-  { id: "solana", title: "Solana averages", line: "Recent price and volume" },
+  { id: "bitcoin", title: "How did Bitcoin move over 14 days?" },
+  { id: "compare", title: "How did Ethereum and Bitcoin compare over 60 days?" },
+  { id: "drops", title: "What were the sharpest one-day drops?" },
+  { id: "ranks", title: "Who climbed the ranks in 30 days?" },
+  { id: "caps", title: "Which coins are the largest?" },
+  { id: "stablecoins", title: "How has the stablecoin share changed?" },
 ];
-const MAX_BARS = 6;
+const MAX_ROWS = 4;
 const WIDTH = 120;
 const HEIGHT = 40;
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -26,7 +26,18 @@ export function answerLabel({ recorded, seconds, dataAsOf }) {
   return `Example, recorded ${longDate(recorded)}${timing}`;
 }
 
-/** What to draw for an answer: { kind: "line" | "bars" | "figures", values }. */
+const tone = (change) => (change > 0 ? "gain" : change < 0 ? "loss" : null);
+
+// "↑ 4" for rank moves, a signed percentage for changes, otherwise dollars.
+function rowValue(name, value) {
+  if (/improvement|diff/.test(name)) return `${value < 0 ? "↓" : "↑"} ${Math.abs(value)}`;
+  return /pct|change/.test(name) ? pct(value) : money(value);
+}
+
+/**
+ * What to draw for an answer, always with its own numbers:
+ * { kind: "line", values, headline, note, tone }, { kind: "rows", rows } or { kind: "figures" }.
+ */
 export function cardPicture({ result_view: view, result_columns: columns, result_rows: rows }) {
   const column = (name) => rows.map((row) => row[columns.indexOf(name)]);
   // Trino decimals arrive as text. A null must not become a zero.
@@ -34,19 +45,38 @@ export function cardPicture({ result_view: view, result_columns: columns, result
   const usable = (values) => values.length > 1 && values.every(Number.isFinite);
 
   if (view?.kind === "line" && new Set(column(view.x)).size === rows.length) {
-    const values = numbers(view.y);
-    if (usable(values)) return { kind: "line", values };
+    const days = column(view.x);
+    const found = numbers(view.y);
+    const values = days.map((day, i) => [String(day), found[i]])
+      .sort(([a], [b]) => a.localeCompare(b)).map(([, value]) => value);
+    if (usable(values) && values[0] > 0) {
+      const [first, last] = [values[0], values.at(-1)];
+      if (/share/.test(view.y)) {
+        return { kind: "line", values, headline: `${last.toFixed(1)}%`, note: `from ${first.toFixed(1)}%`, tone: "share" };
+      }
+      const change = (last / first - 1) * 100;
+      return { kind: "line", values, headline: pct(change), note: `to ${money(last)}`, tone: tone(change) };
+    }
   }
   const ranked = view?.kind === "bar" ? view.y
     : view?.columns.find((name) => /change|improvement|diff/.test(name));
-  if (ranked) {
+  const names = columns.includes("symbol") ? column("symbol") : [];
+  if (ranked && names.length && names.every(Boolean)) {
     const values = numbers(ranked);
-    // Bars show size only, so gains and drops can't share one picture.
-    if (usable(values) && (values.every((v) => v >= 0) || values.every((v) => v <= 0))) {
-      return { kind: "bars", values: values.slice(0, MAX_BARS).map(Math.abs) };
+    if (usable(values)) {
+      // Coins that didn't move have nothing to show.
+      const shown = values.map((value, i) => ({ label: names[i], amount: value }))
+        .filter(({ amount }) => amount !== 0).slice(0, MAX_ROWS);
+      const largest = Math.max(...shown.map(({ amount }) => Math.abs(amount)));
+      if (shown.length) {
+        return { kind: "rows", rows: shown.map(({ label, amount }) => ({
+          label, value: rowValue(ranked, amount), size: Math.abs(amount) / largest,
+          tone: /cap|price_usd|volume/.test(ranked) ? null : tone(amount),
+        })) };
+      }
     }
   }
-  return { kind: "figures", values: [] };
+  return { kind: "figures" };
 }
 
 function shape(tag, attributes) {
@@ -56,44 +86,48 @@ function shape(tag, attributes) {
 }
 
 function drawPicture(data) {
-  const { kind, values } = cardPicture(data);
-  const box = el("span", `card-picture ${kind}`);
-  box.setAttribute("aria-hidden", "true"); // the title and line say the same thing in words
-  if (kind === "figures") {
+  const picture = cardPicture(data);
+  const box = el("span", `card-picture ${picture.kind}`);
+  if (picture.kind === "figures") {
     const figures = headlineFigures(data.result_columns, data.result_rows, data.result_view);
-    for (const { value } of figures.slice(0, 2)) box.append(el("span", null, value));
+    for (const { value } of figures.slice(0, 2)) box.append(el("span", "card-figure", value));
     return box;
   }
-  const svg = shape("svg", { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: "none" });
-  const high = Math.max(...values);
-  if (kind === "line") {
-    const low = Math.min(...values);
-    const points = values.map((value, i) => [
-      (i * WIDTH) / (values.length - 1),
-      HEIGHT - 3 - ((value - low) / (high - low || 1)) * (HEIGHT - 6),
-    ].map((n) => n.toFixed(1)).join(","));
-    svg.append(shape("polyline", { points: points.join(" "), "vector-effect": "non-scaling-stroke" }));
-  } else {
-    const step = WIDTH / values.length;
-    values.forEach((value, i) => {
-      const height = Math.max(1, (value / (high || 1)) * HEIGHT);
-      svg.append(shape("rect", {
-        x: (i * step + step * 0.12).toFixed(1), width: (step * 0.76).toFixed(1),
-        y: (HEIGHT - height).toFixed(1), height: height.toFixed(1),
-      }));
-    });
+  if (picture.kind === "rows") {
+    for (const { label, value, size, tone: direction } of picture.rows) {
+      const row = el("span", "card-row");
+      const track = el("span", "card-track");
+      const bar = el("span", "card-bar");
+      bar.style.width = `${Math.max(2, size * 100).toFixed(1)}%`;
+      track.append(bar);
+      row.append(el("span", null, label), track, el("span", "card-value", value));
+      if (direction) row.dataset.tone = direction;
+      box.append(row);
+    }
+    return box;
   }
-  box.append(svg);
+  const { values, headline, note, tone: direction } = picture;
+  if (direction) box.dataset.tone = direction;
+  const lead = el("span", "card-lead");
+  lead.append(el("span", "card-figure", headline), " ", el("span", "card-note", note));
+  const svg = shape("svg", { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, preserveAspectRatio: "none", "aria-hidden": "true" });
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const points = values.map((value, i) => [
+    (i * WIDTH) / (values.length - 1),
+    HEIGHT - 3 - ((value - low) / (high - low || 1)) * (HEIGHT - 6),
+  ].map((n) => n.toFixed(1)).join(","));
+  svg.append(shape("polyline", { points: points.join(" "), "vector-effect": "non-scaling-stroke" }));
+  box.append(lead, svg);
   return box;
 }
 
 /** Fill the list with one link per recorded example. choose(id) runs when one is opened. */
 export function drawCards(list, saved, choose) {
-  list.replaceChildren(...shownCards(saved).map(({ id, title, line }) => {
+  list.replaceChildren(...shownCards(saved).map(({ id, title }) => {
     const card = el("a");
     card.href = `#ask?question=${id}`;
     card.dataset.example = id;
-    card.append(drawPicture(saved[id].data), el("strong", null, title), el("span", "card-line", line));
+    card.append(el("strong", null, title), " ", drawPicture(saved[id].data));
     card.addEventListener("click", () => choose(id));
     return card;
   }));

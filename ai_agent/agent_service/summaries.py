@@ -130,6 +130,7 @@ def describe_rows(records: list[Record], dates: tuple[date, date] | None) -> str
         or _market_cap_ranks(records)
         or _rank_changes(records)
         or _one_day_moves(records)
+        or _stablecoin_share(records)
     )
 
 
@@ -297,6 +298,38 @@ def _daily_prices(records: list[Record]) -> str | None:
             f"and the lowest was {usd(prices[low])} on {low}."
         )
     return text + _daily_moves(changes, len(prices))
+
+
+def _stablecoin_share(records: list[Record]) -> str | None:
+    """Stablecoins' part of the tracked market cap on several dates (D094)."""
+    if set(records[0]) != {"snapshot_date", "stablecoin_share_pct"}:
+        return None
+    shares: dict[date, Decimal] = {}
+    for row in records:
+        try:
+            day = date.fromisoformat(str(row["snapshot_date"]))
+        except ValueError:
+            return None
+        share = number(row["stablecoin_share_pct"])
+        if day in shares or share is None or not 0 <= share <= 100:
+            return None
+        shares[day] = share
+    first, last = min(shares), max(shares)
+    whole = "of the tracked coins' market cap"
+    if shares[first] == shares[last]:
+        text = f"Stablecoins were {percent(shares[first])} {whole} on both {first} and {last}."
+    else:
+        text = (
+            f"Stablecoins went from {percent(shares[first])} {whole} on {first} "
+            f"to {percent(shares[last])} on {last}."
+        )
+    high, low = max(shares, key=shares.get), min(shares, key=shares.get)
+    if len(shares) > 2 and shares[high] != shares[low]:
+        text += (
+            f" The highest was {percent(shares[high])} on {high} "
+            f"and the lowest was {percent(shares[low])} on {low}."
+        )
+    return f"{text} Coins entering or leaving the tracked list also move this share."
 
 
 def _daily_moves(changes: dict[date, Decimal], dates: int) -> str:

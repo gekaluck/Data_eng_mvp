@@ -63,11 +63,11 @@ export const steps = (openView, technical) => [
   }] : []),
   {
     kicker: "About", icon: "story",
-    title: "How it started",
+    title: "See how it’s built",
     enter: () => openView("about"),
     find: () => ({
       node: visible("#about .story-text"),
-      text: "This is the short story of the project and why the data has a gap.",
+      text: "This is what the project is. How the data gets here, and why it uses so many tools, is just below.",
     }),
   },
 ];

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="Ask questions about crypto market data, compare coins and explore daily prices.">
+  <meta name="description" content="Ask questions about the 20 largest crypto coins, compare them and explore daily prices.">
   <title>Market Trace · Crypto market data</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
@@ -33,6 +33,7 @@
         <form class="composer">
           <div class="ask-head">
             <h2><label for="live-question">Ask about the crypto market</label></h2>
+            <p class="scope">Covers the 20 largest coins by market cap</p>
             <p class="data-date"></p>
           </div>
           <div class="try-row">
@@ -43,7 +44,7 @@
           <p class="ask-note" id="live-note">Answers usually take about 10 seconds. Questions are processed by Claude and saved with their answers to improve Ask. Don’t include personal information.</p>
         </form>
         <section class="try-examples" aria-labelledby="examples-heading">
-          <h2 id="examples-heading">New here? See what you can get back</h2>
+          <h2 id="examples-heading">New here? Try an example</h2>
           <nav class="example-cards" aria-labelledby="examples-heading"></nav>
         </section>
         <button type="button" class="retry-question back-to-live" hidden></button>
@@ -54,7 +55,7 @@
         </article>
         <aside class="sources" aria-label="What the agent can answer">
           <h2>What the agent can answer</h2>
-          <p>Questions about daily prices, market caps, trading volume and ranks, with recent averages and rank changes.</p>
+          <p>Questions about the 20 largest coins: daily prices, market caps, trading volume and ranks, with recent averages and rank changes.</p>
           <p class="panel-note" data-technical>It reads five tested tables and declines when they can’t support an answer.</p>
         </aside>
       </section>
@@ -140,18 +141,79 @@
         <div class="panels">
         <!-- story:start. The same text is in public/index.html and agent_service/ui/index.html; a test compares them. -->
         <section class="panel story" aria-labelledby="story-title">
-          <h2 id="story-title" tabindex="-1">Why I built Market Trace</h2>
+          <h2 id="story-title" tabindex="-1">About Market Trace</h2>
           <div class="story-text">
-            <p>I started Market Trace in February 2026 to practice data engineering. Crypto prices change every day, so there was always new data to work with. The first job just fetched prices. By April it had grown into a full pipeline.</p>
-            <p>Then I stopped for three months, and so did the data. It only arrived when my laptop was on. Fixing that taught me more than the original plan: collection now runs in the cloud, and a missed day shows up as a gap instead of a guess.</p>
-            <p>With data I could trust, I added an AI agent. You can ask it questions in plain English and check its answers against the data.</p>
+            <p class="lead">A data platform I built end to end, with an AI agent that answers questions about the crypto market in plain English.</p>
+            <p>It follows the 20 largest coins by market cap: collected once a day, cleaned and tested, then ready to explore in charts or ask about.</p>
             <p class="byline">Built by Yevhenii Lukianchuk</p>
           </div>
+        </section>
+        <section class="panel architecture" aria-labelledby="architecture-title">
+          <h2 id="architecture-title">How it works</h2>
+          <ol class="flow">
+            <li class="lane">
+              <div class="lane-head"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 18z"/></svg><h3>Collect</h3><p>Every day, in the cloud</p></div>
+              <ol class="steps">
+                <li><small>Source</small> <strong>CoinCap API</strong> <span>Prices, market caps and volume</span></li>
+                <li><small>Snapshot</small> <strong>GitHub Actions</strong> <span>Saves one a day</span></li>
+                <li><small>Storage</small> <strong>Amazon S3</strong> <span>Keeps every raw file</span></li>
+              </ol>
+              <p class="handoff">New files are picked up every hour</p>
+            </li>
+            <li class="lane">
+              <div class="lane-head"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg><h3>Refine</h3><p>A pipeline run by Airflow</p></div>
+              <ol class="steps">
+                <li class="bronze"><small>Bronze</small> <strong>Parquet</strong> <span>Raw data, close to how it arrived</span></li>
+                <li class="silver"><small>Silver</small> <strong>Spark + Iceberg</strong> <span>Cleaned and typed tables</span></li>
+                <li class="gold"><small>Gold</small> <strong>dbt + Spark</strong> <span>Analysis tables, built both ways to compare</span></li>
+              </ol>
+              <p class="handoff">The newest Gold tables are copied to S3 for the public site</p>
+            </li>
+            <li class="lane">
+              <div class="lane-head"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/></svg><h3>Ask</h3><p>Each time you ask a question</p></div>
+              <ol class="steps">
+                <li><small>Write SQL</small> <strong>Claude</strong> <span>Turns the question into a query</span></li>
+                <li><small>Check query</small> <strong>Python</strong> <span>Read-only, from five approved tables</span></li>
+                <li><small>Run query</small> <strong>DuckDB or Trino</strong> <span>DuckDB on the public site, Trino locally</span></li>
+                <li><small>Check answer</small> <strong>Python</strong> <span>Figures must match the rows</span></li>
+              </ol>
+            </li>
+          </ol>
+        </section>
+        <section class="panel lessons" aria-labelledby="lessons-title">
+          <h2 id="lessons-title">What I learned</h2>
+          <ul>
+            <li>
+              <h3>Missed days are hard to buy back</h3>
+              <p>Backfilling five days used 498 of my 500 free API credits for the month. The history also came back without trading volume.</p>
+              <p><strong>What I changed</strong> I moved the daily capture to the cloud, so it doesn’t depend on my computer. An 87-day gap stays in the data, marked as missing.</p>
+            </li>
+            <li>
+              <h3>Wrong data can look normal</h3>
+              <p>Late pipeline runs saved the current prices under past dates. Every coin showed a 0.00% change, which looked like a quiet day.</p>
+              <p><strong>What I changed</strong> A test now fails if no coin moved at all, and each snapshot records when it was fetched.</p>
+            </li>
+            <li>
+              <h3>A date range hides its gaps</h3>
+              <p>I passed the pipeline a first and last date. One day in between was never captured, so 107 good days got stuck behind it.</p>
+              <p><strong>What I changed</strong> Each step now gets the exact dates. Every run also looks for days a table is missing and fills them in.</p>
+            </li>
+            <li>
+              <h3>Test the test</h3>
+              <p>My first AI evaluation gave a perfect score for refusing bad questions. The API key was invalid, and every crash had counted as a refusal.</p>
+              <p><strong>What I changed</strong> Crashes are now marked inconclusive, so only a real decision to refuse earns a point.</p>
+            </li>
+          </ul>
+        </section>
+        <section class="panel how" aria-labelledby="tools-title">
+          <h2 id="tools-title">Why so many tools?</h2>
+          <p>Learning them is why this project exists. I wanted to work with Airflow, Spark, Iceberg, Trino and dbt by building something real, and crypto prices gave me fresh data every day.</p>
+          <p>So the stack is far heavier than 20 coins a day need, and that was the point. If the data were the only goal, I’d choose something much simpler. The public site already runs on DuckDB alone.</p>
         </section>
         <!-- story:end -->
         <section class="panel how" aria-labelledby="demo-title">
           <h2 id="demo-title">About this demo</h2>
-          <p>The examples on Ask are recorded. Live answers and Market read the latest upload, which refreshes when my computer is on.</p>
+          <p>The examples on Ask are recorded. Live answers and Market use the newest processed data, and each page shows its date.</p>
           <p data-technical>Read <a href="https://github.com/gekaluck/Data_eng_mvp/blob/main/docs/journey.md">the full story</a> or <a href="https://github.com/gekaluck/Data_eng_mvp/blob/main/docs/architecture.md">how it’s built</a>.</p>
         </section>
         </div>

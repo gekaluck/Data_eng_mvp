@@ -200,6 +200,9 @@ export function columnFormat(name, values) {
   let format;
   if (!numeric) format = (value) => (value === null || value === undefined ? "n/a" : String(value));
   else if (RANK_OR_COUNT.test(name)) format = (value) => plainNumber(toNumber(value));
+  else if (/share/i.test(name) && /pct|percent/i.test(name) && !CHANGE.test(name)) {
+    format = (value) => (toNumber(value) === null ? "n/a" : `${toNumber(value).toFixed(2)}%`);
+  }
   else if (/pct|percent/i.test(name)) format = (value) => pct(toNumber(value));
   else if (/usd|price|market_cap|volume/i.test(name)) {
     format = (value, options) => money(toNumber(value), options);

@@ -30,9 +30,9 @@ QUESTIONS = {
         "Rank changes",
         "Which coins moved up the most in market cap rank compared with 30 days ago?",
     ),
-    "solana": (
-        "Solana averages",
-        "What are the latest 7-snapshot averages for Solana’s price and volume?",
+    "stablecoins": (
+        "Stablecoin share",
+        "How has the stablecoin share of the market changed over the last 60 days?",
     ),
     "compare": (
         "Ethereum vs Bitcoin",
@@ -44,7 +44,7 @@ QUESTIONS = {
     ),
 }
 # The page opens without these until a good answer is recorded.
-OPTIONAL = {"compare", "drops"}
+OPTIONAL = {"compare", "drops", "stablecoins"}
 
 
 def call(port, path, body):

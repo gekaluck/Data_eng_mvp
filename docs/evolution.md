@@ -645,3 +645,8 @@ starts with the question box, with a few example cards under it and one place fo
 When I opened the site, I realised I had made it too quiet. To protect visitors, it logged how long a
 question took but never what the question was, so I couldn't learn from the ones it got wrong. It now
 saves each question and answer privately, says so beside the box, and saves nothing about who asked (D093).
+
+**The first saved question paid for itself.** It asked about the stablecoin share, which Market already
+showed and Ask refused to answer. The two pages had been built from the same data with different
+knowledge. Ask now uses Market's list (D094). Writing the About page for a portfolio reader also made me
+say plainly that the stack is bigger than 20 coins need, because learning it was the point (D095).

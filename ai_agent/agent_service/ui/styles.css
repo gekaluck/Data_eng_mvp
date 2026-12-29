@@ -444,6 +444,7 @@ th[aria-sort="descending"] .sort::after { content: " ↓"; }
 .story h2 { margin: 0 0 0.75rem; font-size: 1.375rem; line-height: 1.3; }
 .story h2:focus { outline: none; }
 .story-text { max-width: 68ch; }
+.story .lead { font-size: 1.25rem; font-weight: 600; line-height: 1.4; text-wrap: balance; }
 .story p, .how p { margin: 0 0 0.875rem; }
 .story-text .byline { margin: 0; font-weight: 600; }
 .coverage-details summary { cursor: pointer; width: fit-content; color: var(--blue); }
@@ -452,6 +453,35 @@ th[aria-sort="descending"] .sort::after { content: " ↓"; }
 .story, .how { display: grid; grid-template-columns: 1fr 3fr; column-gap: 3rem; }
 .how h2 { grid-row: span 3; }
 .how p { grid-column: 2; max-width: 68ch; }
+/* The architecture picture: three lanes of stops (D095). Plain lists, so it reads in
+   order without the picture and turns vertical on a phone. */
+.architecture h2, .lessons h2 { margin-bottom: 1rem; }
+.flow, .steps, .lessons ul { margin: 0; padding: 0; list-style: none; }
+.lane { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0 1.5rem; }
+.lane-head { display: grid; grid-template-columns: auto 1fr; gap: 0 0.625rem; align-content: start; align-items: center; }
+.lane-head svg { width: 1.5rem; height: 1.5rem; color: var(--blue); }
+.lane-head h3 { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+.lane-head p { grid-column: 2; margin: 0; color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
+/* One line runs through every stop, like the trace the project is named after. */
+.steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.steps li { --stop: var(--blue); position: relative; padding: 1.75rem 1.25rem 0 0; }
+.steps li::before { content: ""; position: absolute; top: 0.6875rem; left: 0; right: 0; height: 2px; background: var(--band-rule); }
+.steps li:last-child::before { right: auto; width: 0.5rem; }
+.steps li::after { content: ""; position: absolute; top: 0.25rem; left: 0; width: 1rem; height: 1rem; box-sizing: border-box; border: 3px solid var(--stop); border-radius: 50%; background: white; }
+.steps :is(.bronze, .silver, .gold)::after { background: var(--stop); }
+.steps .bronze { --stop: #b8763e; }
+.steps .silver { --stop: #8d9bb0; }
+.steps .gold { --stop: #d9a21b; }
+.steps small { display: block; color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
+.steps strong { display: block; font-size: 1.0625rem; font-weight: 600; line-height: 1.35; }
+.steps span { display: block; margin-top: 0.125rem; color: #4a5c7c; font-size: 0.8125rem; line-height: 1.45; }
+.handoff { grid-column: 2; margin: 0; padding: 0.75rem 0 1.25rem; color: var(--muted); font-size: 0.8125rem; }
+.handoff::before { content: "↓"; display: inline-block; width: 1rem; margin-right: 0.5rem; color: var(--blue); font-weight: 600; text-align: center; }
+.lessons li { display: grid; grid-template-columns: 15rem minmax(0, 1fr) minmax(0, 1fr); gap: 0 2rem; padding: 1.125rem 0; border-top: 1px solid var(--band-rule); }
+.lessons li:last-child { padding-bottom: 0.25rem; }
+.lessons h3 { margin: 0; font-size: 1.0625rem; font-weight: 600; line-height: 1.4; text-wrap: balance; }
+.lessons p { margin: 0; line-height: 1.5; }
+.lessons p strong { display: block; color: var(--blue); font-size: 0.875rem; font-weight: 600; }
 
 /* Data health */
 .coverage-layout { align-items: stretch; grid-template-columns: minmax(0, 2fr) minmax(21rem, 1fr); }
@@ -499,9 +529,19 @@ th[aria-sort="descending"] .sort::after { content: " ↓"; }
   .story, .how { grid-template-columns: minmax(0, 1fr); }
   .how p { grid-column: 1; }
   .how h2 { grid-row: auto; margin-bottom: 0.5rem; }
+  .lane { grid-template-columns: minmax(0, 1fr); gap: 0.625rem; }
+  .handoff { grid-column: 1; padding: 0 0 0.75rem; }
 }
 @media (max-width: 40rem) {
   .page { padding: 0 0.75rem; }
+  .steps { grid-auto-flow: row; }
+  .steps li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); column-gap: 0.5rem; padding: 0 0 0.875rem 1.75rem; }
+  .steps li::before { top: 0.75rem; bottom: -0.75rem; left: 0.4375rem; right: auto; width: 2px; height: auto; }
+  .steps li:last-child { padding-bottom: 0; }
+  .steps li:last-child::before { content: none; }
+  .steps small { line-height: 1.4375rem; }
+  .steps span { grid-column: 2; margin: 0; }
+  .lessons li { grid-template-columns: minmax(0, 1fr); gap: 0.375rem; }
   .coverage-layout :is(th, td) { padding: 0.675rem 0.4rem; }
   .masthead { padding-top: 0.75rem; }
   /* Tour sits beside the name, so the tabs keep a full row. */

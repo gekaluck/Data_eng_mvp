@@ -986,8 +986,8 @@ Start the local app with its data stack running. It uses port 8010 unless you ad
 .\.venv\Scripts\python.exe -m ai_agent.public_snapshot
 ```
 
-This sends **six paid questions**. Add `--only caps` (or `bitcoin`, `ranks`, `solana`, `compare`,
-`drops`) to record one. The site leaves out the `compare` or `drops` card until it has a recording.
+This sends **six paid questions**. Add `--only caps` (or `bitcoin`, `ranks`, `stablecoins`, `compare`,
+`drops`) to record one. The site leaves out the `compare`, `drops` or `stablecoins` card until it has a recording.
 A refusal is never saved. Read each answer before committing, and don't edit its wording. The
 questions must match the starter questions in `ui/index.html`; a test compares them. Then package the
 site again.

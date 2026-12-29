@@ -128,7 +128,7 @@ async function load(days) {
       statusLine.textContent = "No snapshot data yet.";
       return;
     }
-    statusLine.textContent = `Data as of ${longDate(market.anchor_date)}, ${latest.length} coins, in USD`;
+    statusLine.textContent = `Data as of ${longDate(market.anchor_date)}, the ${latest.length} largest coins by market cap, in USD`;
     render(market, latest);
     if (state.pendingCoin) openCoin(state.pendingCoin);
     state.pendingCoin = null;
