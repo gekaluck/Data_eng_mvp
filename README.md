@@ -7,7 +7,8 @@ Bronze, Silver and Gold layers, and answers questions about them in plain Englis
 one computer with Docker Compose. Daily collection and the public site run in the cloud, so both keep
 working while that computer is off.
 
-I started it in February 2026 to learn Airflow. [How it grew from there](docs/journey.md).
+I started it in February 2026 to learn modern data tools by building something real.
+[How it grew from there](docs/journey.md).
 
 **Market Trace** is the project's interface: ask about crypto prices in plain English, then check the
 answer against the rows and SQL. The [public site](https://market-trace-lac.vercel.app) shows recorded
