@@ -3538,3 +3538,14 @@ empty. Compose passes it through the environment, because an empty `--ServerApp.
 off while an empty `JUPYTER_TOKEN` makes Jupyter generate its own.
 
 **Revisit if**: another device has to reach the stack. Put a login in front of it first.
+
+## D099 — Keep generated launcher secrets in the environment file
+
+**2026-12-30** · Extends D098. Compose reads the project’s `.env` file. Setting
+the same value in the calling shell gave a generated secret precedence over
+later edits to the file (I69). The launcher now writes only the file and
+continues to respect explicit shell overrides for Jupyter and Superset.
+
+JupyterLab uses its default origin checks. The notebook workflow opens the
+server directly, so it does not need a wildcard origin. Revisit if a separate
+frontend needs access and can name its exact origin.

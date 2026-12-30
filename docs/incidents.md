@@ -1561,3 +1561,12 @@ entries such as `"8081:8080"` publish on every network interface, so any device 
 could reach Trino, which has no login. JupyterLab can run code, and the token in use was in two commits
 of this public repository. The December 23 review found it. No sign of misuse was looked for. A port
 without an address is a public port, and a token that has been committed has to be replaced, not hidden.
+
+## I69 — Clearing the Jupyter token did not rotate it in the same shell
+
+**2026-12-30** · Reproduced with a temporary file. After the first launch,
+clearing `JUPYTER_TOKEN=` and running the initializer again left the file
+blank. The first run exported the token into the caller’s environment, and
+the second treated it as an operator override. Removing that export lets the
+next launch generate a fresh token. Tests now rotate twice in one shell and
+check an explicit override separately. Open a fresh shell after upgrading.

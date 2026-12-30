@@ -58,6 +58,7 @@ dbt/.user.yml
 *.orc
 
 # --- IDE / editor -----------------------------------------------------------
+/.claude/settings.local.json
 .vscode/
 .idea/
 *.swp

@@ -12,7 +12,7 @@ that ran passed, and the main design choices hold up. What's left is mostly what
 meets first: an out-of-date README, a UI that takes two extra terminals to start, and CI that
 skips the pipeline tests.
 
-## Since this review (updated 2026-12-29)
+## Since this review (updated 2026-12-30)
 
 The rest of this document is unchanged from December 23, apart from this section. Numbers refer to
 [the list at the end](#before-calling-it-finished).
@@ -27,7 +27,9 @@ The rest of this document is unchanged from December 23, apart from this section
 | 6. Change the Jupyter token and keep services local | Done in code ([D098](decisions.md)). A running stack needs the steps in the [runbook](runbook.md#keep-the-stack-on-this-computer) |
 | 7. Refresh the status docs | Done |
 | 8. Decide on the hosted copy | Done. The [public site](https://market-trace-lac.vercel.app) reads the Gold export (D090) |
-| 10. Stop tracking `.claude/settings.local.json` | Open |
+| 9. Tidy the workspace | Older worktrees cleaned up. The sign-in startup branch at `8baf1b8` still needs a decision. |
+| 10. Stop tracking `.claude/settings.local.json` | Removed from tracking and ignored. Preserve local edits before pulling this change. |
+| 11. Give the repository a description and topics | Pending verification on GitHub |
 
 ## What was checked
 
