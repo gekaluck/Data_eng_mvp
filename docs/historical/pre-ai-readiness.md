@@ -1,7 +1,12 @@
 # Pre-AI-Layer Readiness
 
+> **Historical record, 2026-08-07.** The checklist that led up to the AI agent. Everything on it is
+> done: the evaluation harness it lists as remaining was built in November 2026. For how the agent
+> works and scores now, read [`architecture.md`](../architecture.md) and the
+> [evaluation README](../../ai_agent/eval/README.md).
+
 The platform prerequisites and implementation gates for Phase A of the AI-agent layer.
-[`ai-agent-architecture.md`](ai-agent-architecture.md) is the design authority; this one is
+[`ai-agent-architecture.md`](../ai-agent-architecture.md) is the design authority; this one is
 the completion trail and remaining punch list against the *running system*, checked on
 2026-08-07.
 
@@ -15,12 +20,12 @@ complete; this document now records the remaining operational and implementation
 
 | Item | Evidence |
 |------|----------|
-| Hardening complete | H1–H6 all landed; the open-items table in [`incidents.md`](incidents.md) is empty |
+| Hardening complete | H1–H6 all landed; the open-items table in [`incidents.md`](../incidents.md) is empty |
 | Test suite green | 128 tests pass in Docker (`make test`), including the AI platform configuration checks |
 | Gold semantic layer exists | All five dbt Gold models and their columns carry descriptions in `dbt/models/gold/schema.yml` — the source behind `list_tables` / `get_model_docs` |
 | Read-only Trino access has a precedent | `config/trino/access-rules.json` already restricts the `superset` user to `SELECT` on `gold.crypto_dbt` (D030). The agent user is a copy of that block |
 | Bronze provenance | Snapshots record when they were fetched (D033), so the I10/I17 class of defect is detectable rather than inferred |
-| Data caveats are written down | Sparse coverage, by-design nulls, and lower-fidelity repaired days are documented in `schema.yml`, [`README.md`](README.md) and D032 |
+| Data caveats are written down | Sparse coverage, by-design nulls, and lower-fidelity repaired days are documented in `schema.yml`, [`README.md`](../README.md) and D032 |
 
 **Fixed while checking**: the Trino container was reporting `unhealthy` for days while serving
 queries normally. It predated the healthcheck in `docker-compose.yml` and was still running

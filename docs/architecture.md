@@ -74,7 +74,7 @@ lands (D027).
   After the dbt Gold tests pass (optional, D062):
   Gold + dbt artifacts --> export_gold --> S3 capture bucket, gold-export/
   (Parquet per table; latest.json points at the newest complete run;
-   read by the planned hosted copy of the agent UI)
+   read by the public site on Vercel)
 ```
 
 Everything from Bronze down runs over **an explicit list of dates**, not a fixed "today", so a
@@ -124,7 +124,7 @@ call moved from local Airflow to the cloud.
 - REST API currently served from `rest.coincap.io`
 - Current access model requires an API key
 - Provides price, market cap, volume, and historical data for cryptocurrencies
-- We fetch daily snapshots for the top 10-20 coins by market cap
+- We fetch daily snapshots for the 20 largest coins by market cap
 
 ### Orchestration - Apache Airflow
 - Runs locally via Docker Compose
@@ -247,8 +247,8 @@ call moved from local Airflow to the cloud.
   behind today's UTC date. Missing stretches are matched against a short list of known
   gaps with their decision or incident; anything else shows as unexplained (D055)
 - The **public site** has its own entry page in `ai_agent/public/`, with the tabs Ask, Market and
-  About. Saved answers include collapsible SQL and rows. The `?view=technical` link adds live
-  evidence and Data health (D096). The site runs the local app's
+  About. Saved answers include collapsible SQL and rows. The **Technical view** button, or
+  `?view=technical` in the address, adds live evidence and Data health (D096). The site runs the local app's
   own code (`market.js`, `answer.js`, `tabs.js`). Ask has a question box (`live-ask.js`, D090), example
   cards (`example-cards.js`) and one answer area for both (D092). The examples are recorded answers in
   `ask-recordings.json`, and each card's picture is drawn from its rows. The site stores one value in
@@ -346,8 +346,7 @@ Expand Evidence for an answer's actual sources. The fixed views read four tables
 - Runs last, after the dbt Gold tests pass, and copies the five allow-listed Gold tables
   as Parquet plus the dbt manifest and catalog to `gold-export/runs/<UTC stamp>/` in the
   capture bucket. `gold-export/latest.json` is written last and points at that run (D062)
-- Exists so a hosted copy of the agent UI can answer while this PC is off; that host is
-  not built yet
+- Feeds the public site, which answers while this PC is off (D090)
 - Skips when its write-only key isn't configured; once configured, a failure fails the run
 - Logic is pure and unit-tested in `dags/utils/gold_export.py`
 - The optional local reader in `ai_agent/gold_reader.py` follows one saved pointer
@@ -489,5 +488,6 @@ If this later moves to AWS, the rough mapping is:
 | PySpark (local) | EMR Serverless      |
 | Airflow (local) | MWAA or self-hosted |
 
-This is context only. The pieces already in the cloud are the daily capture (D026) and
-the optional Gold export (D062); nothing else in the project requires cloud access.
+This is context only. The pieces already in the cloud are the daily capture (D026), the
+optional Gold export (D062) and the public site on Vercel that reads it (D090). The site has its
+own model key with a monthly spend limit. The local agent and its evaluation also call the Claude API.

@@ -1,5 +1,10 @@
 # Ask UI follow-up
 
+> **Historical record, 2026-12-23.** A list of ideas from before the public site. The scope line and
+> the examples on Ask cover part of section 2 (D092, D096), and hosted Ask now handles a date in the
+> data gap (I63). The rest was not pursued. For the current page, read
+> [`architecture.md`](../architecture.md).
+
 PR #57 covered saved answers, Cancel, About and table sorting. The answer
 layout now puts Evidence before the results for both live and saved answers.
 The following work remains outside this change.

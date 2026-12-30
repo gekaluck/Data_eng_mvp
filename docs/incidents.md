@@ -41,6 +41,9 @@ Status key: `fixed` | `mitigated` | `open` | `accepted`
 | I18 | 2026-07-30 | One coin without history aborts the whole backfill, mid-spend | fixed |
 | I19 | 2026-04 → 07-30 | Two Gold serving models held 9 dates while `daily_snapshot` held 107 | fixed (backfilled, test added) |
 
+This table covers I1–I19. From I20 on, read the entries below: each opens with its date, and its
+status where one was recorded. Two entries share the number I54.
+
 ---
 
 ## I1 — Capture depended on the laptop being on

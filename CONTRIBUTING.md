@@ -15,7 +15,7 @@ and configuration only. Design authority is [`docs/ai-agent-architecture.md`](do
 
 | Path         | What                                                          |
 |--------------|--------------------------------------------------------------|
-| `dags/`      | Airflow DAGs — orchestrator, leaf DAGs, backfills            |
+| `dags/`      | Airflow DAGs — orchestrator and the four DAGs it triggers    |
 | `spark/`     | PySpark transforms and helpers                               |
 | `dbt/`       | dbt project (SQL Gold path + data tests)                     |
 | `config/`    | Trino catalog/service config                                 |
@@ -23,7 +23,7 @@ and configuration only. Design authority is [`docs/ai-agent-architecture.md`](do
 | `scripts/`   | PowerShell helpers to run the stack                          |
 | `docs/`      | Current docs — start at `docs/README.md`                      |
 | `docs/historical/` | Superseded docs, kept for the reasoning. Never authoritative |
-| `ai_agent/`  | AI-agent layer skeleton (Phase A, not yet implemented)      |
+| `ai_agent/`  | MCP server, agent, web interface, public site, evaluation   |
 
 ## Branching & commits
 
@@ -65,8 +65,9 @@ make test-dag                     # DAG-integrity tests only
 ```
 
 dbt runs against Trino; see [`dbt/README.md`](dbt/README.md). CI
-([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs static checks only
-(Python error-lint + `compileall`, and `dbt parse`) — it never starts the stack.
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the Python agent tests, error-lint +
+`compileall`, and `dbt parse`. It never starts the stack, and it doesn't run the pipeline or
+JavaScript tests, so run those locally.
 
 ## Style
 

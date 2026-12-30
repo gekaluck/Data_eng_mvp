@@ -1,19 +1,23 @@
 # Crypto Lakehouse
 
-A small data platform that collects daily crypto prices, refines them through Bronze, Silver and
-Gold layers, and answers questions about them in plain English. It runs on one computer with Docker
-Compose. Only the daily collection runs in the cloud, so a switched-off laptop doesn't leave a gap.
+**[Try the live site: Market Trace](https://market-trace-lac.vercel.app)**
 
-I started it in February 2026 to learn Airflow. [How it grew from there](docs/journey.md).
+A small data platform that collects daily prices for the 20 largest coins, refines them through
+Bronze, Silver and Gold layers, and answers questions about them in plain English. The pipeline runs on
+one computer with Docker Compose. Daily collection and the public site run in the cloud, so both keep
+working while that computer is off.
+
+I started it in February 2026 to learn modern data tools by building something real.
+[How it grew from there](docs/journey.md).
 
 **Market Trace** is the project's interface: ask about crypto prices in plain English, then check the
-answer against the rows and SQL. A [public version](docs/runbook.md#preview-and-package-the-public-site)
-shows recorded answers and takes new questions. It reads the newest copy of the Gold tables from S3, so
-it works while my computer is off.
+answer against the rows and SQL. The [public site](https://market-trace-lac.vercel.app) shows recorded
+answers and takes new questions, using the newest copy of the Gold tables in S3. Choose **Technical
+view** there to see the SQL behind a live answer and which days have data.
 
-![A question about falling prices, answered with a sentence, a bar chart and a table](docs/images/ask.png)
+![The Ask page: a question box, six recorded examples and an answer about the stablecoin share](docs/images/ask.png)
 
-![The Market page: total value, market share and the coins with the most trading](docs/images/market.png)
+![The Market page: total value, trading volume, market share and the coins with the most trading](docs/images/market.png)
 
 ## What's in it
 
