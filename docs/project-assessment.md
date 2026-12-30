@@ -24,7 +24,7 @@ The rest of this document is unchanged from December 23, apart from this section
 | 3. Start the UI with one command | Open |
 | 4. Run the pipeline and JavaScript tests in CI | Open |
 | 5. Follow the README on a fresh clone | Open |
-| 6. Change the Jupyter token and keep services local | Open: `docker-compose.yml` still publishes its ports on every network interface |
+| 6. Change the Jupyter token and keep services local | Done in code ([D098](decisions.md)). A running stack needs the steps in the [runbook](runbook.md#keep-the-stack-on-this-computer) |
 | 7. Refresh the status docs | Done |
 | 8. Decide on the hosted copy | Done. The [public site](https://market-trace-lac.vercel.app) reads the Gold export (D090) |
 | 10. Stop tracking `.claude/settings.local.json` | Open |

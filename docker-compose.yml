@@ -131,9 +131,13 @@ services:
   minio:
     image: minio/minio
     command: server /data --console-address ":9001"
+    # Every published port names both loopback addresses, so only this computer can connect
+    # (D098). [::1] matters on Windows: without it, each localhost connection waits 2 seconds.
     ports:
-      - "9000:9000"    # S3 API
-      - "9001:9001"    # Web console
+      - "127.0.0.1:9000:9000"  # S3 API
+      - "[::1]:9000:9000"
+      - "127.0.0.1:9001:9001"  # Web console
+      - "[::1]:9001:9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
@@ -194,7 +198,8 @@ services:
     <<: *airflow-common
     command: webserver
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+      - "[::1]:8080:8080"
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
       interval: 30s
@@ -234,17 +239,22 @@ services:
     profiles: ["tools"]
     user: "${AIRFLOW_UID:-50000}:0"
     working_dir: /opt/airflow
+    # Jupyter reads its token from here. If it is empty, Jupyter makes a random one and prints
+    # it in its log. Passing an empty --ServerApp.token instead would turn the login off.
+    environment:
+      <<: *airflow-common-env
+      JUPYTER_TOKEN: ${JUPYTER_TOKEN:-}
     command: >
       bash -lc "python -m jupyterlab
       --ip=0.0.0.0
       --port=8888
       --no-browser
-      --ServerApp.token=${JUPYTER_TOKEN:-data-eng-mvp}
       --ServerApp.password=''
       --ServerApp.allow_origin='*'
       --ServerApp.root_dir=/opt/airflow"
     ports:
-      - "8888:8888"
+      - "127.0.0.1:8888:8888"
+      - "[::1]:8888:8888"
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8888/lab"]
       interval: 30s
@@ -263,7 +273,8 @@ services:
   trino:
     image: trinodb/trino:477
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
+      - "[::1]:8081:8080"
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -357,7 +368,8 @@ services:
       SUPERSET_DB_PASSWORD: ${POSTGRES_PASSWORD}
       SUPERSET_DB_NAME: superset
     ports:
-      - "8088:8088"
+      - "127.0.0.1:8088:8088"
+      - "[::1]:8088:8088"
     command: ["/app/docker/entrypoints/run-server.sh"]
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8088/health"]
