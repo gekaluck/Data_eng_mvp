@@ -114,8 +114,8 @@ rule in practice: the last stretch took most of the effort.
 
 - **Ask** answers questions and shows the evidence.
 - **Market** draws the figures directly, without a model.
-- **Data health** shows every day collected, every gap, and the reason for it. If you can't see what's
-  missing, you can't judge the answers.
+- **Data health** shows the full calendar and gap explanations locally. On the public site,
+  **Technical view** shows how many dates appear in the 14-, 60- and 180-day Market charts.
 
 In late December I put it [online](https://market-trace-lac.vercel.app). The first version showed only
 recorded answers, to protect a few dollars of model credit. A monthly spending cap does that job, so

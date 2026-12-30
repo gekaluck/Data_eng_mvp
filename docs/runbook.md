@@ -1012,8 +1012,9 @@ delete `market-trace.tour.local.v1` (local app) or `market-trace.tour.public.v1`
 The local tour ends on About after three steps. Choose **Explore Data health** there
 to add the calendar and row counts. Check that the right arrow advances to row
 counts, Finish returns to the original view and replay starts with three steps.
-The public tour has no Data health option. On About, the local coverage figures
-load only after opening **View data coverage**.
+The public tour adds SQL and Data health when **Technical view** is on. Check that
+Data health shows coverage for 14, 60 and 180 days. On the local About page,
+coverage figures load only after opening **View data coverage**.
 
 After changing the card's text or size, check every step at 320×640. The card must not cover the
 control it describes.
@@ -1352,13 +1353,21 @@ dbt docs serve --project-dir dbt --profiles-dir dbt --port 8082
 Services accept connections from this computer only (D098). Containers started before that change keep
 their old ports until they are recreated.
 
-1. In `.env`, empty the token so the line reads `JUPYTER_TOKEN=`. The old one is public.
-2. Recreate the containers: `.\scripts\stack.ps1 restart`. Data stays in the Docker volumes. Don't use
-   `up` here: it leaves a running JupyterLab or Superset on its old port, and JupyterLab on its old token.
-3. Check: `docker ps --format "{{.Names}} {{.Ports}}"`. Every published port should start with
-   `127.0.0.1` or `[::1]`, never `0.0.0.0`.
-
-The next `.\scripts\stack.ps1 lab` writes a new random token to `.env`.
+1. Open a fresh PowerShell session. If `Test-Path Env:JUPYTER_TOKEN` returns
+   `True`, the shell overrides `.env`. Rotate that override at its source or use
+   `Remove-Item Env:JUPYTER_TOKEN` in this session to use the file instead.
+2. For a file-managed token, clear the previous value in `.env` to `JUPYTER_TOKEN=`.
+3. Run `.\scripts\stack.ps1 restart` when it is safe to interrupt the stack.
+   Docker volumes remain intact. This stops the optional services too, while
+   `up` alone can leave old ports and tokens in use.
+4. Start JupyterLab with `.\scripts\stack.ps1 lab` if needed. The launcher writes
+   a new token when the file entry is blank and no shell override is set.
+   Start Superset separately with `.\scripts\stack.ps1 superset` if needed.
+5. Check `docker ps --format "{{.Names}} {{.Ports}}"`. Published ports for this
+   project should start with `127.0.0.1` or `[::1]`. Open `http://localhost:8888/lab`
+   in a private window and verify that Jupyter asks for authentication before
+   showing notebooks. See the [notebook guide](table_browser.md#jupyterlab-workflow)
+   for the separate Make workflow.
 
 **A service doesn't start and Docker mentions `::1`**: IPv6 loopback is turned off on this machine.
 Remove the `[::1]` lines from `docker-compose.yml`, and use `127.0.0.1` instead of `localhost`.

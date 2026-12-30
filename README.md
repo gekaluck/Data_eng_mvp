@@ -1,36 +1,32 @@
 # Crypto Lakehouse
 
-**[Try the live site: Market Trace](https://market-trace-lac.vercel.app)**
+**[Try Market Trace](https://market-trace-lac.vercel.app)** to ask about the 20 largest coins by
+market cap or browse daily prices and trading volume. Open a recorded answer to check its rows
+and SQL. Turn on **Technical view** for live SQL and market coverage.
 
-A small data platform that collects daily prices for the 20 largest coins, refines them through
-Bronze, Silver and Gold layers, and answers questions about them in plain English. The pipeline runs on
-one computer with Docker Compose. Daily collection and the public site run in the cloud, so both keep
-working while that computer is off.
+I started this project in February 2026 to learn data engineering by building a working system.
+Cloud capture runs daily. My local Airflow pipeline processes the snapshots and exports tested
+tables to S3. The site keeps serving the last processed data while my computer is off.
+[Read the project story](docs/journey.md).
 
-I started it in February 2026 to learn modern data tools by building something real.
-[How it grew from there](docs/journey.md).
+![Ask showing six recorded examples and the evidence for a stablecoin answer](docs/images/ask.png)
 
-**Market Trace** is the project's interface: ask about crypto prices in plain English, then check the
-answer against the rows and SQL. The [public site](https://market-trace-lac.vercel.app) shows recorded
-answers and takes new questions, using the newest copy of the Gold tables in S3. Choose **Technical
-view** there to see the SQL behind a live answer and which days have data.
+<details>
+<summary>See the Market dashboard</summary>
 
-![The Ask page: a question box, six recorded examples and an answer about the stablecoin share](docs/images/ask.png)
+![Market showing total value, volume leaders and market share](docs/images/market.png)
 
-![The Market page: total value, trading volume, market share and the coins with the most trading](docs/images/market.png)
+</details>
 
-## What's in it
+## Engineering decisions
 
-- **Collection that doesn't depend on my laptop.** A scheduled GitHub Actions job saves each day's
-  prices to S3. When the local stack starts, it catches up on every day it missed.
-- **A layered pipeline.** Airflow runs it, Spark cleans the data into Iceberg tables, and dbt and
-  Spark each build the Gold tables.
-- **An AI agent with limits enforced in code.** It can read five Gold tables through a server that caps
-  rows, time and data scanned. Every answer shows its SQL, and the agent declines when its checks fail.
-- **A web interface.** Ask questions, browse the market, and see which days have data. Missing days
-  stay visible instead of being filled in.
-- **A test set for the agent's answers.** It scores the figures and also whether the agent refuses
-  when it should.
+| Problem | What I built |
+|---|---|
+| My laptop was offline for weeks | [Daily cloud capture](docs/decisions.md#d026--daily-capture-runs-in-the-cloud-and-lands-in-s3-implements-d024) lets local processing catch up later. |
+| Historical data exhausted the API budget | [Gap-aware calculations](docs/architecture.md#gold) leave daily changes empty when the previous date is missing. |
+| Gold tables went stale while upstream jobs succeeded | [Coverage checks](docs/decisions.md#d029--silence-is-a-failure-mode-assert-coverage-time-out-waits-fail-on-a-quiet-upstream) compare dates and row counts across Spark and dbt. |
+| A model writes SQL | [Read-only access](docs/decisions.md#d035--the-agent-gets-an-explicit-resource-bounded-dbt-gold-boundary) limits queries to five approved tables. |
+| A plausible answer can misstate the result | [Replay tests](ai_agent/eval/reports/grounding-v7-replay.md) check whether the agent catches altered figures. |
 
 ## Architecture
 

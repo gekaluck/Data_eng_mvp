@@ -250,7 +250,6 @@ services:
       --port=8888
       --no-browser
       --ServerApp.password=''
-      --ServerApp.allow_origin='*'
       --ServerApp.root_dir=/opt/airflow"
     ports:
       - "127.0.0.1:8888:8888"

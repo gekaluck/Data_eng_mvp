@@ -35,16 +35,17 @@ The runtime exposes:
    make build
    ```
 
-2. Start the notebook service. It is opt-in, so `up` doesn't start it (D067):
+2. Start JupyterLab with `.\scripts\stack.ps1 lab`. The launcher generates a random
+   `JUPYTER_TOKEN` in `.env` if it is missing or blank. An explicit shell value takes
+   precedence. See [token rotation](runbook.md#keep-the-stack-on-this-computer) if
+   you used the previous default.
 
-   ```powershell
-   .\scripts\stack.ps1 lab    # or: make lab
-   ```
+3. Open `http://localhost:8888` and use the token from the source the launcher names.
 
-3. Open JupyterLab:
-
-   - URL: `http://localhost:8888`
-   - Token: value of `JUPYTER_TOKEN` from `.env`
+   **Using Make instead?** `make lab` starts Compose directly and leaves `.env` unchanged.
+   If no token was supplied, Jupyter generates one for the running server. Run
+   `docker compose --profile tools exec jupyter-lab jupyter server list` in a private
+   terminal to find it. Keep the output out of screenshots and issue reports.
 
 4. Open `notebooks/lakehouse_browser.ipynb`
 

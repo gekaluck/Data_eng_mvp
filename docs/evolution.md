@@ -660,3 +660,8 @@ daily data could never answer. The archived cases stay separate from live Ask.
 The December 29 review found two places where timing was easy to misread. The
 miniature charts compressed missing days, and the question log used the write
 time for the start of a request. Both now use the original event times.
+
+On December 30, testing the notebook launcher twice in the same PowerShell
+session caught a stale token that fresh-shell tests missed. The launcher now
+leaves generated secrets in the file. The notebook guide covers both the
+PowerShell launcher and direct Compose startup through Make.

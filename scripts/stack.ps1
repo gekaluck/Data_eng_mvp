@@ -139,7 +139,7 @@ function Initialize-EnvSecret {
 
     $utf8WithoutBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllLines((Resolve-Path $EnvPath), $lines, $utf8WithoutBom)
-    [Environment]::SetEnvironmentVariable($Name, $secret, "Process")
+    # Compose reads .env. Exporting this value would shadow later edits in this shell.
     Write-Host "Generated $Name and saved it to .env."
 }
 
@@ -260,7 +260,8 @@ function Start-Lab {
     Write-Host "Starting JupyterLab (tools profile)..."
     Invoke-Docker compose --profile tools up --detach jupyter-lab
     Write-Host ""
-    Write-Host "JupyterLab: http://localhost:8888 (token: JUPYTER_TOKEN from .env)"
+    $source = if ($env:JUPYTER_TOKEN) { "the shell" } else { ".env" }
+    Write-Host "JupyterLab: http://localhost:8888 (token: JUPYTER_TOKEN from $source)"
 }
 
 function Stop-Stack {
