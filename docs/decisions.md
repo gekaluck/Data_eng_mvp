@@ -3518,3 +3518,23 @@ object, then record the observed wait and total handler time in the service log.
 A second write to store the first write’s duration would add cost and latency.
 Revisit if operators need a per-request timing join or the hosting platform
 provides a durable asynchronous write queue.
+
+---
+
+## D098 — Local services accept connections from this computer only
+
+**2026-12-29** · Closes item 6 of `project-assessment.md`. Extends D013.
+
+Docker published every service to the whole network, including Trino, which has no login.
+
+| Option | Trade-off |
+|---|---|
+| **Bind each port to `127.0.0.1` and `[::1]` (picked)** | Nothing to set up. Needs IPv6 loopback, which Windows and Docker Desktop have |
+| Bind `127.0.0.1` only | Simpler, but each `localhost` connection from Python on Windows took 2.09 s in a test |
+| Rely on the Windows firewall | Depends on settings outside the repository |
+
+JupyterLab no longer has a default token. `stack.ps1 lab` writes a random one to `.env` when it is
+empty. Compose passes it through the environment, because an empty `--ServerApp.token` turns the login
+off while an empty `JUPYTER_TOKEN` makes Jupyter generate its own.
+
+**Revisit if**: another device has to reach the stack. Put a login in front of it first.

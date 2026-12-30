@@ -92,10 +92,11 @@ function Assert-SupersetEnvReady {
     }
 }
 
-function Initialize-SupersetSecret {
-    param([string]$EnvPath)
+# Fills in a random value for $Name when .env has none. Never prints the value.
+function Initialize-EnvSecret {
+    param([string]$EnvPath, [string]$Name)
 
-    $processValue = [Environment]::GetEnvironmentVariable("SUPERSET_SECRET_KEY")
+    $processValue = [Environment]::GetEnvironmentVariable($Name)
     if ($processValue -and -not $processValue.Contains("REPLACE_WITH_")) {
         return
     }
@@ -106,7 +107,7 @@ function Initialize-SupersetSecret {
     $fileValue = ""
 
     for ($index = 0; $index -lt $lines.Count; $index++) {
-        if ($lines[$index] -match '^SUPERSET_SECRET_KEY=') {
+        if ($lines[$index] -match "^$([regex]::Escape($Name))=") {
             $secretIndex = $index
             $fileValue = ($lines[$index] -split "=", 2)[1].Trim()
             break
@@ -125,7 +126,7 @@ function Initialize-SupersetSecret {
         $generator.Dispose()
     }
     $secret = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
-    $secretLine = "SUPERSET_SECRET_KEY=$secret"
+    $secretLine = "$Name=$secret"
 
     if ($secretIndex -ge 0) {
         $lines[$secretIndex] = $secretLine
@@ -138,8 +139,8 @@ function Initialize-SupersetSecret {
 
     $utf8WithoutBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllLines((Resolve-Path $EnvPath), $lines, $utf8WithoutBom)
-    [Environment]::SetEnvironmentVariable("SUPERSET_SECRET_KEY", $secret, "Process")
-    Write-Host "Generated SUPERSET_SECRET_KEY and saved it to .env."
+    [Environment]::SetEnvironmentVariable($Name, $secret, "Process")
+    Write-Host "Generated $Name and saved it to .env."
 }
 
 function Show-ServiceUrls {
@@ -242,7 +243,7 @@ function Start-Stack {
 
 function Start-Superset {
     Assert-EnvFileReady -EnvPath ".env"
-    Initialize-SupersetSecret -EnvPath ".env"
+    Initialize-EnvSecret -EnvPath ".env" -Name "SUPERSET_SECRET_KEY"
     Assert-SupersetEnvReady -EnvPath ".env"
 
     Write-Host "Building and starting the Superset serving profile..."
@@ -254,6 +255,7 @@ function Start-Superset {
 
 function Start-Lab {
     Assert-EnvFileReady -EnvPath ".env"
+    Initialize-EnvSecret -EnvPath ".env" -Name "JUPYTER_TOKEN"
 
     Write-Host "Starting JupyterLab (tools profile)..."
     Invoke-Docker compose --profile tools up --detach jupyter-lab

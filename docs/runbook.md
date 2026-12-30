@@ -1346,3 +1346,19 @@ dbt docs serve --project-dir dbt --profiles-dir dbt --port 8082
 - Prefer rerunning one date over rebuilding everything.
 - Validate Silver before blaming Gold.
 - Validate data presence before comparing business logic.
+
+## Keep the stack on this computer
+
+Services accept connections from this computer only (D098). Containers started before that change keep
+their old ports until they are recreated.
+
+1. In `.env`, empty the token so the line reads `JUPYTER_TOKEN=`. The old one is public.
+2. Recreate the containers: `.\scripts\stack.ps1 restart`. Data stays in the Docker volumes. Don't use
+   `up` here: it leaves a running JupyterLab or Superset on its old port, and JupyterLab on its old token.
+3. Check: `docker ps --format "{{.Names}} {{.Ports}}"`. Every published port should start with
+   `127.0.0.1` or `[::1]`, never `0.0.0.0`.
+
+The next `.\scripts\stack.ps1 lab` writes a new random token to `.env`.
+
+**A service doesn't start and Docker mentions `::1`**: IPv6 loopback is turned off on this machine.
+Remove the `[::1]` lines from `docker-compose.yml`, and use `127.0.0.1` instead of `localhost`.

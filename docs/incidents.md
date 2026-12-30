@@ -1553,3 +1553,11 @@ The regression test checks the positions of the SVG marks as well as the return.
 day. The writer created the timestamp, while the service stopped timing before
 waiting for storage. The handler now timestamps both endpoints of processing
 and measures the wait separately. A timeout leaves the write outcome unknown.
+
+## I68 — The local stack was open to the network, with a published Jupyter token
+
+**2026-12-29** · Fixed in code; a running stack needs its containers recreated and a new token. Compose
+entries such as `"8081:8080"` publish on every network interface, so any device on the same network
+could reach Trino, which has no login. JupyterLab can run code, and the token in use was in two commits
+of this public repository. The December 23 review found it. No sign of misuse was looked for. A port
+without an address is a public port, and a token that has been committed has to be replaced, not hidden.
