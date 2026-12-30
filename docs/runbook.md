@@ -1353,7 +1353,8 @@ Services accept connections from this computer only (D098). Containers started b
 their old ports until they are recreated.
 
 1. In `.env`, empty the token so the line reads `JUPYTER_TOKEN=`. The old one is public.
-2. Recreate the containers. Data stays in the Docker volumes: `.\scripts\stack.ps1 up`
+2. Recreate the containers: `.\scripts\stack.ps1 restart`. Data stays in the Docker volumes. Don't use
+   `up` here: it leaves a running JupyterLab or Superset on its old port, and JupyterLab on its old token.
 3. Check: `docker ps --format "{{.Names}} {{.Ports}}"`. Every published port should start with
    `127.0.0.1` or `[::1]`, never `0.0.0.0`.
 
